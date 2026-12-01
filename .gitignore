@@ -43,3 +43,6 @@ tmp/
 
 # Archives de livraison.
 *.zip
+
+# Captures d'écran de preuve (parité des rôles) — conservées hors dépôt.
+docs/captures-parite-roles/
