@@ -80,6 +80,7 @@ export const queryKeys = {
   productions: {
     all: ['productions'] as const,
     list: (params: unknown) => ['productions', 'list', params] as const,
+    one: (id: string) => ['productions', id] as const,
     stats: (params: unknown) => ['productions', 'stats', params] as const,
   },
   soil: {

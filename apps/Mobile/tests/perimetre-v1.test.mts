@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -45,31 +45,28 @@ for (const [, nom, corps] of lire(join(SRC, 'services/api/endpoints.ts')).matchA
 const nonMonte = (chemin: string) => !PREFIXES.has(chemin.split('/')[1]?.replace(/\$\{.*$/, '') ?? '');
 
 /**
- * Écrans hors V1 CONSERVÉS dans le dépôt (plan de nettoyage, lot S7 non
- * autorisé) : ils restent, mais rien n'y mène. Liste fermée et explicite.
+ * Écrans hors V1 RETIRÉS du dépôt (purge V1 du 01/12/2026). Ils ne doivent ni
+ * réapparaître, ni être visés par un lien. Liste fermée et explicite.
  */
-const ECRANS_HORS_V1 = new Set([
+const ECRANS_RETIRES = [
   'app/admin/agronomic-ranges.tsx', 'app/admin/api-clients.tsx', 'app/admin/devices.tsx',
   'app/admin/lots.tsx', 'app/admin/marketplace.tsx', 'app/admin/orders.tsx', 'app/admin/prices.tsx',
-  'app/admin/projects.tsx', 'app/farmer/alerts.tsx', 'app/projets.tsx',
+  'app/admin/projects.tsx', 'app/admin/data-products.tsx', 'app/admin/partners.tsx', 'app/admin/rules.tsx',
+  'app/admin/sync.tsx', 'app/admin/ai-usage.tsx', 'app/admin/investors.tsx',
+  'app/farmer/alerts.tsx', 'app/projets.tsx',
   'app/farmer/plots/[id]/zones.tsx', 'app/farmer/plots/[id]/sensors.tsx', 'app/farmer/plots/[id]/satellite.tsx',
   'app/farmer/plots/[id]/precision-report.tsx', 'app/farmer/plots/[id]/plan.tsx',
   'app/farmer/plots/[id]/rotation.tsx', 'app/farmer/plots/[id]/recommendations.tsx',
   'app/public-site/agriculture/[country].tsx',
-  // Consentement SMS (alertes V3) : écran conservé en export nommé, la route redirige.
-  'app/notifications/sms-consent.tsx',
-]);
+];
 /**
- * À ARBITRER (décision de contenu public, docs/PLAN_NETTOYAGE_V1.md §11.5 : retirer
- * les services V2-V5 ou les afficher « à venir ») : accroches marketing de l'accueil
- * vers « Projets » (V4). Liste fermée : tout NOUVEAU lien fait échouer le test.
+ * Écrans hors V1 CONSERVÉS : uniquement des redirections, vers lesquelles aucun
+ * lien ne doit mener. Consentement SMS (alertes V3) : la route renvoie vers les
+ * notifications pour qu'un ancien lien profond n'aboutisse pas sur « introuvable ».
  */
-const LIENS_CONTENU_A_ARBITRER = new Set([
-  'components/public-site/home/HeroCarousel.tsx → /projets',
-  'components/public-site/home/ServicesSection.tsx → /projets',
-  'components/public-site/home/WebHomeSections.tsx → /projets',
-  'lib/platform.ts → /projets',
-]);
+const ECRANS_HORS_V1 = new Set(['app/notifications/sms-consent.tsx']);
+/** Liens de contenu tolérés vers un écran hors V1. Liste fermée, VIDE depuis la purge. */
+const LIENS_CONTENU_A_ARBITRER = new Set<string>();
 const routeDe = (f: string) =>
   '/' + f.replace(/^app\//, '').replace(/\.tsx$/, '').replace(/\/index$/, '').replace(/\[[^\]]+\]/g, '[^/]+');
 
@@ -81,7 +78,8 @@ describe('périmètre V1 — appels au Core API', () => {
     for (const p of ['sms', 'alerts', 'lots', 'projects', 'insights', 'orders', 'transport', 'listings', 'certifications']) {
       assert.ok(!PREFIXES.has(p), p);
     }
-    assert.ok(CHEMINS.size > 200, `client lu : ${CHEMINS.size} méthodes`);
+    // Garde-fou de lecture : le client d'API V1 est bien analysé (≈ 120 méthodes après la purge).
+    assert.ok(CHEMINS.size > 100, `client lu : ${CHEMINS.size} méthodes`);
   });
 
   it('aucun écran ni composant V1 n’appelle une route non montée', () => {
@@ -96,8 +94,18 @@ describe('périmètre V1 — appels au Core API', () => {
     assert.deepEqual(fautes, []);
   });
 
-  it('aucun lien ne mène à un écran hors V1 conservé', () => {
-    const cibles = [...ECRANS_HORS_V1].map((f) => ({ route: routeDe(f), re: new RegExp(`['\`]${routeDe(f)}(?:[?'\`]|$)`) }));
+  it('les écrans hors V1 retirés n’existent plus', () => {
+    const presents = ECRANS_RETIRES.filter((f) => existsSync(join(SRC, f)));
+    assert.deepEqual(presents, []);
+  });
+
+  it('préserve la route de conformité existante sans la promouvoir dans la navigation V1', () => {
+    assert.ok(existsSync(join(SRC, 'app/admin/compliance.tsx')));
+    assert.doesNotMatch(lire(join(SRC, 'lib/space-nav.ts')), /\/admin\/compliance/);
+  });
+
+  it('aucun lien ne mène à un écran hors V1 (retiré ou conservé en redirection)', () => {
+    const cibles = [...ECRANS_RETIRES, ...ECRANS_HORS_V1].map((f) => ({ route: routeDe(f), re: new RegExp(`['\`]${routeDe(f)}(?:[?'\`]|$)`) }));
     const fautes: string[] = [];
     const arbitrees: string[] = [];
     for (const f of fichiers(SRC)) {
@@ -119,6 +127,9 @@ describe('périmètre V1 — corrections ciblées', () => {
   it('consentement SMS : la route redirige vers les notifications, aucun bouton n’y mène', () => {
     const ecran = lire(join(APP, 'notifications/sms-consent.tsx'));
     assert.match(ecran, /export default function SmsConsentHorsV1\(\) \{\s*return <Redirect href="\/notifications" \/>;/);
+    // Plus aucun appel : l'écran réel et son client d'API sont retirés.
+    assert.doesNotMatch(ecran, /smsConsentApi|useQuery|useMutation/);
+    assert.doesNotMatch(lire(join(SRC, 'services/api/endpoints.ts')), /smsConsentApi|\/sms\/consent/);
     for (const f of ['app/notifications/index.tsx', 'components/settings/PersonalSettings.tsx']) {
       assert.doesNotMatch(lire(join(SRC, f)), /sms-consent/, f);
     }

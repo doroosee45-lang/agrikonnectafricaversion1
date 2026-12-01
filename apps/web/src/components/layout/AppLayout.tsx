@@ -7,7 +7,7 @@ import { IconeCloche } from '@/components/Icons';
 import { Sidebar, useBreakpoint } from '@/design-system';
 import { cn } from '@/design-system/lib/utils';
 import type { SidebarGroup, SidebarItem, SidebarStatusCard } from '@/design-system';
-import { getActiveOrganizationId, getProfileRoute, setActiveOrganizationId } from '@/lib/redirects';
+import { getActiveOrganizationId, getProfileRoute, resolveActiveContext, setActiveOrganizationId } from '@/lib/redirects';
 import { resolveEspace } from '@/lib/space-nav';
 import { CallOverlay } from '@/features/calls/CallOverlay';
 import { useAuthStore } from '@/store/auth';
@@ -131,11 +131,23 @@ export function AppLayout({ children }: AppLayoutProps) {
   const { t } = useI18n();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const espaceBrut = resolveEspace(location.pathname);
   const permissions = useAuthStore((state) => state.permissions);
   const user = useAuthStore((state) => state.user);
   const completeness = useAuthStore((state) => state.completeness);
   const isAuthentifie = useAuthStore((state) => state.status === 'authenticated');
+  const rolesActifs = resolveActiveContext(user).roles;
+  const roleEspaces: Array<[string, string]> = [
+    ['SUPER_ADMIN', 'super-admin'],
+    ['ADMIN', 'admin'],
+    ['SUPPORT_AGENT', 'support'],
+    ['FARMER', 'farmer'],
+    ['COOPERATIVE_ADMIN', 'cooperative'],
+    ['COOPERATIVE_MEMBER', 'cooperative-member'],
+    ['AGRICULTURAL_COMPANY', 'company'],
+    ['AGRONOMIST', 'agronomist'],
+  ];
+  const espaceDuRole = roleEspaces.find(([role]) => rolesActifs.includes(role))?.[1];
+  const espaceBrut = resolveEspace(location.pathname, espaceDuRole);
 
   const estInvestisseur = useMemo(
     () =>

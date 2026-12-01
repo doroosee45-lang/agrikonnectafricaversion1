@@ -33,6 +33,9 @@ export default function FarmerPlotDetail() {
       fetch={() => plotApi.get(id ?? '').then((result) => result.data)}
       actions={() => (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Link to={`/farmer/plots/${id}/edit`}>
+            <Button label="Modifier la parcelle" variant="outline" size="sm" />
+          </Link>
           {MODULES.map((module) => (
             <Link key={module.href} to={`/farmer/plots/${id}/${module.href}`}>
               <Button label={module.label} variant="outline" size="sm" />

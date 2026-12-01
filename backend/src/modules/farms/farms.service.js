@@ -146,6 +146,7 @@ export const create = async (payload, req, db = prisma) => {
       id: resolveId(payload.id),
       organizationId: req.tenant.organizationId,
       name: data.name,
+      farmType: data.farmType,
       slug,
       description: data.description ?? null,
       countryCode: data.countryCode,
@@ -153,6 +154,8 @@ export const create = async (payload, req, db = prisma) => {
       territory: data.territory ?? null,
       sector: data.sector ?? null,
       village: data.village ?? null,
+      managerName: data.managerName ?? null,
+      photos: data.photos ?? [],
       latitude: data.latitude ?? null,
       longitude: data.longitude ?? null,
       location:

@@ -58,7 +58,7 @@ describe('espaces Web — aucun lien mort', () => {
     expect(morts).toEqual([]);
   });
 
-  it('chaque entrée de barre latérale (4 espaces) a une route et reste dans son espace', () => {
+  it('chaque entrée de barre latérale a une route et reste dans son espace', () => {
     for (const espace of ESPACES) {
       for (const groupe of espace.groupes) {
         for (const item of groupe.items) {
@@ -70,6 +70,11 @@ describe('espaces Web — aucun lien mort', () => {
     }
     expect(resolveEspace('/app')?.id).toBe('app');
     expect(resolveEspace('/farmer/plots')?.id).toBe('farmer');
+    expect(resolveEspace('/organization/members', 'cooperative')?.id).toBe('cooperative');
+    expect(resolveEspace('/organization/members', 'company')?.id).toBe('company');
+    expect(resolveEspace('/notifications', 'organization')?.id).toBe('organization');
+    expect(resolveEspace('/app/profile', 'company')?.id).toBe('company');
+    expect(resolveEspace('/admin/users', 'super-admin')?.id).toBe('super-admin');
   });
 
   it('espace membre : tableau de bord et profil sont deux entrées distinctes', () => {
@@ -115,7 +120,9 @@ describe('SuperAdmin — index d’administration', () => {
   it('chaque module proposé sur /admin a une page', () => {
     const admin = readFileSync(join(SRC, 'pages', 'admin', 'Admin.tsx'), 'utf8');
     const modules = [...admin.matchAll(/href: '(\/admin[^']*)'/g)].map((m) => m[1]);
-    expect(modules.length).toBeGreaterThanOrEqual(19);
+    // 18 modules V1 (la « Conformité » — certifications V3 — a quitté le périmètre).
+    expect(modules.length).toBeGreaterThanOrEqual(18);
+    expect(modules).not.toContain('/admin/compliance');
     expect(modules.filter((m) => !existe(m))).toEqual([]);
   });
 });

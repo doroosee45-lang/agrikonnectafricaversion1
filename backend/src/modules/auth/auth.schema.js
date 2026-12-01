@@ -18,24 +18,17 @@ const password = z
  * MODERATOR, VERIFIER, LAB_PARTNER, API_CLIENT) ne s'obtiennent JAMAIS par
  * inscription : ils sont attribués par un administrateur (SEC-03).
  *
- * H-01 — AGRONOMIST et SUPPORT_AGENT sont retirés de l'inscription libre :
- * l'agronome valide des règles et plages agronomiques qui pilotent les
- * recommandations de TOUS les agriculteurs, et l'agent d'appui agit pour le
- * compte de producteurs. Ces rôles sont attribués par un administrateur après
- * vérification (écran d'administration des utilisateurs).
+ * Les rôles AGRONOMIST et SUPPORT_AGENT restent attribués par un administrateur ;
+ * les trois rôles producteurs sont disponibles à l'inscription.
  */
 export const SELF_SERVICE_ACCOUNT_TYPES = [
   'FARMER',
   'COOPERATIVE_ADMIN',
   'AGRICULTURAL_COMPANY',
-  'BUYER',
-  'SUPPLIER',
-  'TRANSPORTER',
-  'INVESTOR',
 ];
 
-/** H-01 — types de compte attribués uniquement par un administrateur. */
-export const ADMIN_ASSIGNED_ACCOUNT_TYPES = ['AGRONOMIST', 'SUPPORT_AGENT'];
+/** Types de compte attribués uniquement par un administrateur. */
+export const ADMIN_ASSIGNED_ACCOUNT_TYPES = ['SUPPORT_AGENT'];
 
 const accountType = z.enum(SELF_SERVICE_ACCOUNT_TYPES);
 
@@ -83,9 +76,13 @@ export const registerSchema = z
     accountType,
     firstName: CHAMPS_IDENTITE.firstName,
     lastName: CHAMPS_IDENTITE.lastName,
-    email: CHAMPS_IDENTITE.email.optional(),
-    phone: CHAMPS_IDENTITE.phone.optional(),
+    email: CHAMPS_IDENTITE.email,
+    phone: CHAMPS_IDENTITE.phone,
     password,
+    confirmPassword: z.string().min(8).max(128),
+    acceptedTerms: z.literal(true, { errorMap: () => ({ message: 'L’acceptation des conditions est requise' }) }),
+    province: z.string().trim().min(2).max(80),
+    city: z.string().trim().min(2).max(80),
     locale: CHAMPS_IDENTITE.locale,
     countryCode: CHAMPS_IDENTITE.countryCode,
     whatsapp: phone.optional(),
@@ -94,9 +91,9 @@ export const registerSchema = z
     /** AUTH-07 : inscription assistée par un agent terrain */
     consentReference: z.string().trim().max(120).optional(),
   })
-  .refine((data) => data.email || data.phone, {
-    message: 'Un email ou un téléphone est requis',
-    path: ['email'],
+  .refine((data) => data.confirmPassword === data.password, {
+    message: 'Les mots de passe ne correspondent pas',
+    path: ['confirmPassword'],
   });
 
 /** AUTH-03 — le renvoi du lien de vérification exige l'adresse cible. */

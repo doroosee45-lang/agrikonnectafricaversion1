@@ -108,7 +108,6 @@ export default function EspaceMembre() {
           tone: c.unread > 0 ? 'amber' : 'green',
           leftCode: sujet,
           rightCode: t('ui.messagerie'),
-          progressPct: c.unread > 0 ? 50 : 100,
           icon: 'chatbubbles-outline',
           onPress: () => router.push(`/messages/${c.id}` as never),
         };

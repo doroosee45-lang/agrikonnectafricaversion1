@@ -154,7 +154,7 @@ export const create = async (payload, req, db = prisma) => {
   );
 
   // PLOT-02 : superficie calculée depuis le polygone si non fournie
-  const areaHa = payload.areaHa ?? bounds.areaHa ?? null;
+  const areaHa = payload.geometry.type === 'Polygon' ? bounds.areaHa : payload.areaHa ?? null;
 
   const plot = await db.plot.create({
     data: {
@@ -167,6 +167,8 @@ export const create = async (payload, req, db = prisma) => {
       province: farm.province ?? null,
       name: payload.name,
       areaHa,
+      soilType: payload.soilType ?? null,
+      description: payload.description ?? null,
       geometryType: payload.geometry.type === 'Polygon' ? 'POLYGON' : 'POINT',
       geometry: payload.geometry,
       latitude: bounds.centroid.lat,
@@ -202,7 +204,7 @@ export const create = async (payload, req, db = prisma) => {
 
   return {
     plot,
-    computed: { areaHa, areaSource: payload.areaHa ? 'declared' : 'derived' },
+    computed: { areaHa, calculatedAreaHa: areaHa, areaSource: payload.geometry.type === 'Polygon' ? 'derived' : 'declared' },
     locationCheck: countryCheck,
   };
 };

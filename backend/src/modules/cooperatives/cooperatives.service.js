@@ -43,6 +43,44 @@ export const getCurrent = async (req) => {
   return cooperative;
 };
 
+export const membershipsForCurrentUser = async (req) => {
+  const memberships = await prisma.cooperativeMember.findMany({
+    where: { memberUserId: req.user.id },
+    orderBy: { updatedAt: 'desc' },
+  });
+  if (memberships.length === 0) return [];
+
+  const cooperatives = await prisma.cooperative.findMany({
+    where: { id: { in: [...new Set(memberships.map((membership) => membership.cooperativeId))] }, deletedAt: null },
+    select: { id: true, organizationId: true },
+  });
+  const organizations = cooperatives.length
+    ? await prisma.organization.findMany({
+        where: { id: { in: [...new Set(cooperatives.map((cooperative) => cooperative.organizationId))] }, deletedAt: null },
+        select: { id: true, name: true, slug: true, countryCode: true, province: true },
+      })
+    : [];
+  const cooperativeById = new Map(cooperatives.map((cooperative) => [cooperative.id, cooperative]));
+  const organizationById = new Map(organizations.map((organization) => [organization.id, organization]));
+
+  return memberships.flatMap((membership) => {
+    const cooperative = cooperativeById.get(membership.cooperativeId);
+    const organization = cooperative ? organizationById.get(cooperative.organizationId) : null;
+    if (!cooperative || !organization) return [];
+    return [{
+      id: membership.id,
+      status: membership.status,
+      joinedAt: membership.joinedAt,
+      consentScopes: membership.consentScopes,
+      cooperative: {
+        id: cooperative.id,
+        organizationId: cooperative.organizationId,
+        organization,
+      },
+    }];
+  });
+};
+
 export const updateCurrent = async (payload, req) => {
   const cooperative = await assertCooperative(
     (await getCurrent(req)).id,
@@ -365,7 +403,13 @@ export const overview = async (cooperativeId, req) => {
     .map((m) => orgByUser.get(m.memberUserId))
     .filter(Boolean);
 
-  const [plots, productions, crops] = await Promise.all([
+  const farmOrganizationIds = [...new Set(plotsAuthorized)];
+  const [farms, plots, productions, crops] = await Promise.all([
+    farmOrganizationIds.length
+      ? prisma.farm.count({
+          where: { organizationId: { in: farmOrganizationIds }, deletedAt: null },
+        })
+      : 0,
     plotsAuthorized.length
       ? prisma.plot.findMany({
           where: { organizationId: { in: plotsAuthorized }, deletedAt: null },
@@ -392,6 +436,10 @@ export const overview = async (cooperativeId, req) => {
       total: members.length,
       withPlotsConsent: plotsAuthorized.length,
       withProductionsConsent: productionsAuthorized.length,
+    },
+    farms: {
+      count: farms,
+      scope: 'membres ayant autorisé la portée « plots »',
     },
     plots: {
       count: plots.length,

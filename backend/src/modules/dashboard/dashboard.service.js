@@ -17,7 +17,14 @@ export const producerDashboard = async (req) => {
     }),
     prisma.plot.findMany({
       where: { organizationId, deletedAt: null },
-      select: { id: true, name: true, areaHa: true, status: true, currentCropId: true },
+      select: {
+        id: true,
+        name: true,
+        areaHa: true,
+        status: true,
+        currentCropId: true,
+        _count: { select: { soilAssessments: { where: { deletedAt: null } } } },
+      },
     }),
     prisma.plot.findMany({
       where: { organizationId, deletedAt: null, currentCropId: { not: null } },
@@ -62,6 +69,9 @@ export const producerDashboard = async (req) => {
 
   const totalAreaHa =
     Math.round(plots.reduce((acc, p) => acc + (p.areaHa ?? 0), 0) * 100) / 100;
+  const activePlots = plots.filter((plot) => plot.status === 'ACTIVE').length;
+  const analyzedPlots = plots.filter((plot) => plot._count.soilAssessments > 0).length;
+  const soilAssessments = plots.reduce((total, plot) => total + plot._count.soilAssessments, 0);
 
   const profileViews = farms.reduce((acc, f) => acc + f.viewCount, 0);
 
@@ -71,11 +81,27 @@ export const producerDashboard = async (req) => {
         value: totalAreaHa,
         unit: 'ha',
         source: 'sum(plots.area_ha)',
-        note: 'Somme des superficies des parcelles non archivées',
+        note: 'Somme des superficies des parcelles non supprimées',
+      },
+      farms: {
+        value: farms.length,
+        source: 'count(farms)',
       },
       plots: {
         value: plots.length,
         source: 'count(plots)',
+      },
+      activePlots: {
+        value: activePlots,
+        source: "count(plots where status = 'ACTIVE')",
+      },
+      analyzedPlots: {
+        value: analyzedPlots,
+        source: 'count(plots with soil assessments)',
+      },
+      soilAssessments: {
+        value: soilAssessments,
+        source: 'sum(plots._count.soilAssessments)',
       },
       activeCrops: {
         value: crops.length,
@@ -87,6 +113,10 @@ export const producerDashboard = async (req) => {
         records: productionAgg._count._all,
         source: 'sum(productions.quantity_kg)',
         note: 'Uniquement les productions dont l\'unité est convertible en kg',
+      },
+      harvestRecords: {
+        value: productionAgg._count._all,
+        source: 'count(productions)',
       },
       profileViews: {
         value: profileViews,

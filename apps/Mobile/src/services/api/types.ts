@@ -20,6 +20,10 @@ export interface ApiMeta {
   hasMore?: boolean;
 }
 
+export interface TenantDashboard extends Record<string, unknown> {
+  tiles: Record<string, { value: number; source: string }>;
+}
+
 export interface ApiEnvelope<T> {
   success: true;
   message?: string;
@@ -140,6 +144,8 @@ export interface ProfessionalProfile {
 }
 
 export interface AccountPreferences {
+  address?: string;
+  language?: 'fr' | 'en';
   theme?: 'system' | 'light' | 'dark';
   compactNavigation?: boolean;
   communicationEmail?: boolean;
@@ -202,21 +208,19 @@ export interface RegisterResult {
 export type SelfServiceAccountType =
   | 'FARMER'
   | 'COOPERATIVE_ADMIN'
-  | 'AGRICULTURAL_COMPANY'
-  | 'SUPPORT_AGENT'
-  | 'BUYER'
-  | 'SUPPLIER'
-  | 'TRANSPORTER'
-  | 'AGRONOMIST'
-  | 'INVESTOR';
+  | 'AGRICULTURAL_COMPANY';
 
 export interface RegisterPayload {
   accountType: SelfServiceAccountType;
   firstName: string;
   lastName: string;
-  email?: string;
-  phone?: string;
+  email: string;
+  phone: string;
   password: string;
+  confirmPassword: string;
+  acceptedTerms: true;
+  province: string;
+  city: string;
   locale?: 'fr' | 'en';
   countryCode: string;
   whatsapp?: string;
@@ -481,9 +485,17 @@ export interface Farm {
   id: string;
   name: string;
   slug: string;
+  farmType: string;
   description: string | null;
   countryCode: string;
   province: string | null;
+  territory?: string | null;
+  sector?: string | null;
+  village?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  managerName?: string | null;
+  photos?: string[];
   totalAreaHa: number | null;
   isPublic: boolean;
   verificationStatus: string | null;
@@ -501,6 +513,8 @@ export interface Plot {
   province?: string | null;
   farmId: string;
   name: string;
+  soilType?: string | null;
+  description?: string | null;
   areaHa: number | null;
   geometryType: GeometryType;
   geometry: unknown;
@@ -509,6 +523,7 @@ export interface Plot {
   currentCropId: string | null;
   plantingDate: string | null;
   status: string;
+  version?: number;
   source: string;
   updatedAt: string;
 }
@@ -527,20 +542,25 @@ export interface Production {
   unit: string;
   quantityKg: number | null;
   quality: string | null;
+  lossesQuantity?: number | null;
+  observations?: string | null;
+  yieldPerHa?: number | null;
   destination: string | null;
   /** `declared` = déclarée, toute autre valeur = mesurée/vérifiée. */
   source: string;
+  canEdit?: boolean;
   createdAt: string;
   updatedAt: string;
   /** Relations incluses par GET /productions et GET /productions/:id. */
   crop?: { id: string; slug: string; names: Partial<Record<'fr' | 'en', string>> };
-  plot?: { id: string; name: string };
+  plot?: { id: string; name: string; areaHa?: number | null };
   farm?: { id: string; name: string };
 }
 
 /** POST /productions : PROD-02 renvoie la conversion d'unité appliquée. */
 export interface ProductionCreated {
   production: Production;
+  computed: { yieldPerHa: number | null };
   conversion: {
     quantityKg: number | null;
     convertible: boolean;
@@ -575,7 +595,15 @@ export interface Crop {
   id: string;
   slug: string;
   names: Record<string, string> | null;
+  commonName?: string;
+  scientificName?: string | null;
+  botanicalFamily?: string | null;
   category?: string;
+  cycleDurationDays?: number | null;
+  waterNeeds?: string | null;
+  soilPreferences?: string | null;
+  referenceYield?: number | null;
+  scientificSource?: string | null;
   seasonMonths?: number[];
 }
 
@@ -1151,9 +1179,22 @@ export interface CooperativeMember {
   user?: { id: string; firstName: string; lastName: string; email: string | null } | null;
 }
 
+export interface CooperativeUserMembership {
+  id: string;
+  status: string;
+  joinedAt: string | null;
+  consentScopes: string[];
+  cooperative: {
+    id: string;
+    organizationId: string;
+    organization: { id: string; name: string; slug: string | null; countryCode: string; province: string | null };
+  };
+}
+
 /** Réponse réelle de GET /cooperatives/:id/overview (cooperatives.service.js). */
 export interface CooperativeOverview {
   members: { total: number; withPlotsConsent: number; withProductionsConsent: number };
+  farms: { count: number; scope: string };
   plots: { count: number; totalAreaHa: number; scope?: string };
   productions: {
     byCrop: Array<{ cropId: string; crop: string; records: number; quantityKg: number }>;
@@ -1172,12 +1213,25 @@ export interface OrganizationSummary {
   profileDetails: OrganizationProfileDetails | null;
   settings: OrganizationSettings | null;
   countryCode: string;
+  province?: string | null;
+  currency?: string | null;
+  city?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  logoUrl?: string | null;
+  documents?: string[];
   createdAt: string;
   updatedAt: string;
   version: number;
 }
 
 export interface OrganizationProfileDetails {
+  city?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  documents?: string[];
   officialName?: string;
   tradingName?: string;
   logoUrl?: string;

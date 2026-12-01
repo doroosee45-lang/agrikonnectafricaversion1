@@ -118,7 +118,7 @@ export default function AppDashboard() {
         leftLabel: t('ui.objet'),
         rightCode: t('ui.trackCodeFeed'),
         rightLabel: t('ui.messagerie'),
-        progressPct: c.unread > 0 ? 50 : 100,
+
         icon: 'users',
         href: `/app/messages/${c.id}`,
       };
@@ -216,7 +216,6 @@ export default function AppDashboard() {
                     id: 'a-farms',
                     value: formatNumber(tiles.plots ?? 0, locale),
                     label: t('ui.parcellesRattachees'),
-                    bars: [35, 56, 70, (tiles.plots ?? 0) > 0 ? 84 : 18],
                     tone: 'green',
                     // Parcelles et productions : seulement si le compte peut les lire (sinon 403).
                     ...(peut('plots.read') ? { href: '/app/plots' } : {}),
@@ -225,7 +224,6 @@ export default function AppDashboard() {
                     id: 'a-crops',
                     value: formatNumber(tiles.activeCrops ?? 0, locale),
                     label: t('ui.culturesSuivies'),
-                    bars: [28, 48, 62, (tiles.activeCrops ?? 0) > 0 ? 80 : 18],
                     tone: 'blue',
                     ...(peut('productions.read') ? { href: '/app/productions' } : {}),
                   },
@@ -233,7 +231,6 @@ export default function AppDashboard() {
                     id: 'a-msg',
                     value: formatNumber(convItems.length, locale),
                     label: t('ui.filsDeDiscussion'),
-                    bars: [32, 52, 68, convItems.length > 0 ? 82 : 18],
                     tone: 'amber',
                     href: '/app/messages',
                   },
@@ -241,7 +238,6 @@ export default function AppDashboard() {
                     id: 'a-ver',
                     value: formatNumber(verifCount, locale),
                     label: t('ui.demandesVerification'),
-                    bars: [25, 44, 58, verifCount > 0 ? 78 : 18],
                     tone: 'green',
                     href: '/app/verification',
                   },

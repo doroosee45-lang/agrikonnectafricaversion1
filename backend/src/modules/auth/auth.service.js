@@ -132,7 +132,7 @@ export const publicUser = (profile, memberships = []) => ({
 export const register = async (payload, req) => {
   const {
     accountType, firstName, lastName, email, phone, password,
-    locale, countryCode, whatsapp, cooperativeName, consentReference,
+    locale, countryCode, province, city, whatsapp, cooperativeName, consentReference,
   } = payload;
 
   // 1. Création de l'utilisateur côté Supabase (source de vérité pour l'auth)
@@ -176,6 +176,12 @@ export const register = async (payload, req) => {
           whatsapp: whatsapp ?? null,
           locale,
           countryCode,
+          accountPreferences: {
+            ...(province ? { province } : {}),
+            ...(city ? { city } : {}),
+            acceptedTerms: payload.acceptedTerms === true,
+            language: locale,
+          },
         },
       });
 

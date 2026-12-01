@@ -3,7 +3,7 @@ import { Alert, StyleSheet, Switch, View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 
 import { FarmerHeader } from '@/components/farmer/FarmerHeader';
-import { AuthGate, Button, Card, Chip, ErrorState, Input, Screen, Section, Text, TextArea } from '@/components/ui';
+import { AuthGate, Button, Card, Chip, ErrorState, FilterChip, Input, Screen, Section, Text, TextArea } from '@/components/ui';
 import { ecrireOuMettreEnFile, ENREGISTRE_HORS_LIGNE } from '@/services/ecrituresHorsLigne';
 import { queryKeys } from '@/services/query';
 import { useAuthStore } from '@/store/auth';
@@ -26,6 +26,8 @@ export default function FarmerProfile() {
   const [phone, setPhone] = useState(me?.phone ?? '');
   const [whatsapp, setWhatsapp] = useState(me?.whatsapp ?? '');
   const [avatarUrl, setAvatarUrl] = useState(me?.avatarUrl ?? '');
+  const [address, setAddress] = useState(me?.accountPreferences?.address ?? '');
+  const [language, setLanguage] = useState<'fr' | 'en'>((me?.accountPreferences?.language ?? me?.locale ?? 'fr') as 'fr' | 'en');
   const [jobTitle, setJobTitle] = useState(professional.jobTitle ?? '');
   const [activityDomain, setActivityDomain] = useState(professional.activityDomain ?? '');
   const [expertise, setExpertise] = useState(professional.expertise ?? '');
@@ -56,6 +58,12 @@ export default function FarmerProfile() {
         ...(phone.trim() ? { phone: phone.trim() } : {}),
         ...(whatsapp.trim() ? { whatsapp: whatsapp.trim() } : {}),
         avatarUrl: avatarUrl.trim() || null,
+        locale: language,
+        accountPreferences: {
+          ...(me?.accountPreferences ?? {}),
+          address: address.trim(),
+          language,
+        },
         professionalProfile: {
           jobTitle: jobTitle.trim(),
           activityDomain: activityDomain.trim(),
@@ -100,6 +108,14 @@ export default function FarmerProfile() {
             <Input label={t('ui.telephone_d3b02')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
             <Input label={t('ui.whatsapp')} value={whatsapp} onChangeText={setWhatsapp} keyboardType="phone-pad" />
             <Input label="URL de la photo de profil" value={avatarUrl} onChangeText={setAvatarUrl} autoCapitalize="none" />
+            <Input label="Adresse physique" value={address} onChangeText={setAddress} />
+            <View style={styles.block}>
+              <Text preset="caption" color={COLORS.textPrimary}>Langue préférée</Text>
+              <View style={styles.chips}>
+                <FilterChip label="Français" active={language === 'fr'} onPress={() => setLanguage('fr')} />
+                <FilterChip label="English" active={language === 'en'} onPress={() => setLanguage('en')} />
+              </View>
+            </View>
           </Card>
 
           <Card tone="white" style={styles.card}>
@@ -147,6 +163,7 @@ export default function FarmerProfile() {
 const styles = StyleSheet.create({
   section: { paddingTop: SPACING.sm, paddingBottom: SPACING.xxl, gap: SPACING.md },
   card: { gap: SPACING.md },
+  block: { gap: SPACING.sm },
   chips: { flexDirection: 'row', gap: SPACING.xs, flexWrap: 'wrap' },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   row2: { gap: SPACING.sm },

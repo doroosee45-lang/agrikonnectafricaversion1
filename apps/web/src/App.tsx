@@ -49,6 +49,11 @@ const AppNotificationPreferences = lazy(() => import('@/pages/app/NotificationPr
 const AppProfile = lazy(() => import('@/pages/app/Profile'));
 const AppVerification = lazy(() => import('@/pages/app/Verification'));
 const AppCooperative = lazy(() => import('@/pages/app/Cooperative'));
+const SupportDashboard = lazy(() => import('@/pages/support/Dashboard'));
+const AgronomistDashboard = lazy(() => import('@/pages/organization/AgronomistDashboard'));
+const CooperativeDashboard = lazy(() => import('@/pages/organization/CooperativeDashboard'));
+const CooperativeMemberDashboard = lazy(() => import('@/pages/organization/CooperativeMemberDashboard'));
+const CompanyDashboard = lazy(() => import('@/pages/organization/CompanyDashboard'));
 const AppNotFound = lazy(() => import('@/components/pages/NotFound'));
 
 const AuthLogin = lazy(() => import('@/pages/auth/Login'));
@@ -72,6 +77,7 @@ const FarmerPlotCreate = lazy(() => import('@/pages/farmer/Plots/Create'));
 const FarmerPlotDetail = lazy(() => import('@/pages/farmer/Plots/Detail'));
 const FarmerPlotSoil = lazy(() => import('@/pages/farmer/Plots/Soil'));
 const FarmerProductions = lazy(() => import('@/pages/farmer/Productions'));
+const FarmerHarvestCreate = lazy(() => import('@/pages/farmer/Productions/Create'));
 const FarmerSoil = lazy(() => import('@/pages/farmer/Soil'));
 const FarmerVerification = lazy(() => import('@/pages/farmer/Verification'));
 
@@ -80,6 +86,7 @@ const FarmerVerification = lazy(() => import('@/pages/farmer/Verification'));
 
 
 const OrganizationHome = lazy(() => import('@/pages/organization/index'));
+const OrganizationCreate = lazy(() => import('@/pages/organization/Create'));
 const OrganizationOverview = lazy(() => import('@/pages/organization/Overview'));
 const OrganizationProfile = lazy(() => import('@/pages/organization/Profile'));
 const OrganizationSettings = lazy(() => import('@/pages/organization/Settings'));
@@ -159,6 +166,7 @@ function App() {
             <Route path="/auth/verify-phone" element={<AuthVerifyPhone />} />
 
             {/* Admin routes */}
+            <Route path="/super-admin/dashboard" element={<AdminDashboard />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
             <Route path="/admin/farmers" element={<AdminFarmers />} />
@@ -202,8 +210,11 @@ function App() {
             <Route path="/app/profile" element={<AppProfile />} />
             <Route path="/app/verification" element={<AppVerification />} />
             <Route path="/app/cooperative" element={<AppCooperative />} />
+            <Route path="/support/dashboard" element={<SupportDashboard />} />
+            <Route path="/agronomist/dashboard" element={<AgronomistDashboard />} />
             {/* Developer routes */}
             {/* Farmer routes */}
+            <Route path="/farmer/dashboard" element={<FarmerHome />} />
             <Route path="/farmer" element={<FarmerHome />} />
             <Route path="/farmer/profile" element={<FarmerProfile />} />
             <Route path="/farmer/public-profile" element={<FarmerPublicProfile />} />
@@ -211,18 +222,26 @@ function App() {
             <Route path="/farmer/farms" element={<FarmerFarms />} />
             <Route path="/farmer/farms/create" element={<FarmerFarmCreate />} />
             <Route path="/farmer/farms/:id" element={<FarmerFarmDetail />} />
+            <Route path="/farmer/farms/:id/edit" element={<FarmerFarmCreate />} />
             <Route path="/farmer/plots" element={<FarmerPlots />} />
             <Route path="/farmer/plots/create" element={<FarmerPlotCreate />} />
             <Route path="/farmer/plots/:id" element={<FarmerPlotDetail />} />
+            <Route path="/farmer/plots/:id/edit" element={<FarmerPlotCreate />} />
             <Route path="/farmer/plots/:id/soil" element={<FarmerPlotSoil />} />
             <Route path="/farmer/productions" element={<FarmerProductions />} />
+            <Route path="/farmer/productions/create" element={<FarmerHarvestCreate />} />
+            <Route path="/farmer/productions/:id/edit" element={<FarmerHarvestCreate />} />
             <Route path="/farmer/soil" element={<FarmerSoil />} />
             <Route path="/farmer/verification" element={<FarmerVerification />} />
             {/* Insights routes */}
             {/* International routes */}
             {/* Market routes */}
             {/* Organization routes */}
+            <Route path="/cooperative/dashboard" element={<CooperativeDashboard />} />
+            <Route path="/cooperative-member/dashboard" element={<CooperativeMemberDashboard />} />
+            <Route path="/company/dashboard" element={<CompanyDashboard />} />
             <Route path="/organization" element={<OrganizationHome />} />
+            <Route path="/organization/create" element={<OrganizationCreate />} />
             <Route path="/organization/overview" element={<OrganizationOverview />} />
             <Route path="/organization/profile" element={<OrganizationProfile />} />
             <Route path="/organization/:id/profile" element={<OrganizationProfile />} />

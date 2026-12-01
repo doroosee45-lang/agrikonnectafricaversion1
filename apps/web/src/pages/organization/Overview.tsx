@@ -5,7 +5,6 @@ import { AuthGate, EmptyState, ErrorState, LoadingState } from '@/components/ui'
 import {
   HorizonDonutCard,
   HorizonOverviewCard,
-  HorizonQuadMetricsCard,
   HorizonShell,
   HorizonTrackListCard,
   formatHorizonTimestamp,
@@ -55,7 +54,7 @@ export default function OrganizationOverview() {
     leftLabel: t('ui.declarations'),
     rightCode: 'COOP',
     rightLabel: t('ui.consolide'),
-    progressPct: totalKg > 0 ? Math.min(100, Math.max(15, Math.round((row.quantityKg / totalKg) * 100))) : 50,
+    ...(totalKg > 0 ? { progressPct: Math.min(100, Math.max(15, Math.round((row.quantityKg / totalKg) * 100))) } : {}),
     icon: 'leaf',
     href: '/organization/production',
   }));
@@ -143,46 +142,12 @@ export default function OrganizationOverview() {
               ]}
             />
 
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
               <HorizonTrackListCard
                 title={t('ui.recoltesConsolideesParFiliere')}
                 items={cropTracks}
                 viewAllHref="/organization/production"
                 emptyMessage={t('ui.aucuneRecoltePartageeParLesMembres')}
-              />
-
-              <HorizonQuadMetricsCard
-                title={t('ui.indicateursDeCouverture')}
-                cells={[
-                  {
-                    id: 'c1',
-                    value: formatNumber(ov.members.total, locale),
-                    label: t('ui.adherentsCooperative'),
-                    bars: [40, 62, 78, 92],
-                    tone: 'green',
-                  },
-                  {
-                    id: 'c2',
-                    value: formatNumber(ov.members.withPlotsConsent, locale),
-                    label: t('ui.consentementsActifs'),
-                    bars: [30, 54, 70, 85],
-                    tone: 'blue',
-                  },
-                  {
-                    id: 'c3',
-                    value: formatNumber(ov.plots.count, locale),
-                    label: t('ui.parcellesVisibles'),
-                    bars: [25, 48, 68, 82],
-                    tone: 'amber',
-                  },
-                  {
-                    id: 'c4',
-                    value: formatNumber(byCrop.length, locale),
-                    label: t('ui.filieresActives'),
-                    bars: [22, 44, 60, 76],
-                    tone: 'green',
-                  },
-                ]}
               />
 
               <HorizonDonutCard

@@ -15,6 +15,12 @@ const shape = (organization, roles = []) => ({
   countryCode: organization.countryCode,
   province: organization.province ?? null,
   currency: organization.currency ?? null,
+  city: organization.profileDetails?.city ?? null,
+  address: organization.profileDetails?.address ?? null,
+  phone: organization.profileDetails?.phone ?? null,
+  email: organization.profileDetails?.email ?? null,
+  logoUrl: organization.profileDetails?.logoUrl ?? null,
+  documents: organization.profileDetails?.documents ?? [],
   roles,
   createdAt: organization.createdAt,
   cooperative: organization.cooperative ?? null,
@@ -44,6 +50,7 @@ export const getOne = async (id, req) => {
 };
 
 export const create = async (payload, req) => {
+  const organizationType = payload.type === 'AGRICULTURAL_COMPANY' ? 'COMPANY' : payload.type;
   const slug = await uniqueSlug(payload.name, async (candidate) =>
     Boolean(await prisma.organization.findFirst({ where: { slug: candidate } })),
   );
@@ -52,10 +59,18 @@ export const create = async (payload, req) => {
     const organization = await tx.organization.create({
       data: {
         id: resolveId(),
-        type: payload.type,
+        type: organizationType,
         name: payload.name,
         slug,
         description: payload.description ?? null,
+        profileDetails: {
+          city: payload.city,
+          ...(payload.address !== undefined ? { address: payload.address } : {}),
+          ...(payload.phone !== undefined ? { phone: payload.phone } : {}),
+          ...(payload.email !== undefined ? { email: payload.email } : {}),
+          ...(payload.logoUrl !== undefined ? { logoUrl: payload.logoUrl } : {}),
+          ...(payload.documents !== undefined ? { documents: payload.documents } : {}),
+        },
         countryCode: payload.countryCode,
         // V10 — isolation territoriale du tenant ; V5/V7 — devise par défaut.
         province: payload.province ?? null,
@@ -68,14 +83,14 @@ export const create = async (payload, req) => {
       data: {
         userId: req.user.id,
         organizationId: organization.id,
-        roles: [payload.type === 'COOPERATIVE' ? 'COOPERATIVE_ADMIN' : 'AGRICULTURAL_COMPANY'],
+        roles: [organizationType === 'COOPERATIVE' ? 'COOPERATIVE_ADMIN' : 'AGRICULTURAL_COMPANY'],
         status: 'ACTIVE',
         createdBy: req.user.id,
       },
     });
 
     let cooperative = null;
-    if (payload.type === 'COOPERATIVE') {
+    if (organizationType === 'COOPERATIVE') {
       cooperative = await tx.cooperative.create({
         data: {
           id: resolveId(),
@@ -98,7 +113,7 @@ export const create = async (payload, req) => {
     resource: 'organizations',
     resourceId: result.organization.id,
     req,
-    newValue: { type: payload.type, name: payload.name },
+    newValue: { type: organizationType, name: payload.name },
   });
 
   return {
@@ -120,13 +135,29 @@ export const update = async (id, payload, req) => {
     throw ApiError.notFound('Organisation introuvable');
   }
 
-  const { legalStatus, foundedYear, province, territory, ...orgFields } = payload;
+  const { legalStatus, foundedYear, province, territory, city, address, phone, email, logoUrl, documents, profileDetails, ...orgFields } = payload;
+  const currentProfileDetails = organization.profileDetails ?? {};
+  const nextProfileDetails = {
+    ...currentProfileDetails,
+    ...(profileDetails ?? {}),
+    ...(city !== undefined ? { city } : {}),
+    ...(address !== undefined ? { address } : {}),
+    ...(phone !== undefined ? { phone } : {}),
+    ...(email !== undefined ? { email } : {}),
+    ...(logoUrl !== undefined ? { logoUrl } : {}),
+    ...(documents !== undefined ? { documents } : {}),
+  };
 
   const updated = await prisma.$transaction(async (tx) => {
     const org = await tx.organization.update({
       where: { id },
       // La province est aussi portée par le tenant (V10), pas seulement par la coopérative.
-      data: { ...orgFields, ...(province !== undefined ? { province } : {}), version: { increment: 1 } },
+      data: {
+        ...orgFields,
+        ...(province !== undefined ? { province } : {}),
+        ...(Object.keys(nextProfileDetails).length ? { profileDetails: nextProfileDetails } : {}),
+        version: { increment: 1 },
+      },
     });
 
     const cooperative =

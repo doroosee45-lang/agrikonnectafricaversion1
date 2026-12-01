@@ -21,7 +21,18 @@ import { audit } from '../../shared/audit.js';
 export const localizedName = (crop, locale = 'fr') =>
   crop.names?.[locale] ?? crop.names?.fr ?? crop.name ?? crop.slug;
 
-const withLocale = (crop, locale) => ({ ...crop, name: localizedName(crop, locale) });
+const withLocale = (crop, locale) => ({
+  ...crop,
+  name: localizedName(crop, locale),
+  commonName: crop.names?.fr ?? crop.names?.en ?? localizedName(crop, locale),
+  scientificName: crop.agronomy?.scientificName ?? null,
+  botanicalFamily: crop.agronomy?.botanicalFamily ?? null,
+  cycleDurationDays: crop.cycleDays ?? null,
+  waterNeeds: crop.agronomy?.waterNeeds ?? null,
+  soilPreferences: crop.agronomy?.soilPreferences ?? null,
+  referenceYield: crop.agronomy?.referenceYield ?? null,
+  scientificSource: crop.agronomy?.scientificSource ?? null,
+});
 
 /** CROP-01 — lecture du catalogue (ouvert à tous, y compris visiteurs). */
 export const list = async (query) => {
@@ -62,7 +73,8 @@ export const getOne = async (id, { locale = 'fr' } = {}) => {
 };
 
 export const create = async (payload, req) => {
-  const slug = payload.slug ?? slugify(payload.names?.fr ?? payload.category);
+  const names = { ...(payload.names ?? {}), fr: payload.commonName };
+  const slug = payload.slug ?? slugify(payload.commonName);
 
   const existing = await prisma.crop.findUnique({ where: { slug } });
   if (existing) throw ApiError.conflict(`Une culture avec le slug « ${slug} » existe déjà`);
@@ -72,11 +84,19 @@ export const create = async (payload, req) => {
       id: resolveId(),
       slug,
       category: payload.category,
-      names: payload.names,
-      cycleDays: payload.cycleDays ?? null,
+      names,
+      cycleDays: payload.cycleDurationDays ?? payload.cycleDays ?? null,
       seasons: payload.seasons ?? undefined,
       units: payload.units ?? undefined,
-      agronomy: payload.agronomy ?? undefined,
+      agronomy: {
+        ...(payload.agronomy ?? {}),
+        ...(payload.scientificName !== undefined ? { scientificName: payload.scientificName } : {}),
+        ...(payload.botanicalFamily !== undefined ? { botanicalFamily: payload.botanicalFamily } : {}),
+        ...(payload.waterNeeds !== undefined ? { waterNeeds: payload.waterNeeds } : {}),
+        ...(payload.soilPreferences !== undefined ? { soilPreferences: payload.soilPreferences } : {}),
+        ...(payload.referenceYield !== undefined ? { referenceYield: payload.referenceYield } : {}),
+        ...(payload.scientificSource !== undefined ? { scientificSource: payload.scientificSource } : {}),
+      },
       status: payload.status,
       createdBy: req.user.id,
     },
@@ -91,16 +111,43 @@ export const create = async (payload, req) => {
     newValue: { slug, category: payload.category },
   });
 
-  return crop;
+  return withLocale(crop, 'fr');
 };
 
 export const update = async (id, payload, req) => {
   const crop = await prisma.crop.findFirst({ where: { deletedAt: null, OR: [{ id }, { slug: id }] } });
   if (!crop) throw ApiError.notFound('Culture introuvable');
 
+  const {
+    commonName,
+    scientificName,
+    botanicalFamily,
+    cycleDurationDays,
+    waterNeeds,
+    soilPreferences,
+    referenceYield,
+    scientificSource,
+    ...fields
+  } = payload;
+  const agronomyFields = {
+    ...(scientificName !== undefined ? { scientificName } : {}),
+    ...(botanicalFamily !== undefined ? { botanicalFamily } : {}),
+    ...(waterNeeds !== undefined ? { waterNeeds } : {}),
+    ...(soilPreferences !== undefined ? { soilPreferences } : {}),
+    ...(referenceYield !== undefined ? { referenceYield } : {}),
+    ...(scientificSource !== undefined ? { scientificSource } : {}),
+  };
   const updated = await prisma.crop.update({
     where: { id: crop.id },
-    data: { ...payload, version: { increment: 1 } },
+    data: {
+      ...fields,
+      ...(commonName !== undefined ? { names: { ...(crop.names ?? {}), fr: commonName } } : {}),
+      ...(cycleDurationDays !== undefined ? { cycleDays: cycleDurationDays } : {}),
+      ...(Object.keys(agronomyFields).length
+        ? { agronomy: { ...(crop.agronomy ?? {}), ...agronomyFields } }
+        : {}),
+      version: { increment: 1 },
+    },
   });
 
   await audit({
@@ -113,5 +160,5 @@ export const update = async (id, payload, req) => {
     newValue: payload,
   });
 
-  return updated;
+  return withLocale(updated, 'fr');
 };

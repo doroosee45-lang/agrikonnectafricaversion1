@@ -4,6 +4,9 @@ import { success, created, paginated } from '../../shared/http/response.js';
 
 export const getCurrent = async (req, res) => success(res, await service.getCurrent(req));
 
+export const membershipsForCurrentUser = async (req, res) =>
+  success(res, await service.membershipsForCurrentUser(req));
+
 export const updateCurrent = async (req, res) =>
   success(res, await service.updateCurrent(req.body, req), { message: 'Coopérative mise à jour' });
 

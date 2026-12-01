@@ -55,6 +55,11 @@ export default function FarmerPlotDetail() {
                   <Text preset="bodySm">{formatDate(plot.updatedAt, locale)}</Text>
                 </View>
               </Card>
+              <Button
+                label="Modifier la parcelle"
+                variant="outline"
+                onPress={() => router.push(`/farmer/plots/${plot.id}/edit` as never)}
+              />
               {/* V1 : seul le module Sol (SOIL-01 à 03), miroir du Web. Zones, plan, rotation, satellite,
                   capteurs, précision et recommandations sont V3 (CDC V1 §3.7 et §15) ; plusieurs
                   appelaient des routes absentes du Core API V1 (404). Écrans conservés, accès retirés. */}

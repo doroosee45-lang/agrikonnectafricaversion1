@@ -16,6 +16,7 @@ import {
   type ConversationThreadResult,
   type Cooperative,
   type CooperativeMember,
+  type CooperativeUserMembership,
   type CooperativeOverview,
   type Dispute,
   type ExportDocumentRow,
@@ -66,6 +67,7 @@ import {
   type NotificationPreference,
   type SeasonFeedback,
   type SeasonFeedbackComparison,
+  type TenantDashboard,
   type SeasonFeedbackStats,
   type NotificationPreferencesResult,
   type MarketPrice,
@@ -302,6 +304,11 @@ export const referenceApi = {
   fxRates: () => api.get<Record<string, number>>('/countries/fx-rates'),
 };
 
+export const cropApi = {
+  create: (payload: Record<string, unknown>) => api.post<Crop>('/crops', payload, { idempotent: true }),
+  update: (id: string, payload: Record<string, unknown>) => api.patch<Crop>(`/crops/${id}`, payload),
+};
+
 // ─── V1 FARM — exploitations, parcelles, productions ──────────
 
 export const farmApi = {
@@ -335,6 +342,7 @@ export const productionApi = {
     api.get<ProductionStats>('/productions/stats', { params: cleanQuery(params) }),
   /** POST /productions — PROD-01/PROD-02, retourne la conversion d'unité. */
   create: (payload: Record<string, unknown>) => api.post<ProductionCreated>('/productions', payload, { idempotent: true }),
+  get: (id: string) => api.get<Production>(`/productions/${id}`),
   update: (id: string, payload: Record<string, unknown>) => api.patch<Production>(`/productions/${id}`, payload),
   remove: (id: string) => api.delete<{ deleted: true }>(`/productions/${id}`),
 };
@@ -363,7 +371,10 @@ export const soilApi = {
 // ─── V5 — insights & tableau de bord ──────────────────────────
 
 export const dashboardApi = {
-  farmer: () => api.get<Record<string, unknown>>('/dashboard'),
+  farmer: (organizationId?: string) =>
+    api.get<TenantDashboard>('/dashboard', {
+      headers: organizationId ? { 'X-Organization-Id': organizationId } : undefined,
+    }),
 };
 
 // ─── Messaging & notifications ────────────────────────────────
@@ -447,8 +458,10 @@ export const organizationApi = {
 export const cooperativeApi = {
   /** Coopérative de l'organisation active. */
   current: () => api.get<Cooperative>('/cooperatives/current'),
+  /** Adhésions coopératives de l'utilisateur authentifié, sans accès aux autres membres. */
+  membershipsForCurrentUser: () => api.get<CooperativeUserMembership[]>('/cooperatives/memberships/me'),
   updateCurrent: (payload: Record<string, unknown>) => api.patch<Cooperative>('/cooperatives/current', payload),
-  members: (id: string, params: PageQuery = {}) =>
+  members: (id: string, params: PageQuery & { status?: string; search?: string } = {}) =>
     api.get<CooperativeMember[]>(`/cooperatives/${id}/members`, { params: cleanQuery(params) }),
   addMember: (id: string, payload: Record<string, unknown>) =>
     api.post<CooperativeMember>(`/cooperatives/${id}/members`, payload, { idempotent: true }),

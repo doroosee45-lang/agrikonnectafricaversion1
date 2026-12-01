@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -21,6 +21,7 @@ import {
   Screen,
   Section,
   Text,
+  TextArea,
 } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { formatDate, formatNumber } from '@/lib/format';
@@ -42,22 +43,31 @@ export default function Productions() {
   const { t, locale } = useI18n();
   const queryClient = useQueryClient();
   const [creating, setCreating] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const [farmId, setFarmId] = useState<string | null>(null);
   const [plotId, setPlotId] = useState<string | null>(null);
   const [cropId, setCropId] = useState<string | null>(null);
   const [quantity, setQuantity] = useState('');
-  const [unit, setUnit] = useState('sacs de 50 kg');
-  const [season, setSeason] = useState('');
+  const [unit, setUnit] = useState('SAC_50KG');
   const [harvestedAt, setHarvestedAt] = useState('');
   const [quality, setQuality] = useState('');
-  const [destination, setDestination] = useState('');
+  const [lossesQuantity, setLossesQuantity] = useState('');
+  const [observations, setObservations] = useState('');
+  const [createdLotCode, setCreatedLotCode] = useState('');
+  const [yieldPerHa, setYieldPerHa] = useState<number | null>(null);
   const [error, setError] = useState<unknown>(null);
 
   const productions = useQuery({
     queryKey: queryKeys.productions.list({}),
     queryFn: () => productionApi.list({ limit: 50 }).then((result) => result.data),
+  });
+  const productionToEdit = useQuery({
+    queryKey: ['productions', 'edit', editingId],
+    queryFn: () => productionApi.get(editingId ?? '').then((result) => result.data),
+    enabled: Boolean(editingId),
+    retry: false,
   });
   const stats = useQuery({
     queryKey: [...queryKeys.productions.all, 'stats', 'crop'],
@@ -76,7 +86,25 @@ export default function Productions() {
     queryFn: () => referenceApi.crops().then((result) => result.data),
   });
 
+  useEffect(() => {
+    const production = productionToEdit.data;
+    if (!production) return;
+    setFarmId(production.farmId);
+    setPlotId(production.plotId);
+    setCropId(production.cropId);
+    setQuantity(String(production.quantity));
+    setUnit(production.unit);
+    setHarvestedAt(production.harvestedAt.slice(0, 10));
+    setQuality(production.quality ?? '');
+    setLossesQuantity(production.lossesQuantity === null || production.lossesQuantity === undefined ? '' : String(production.lossesQuantity));
+    setObservations(production.observations ?? '');
+    setCreatedLotCode(production.lotCode ?? '');
+    setYieldPerHa(production.yieldPerHa ?? null);
+  }, [productionToEdit.data]);
+
   const selectedFarm = farmId ?? farms.data?.[0]?.id ?? null;
+  const items = productions.data ?? [];
+  const farmPlots = (plots.data ?? []).filter((plot) => !selectedFarm || plot.farmId === selectedFarm);
 
   const create = useMutation({
     mutationFn: () => {
@@ -86,11 +114,10 @@ export default function Productions() {
       if (!Number.isFinite(quantityValue) || quantityValue <= 0) {
         throw new Error(t('ui.indiquezUneQuantitePositive'));
       }
-      if (!season.trim()) throw new Error(t('ui.indiquezLaSaisonEx2026A'));
       if (!harvestedAt.trim()) throw new Error(t('ui.indiquezLaDateDeRecolte'));
 
       // Hors ligne : la récolte est gardée sur le téléphone et envoyée au retour du réseau.
-      return ecrireOuMettreEnFile<{ conversion?: { message?: string | null } }>({
+      return ecrireOuMettreEnFile<{ production?: { lotCode?: string }; computed?: { yieldPerHa?: number | null }; conversion?: { message?: string | null } }>({
         methode: 'POST',
         url: '/productions',
         corps: {
@@ -98,33 +125,92 @@ export default function Productions() {
           plotId: plotId ?? undefined,
           cropId,
           quantity: quantityValue,
-          unit: unit.trim(),
-          season: season.trim(),
-          harvestedAt: harvestedAt.trim(),
-          quality: quality.trim() || undefined,
-          destination: destination.trim() || undefined,
+          unit,
+          harvestDate: harvestedAt.trim(),
+          qualityGrade: quality || undefined,
+          lossesQuantity: lossesQuantity ? Number(lossesQuantity) : undefined,
+          observations: observations.trim() || undefined,
         },
-        libelle: `${t('ui.productionEnregistree')} — ${quantityValue} ${unit.trim()} (${season.trim()})`,
+        libelle: `${t('ui.productionEnregistree')} — ${quantityValue} ${unit}`,
         invalider: [queryKeys.productions.all as unknown as string[], queryKeys.me as unknown as string[]],
       });
     },
     onSuccess: (result) => {
       setCreating(false);
       setError(null);
-      setNotice(result.enFile ? ENREGISTRE_HORS_LIGNE : result.data.conversion?.message ?? t('ui.productionEnregistree'));
+      if (result.enFile) {
+        setNotice(ENREGISTRE_HORS_LIGNE);
+        setYieldPerHa(null);
+        return;
+      }
+      setCreatedLotCode(result.data.production?.lotCode ?? '');
+      const selectedPlot = farmPlots.find((plot) => plot.id === plotId);
+      setYieldPerHa(result.data?.computed?.yieldPerHa ?? (
+        selectedPlot?.areaHa && selectedPlot.areaHa > 0
+          ? Number(quantity.replace(/[^\d,.]/g, '').replace(',', '.')) / selectedPlot.areaHa
+          : null
+      ));
+      setNotice(result.data.conversion?.message ?? t('ui.productionEnregistree'));
       setQuantity('');
-      setSeason('');
       setHarvestedAt('');
       setQuality('');
-      setDestination('');
+      setLossesQuantity('');
+      setObservations('');
       void queryClient.invalidateQueries({ queryKey: queryKeys.productions.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.me });
     },
     onError: (caught) => setError(caught),
   });
 
-  const items = productions.data ?? [];
-  const farmPlots = (plots.data ?? []).filter((plot) => !selectedFarm || plot.farmId === selectedFarm);
+  const update = useMutation({
+    mutationFn: () => {
+      if (!editingId || !productionToEdit.data) throw new Error('Sélectionnez une récolte que vous avez déclarée.');
+      if (!selectedFarm) throw new Error(t('ui.selectionnezUneExploitation'));
+      if (!cropId) throw new Error(t('ui.selectionnezUneCulture'));
+      const quantityValue = Number(quantity.replace(/[^\d,.]/g, '').replace(',', '.'));
+      if (!Number.isFinite(quantityValue) || quantityValue <= 0) throw new Error(t('ui.indiquezUneQuantitePositive'));
+      if (!harvestedAt.trim()) throw new Error(t('ui.indiquezLaDateDeRecolte'));
+
+      return ecrireOuMettreEnFile({
+        methode: 'PATCH',
+        url: `/productions/${editingId}`,
+        corps: {
+          farmId: selectedFarm,
+          plotId: plotId ?? null,
+          cropId,
+          quantity: quantityValue,
+          unit,
+          harvestDate: harvestedAt.trim(),
+          qualityGrade: quality || undefined,
+          lossesQuantity: lossesQuantity ? Number(lossesQuantity) : undefined,
+          observations: observations.trim() || undefined,
+        },
+        libelle: `Modification de récolte — ${quantityValue} ${unit}`,
+        invalider: [queryKeys.productions.all as unknown as string[], queryKeys.me as unknown as string[]],
+        garde: { url: `/productions/${editingId}`, base: productionToEdit.data },
+      });
+    },
+    onSuccess: (result) => {
+      setCreating(false);
+      setEditingId(null);
+      setError(null);
+      setNotice(result.enFile ? ENREGISTRE_HORS_LIGNE : 'Modifications de la récolte enregistrées.');
+      void queryClient.invalidateQueries({ queryKey: queryKeys.productions.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+    },
+    onError: (caught) => setError(caught),
+  });
+
+  const closeForm = () => {
+    setCreating(false);
+    setEditingId(null);
+    setError(null);
+  };
+  const editProduction = (id: string) => {
+    setEditingId(id);
+    setCreating(true);
+    setError(null);
+  };
 
   return (
     <Screen background={COLORS.naturalWhite}>
@@ -135,7 +221,10 @@ export default function Productions() {
         <View style={styles.toolbar}>
           <Button
             label={creating ? t('common.close') : t('ui.declarerUneRecolte')}
-            onPress={() => setCreating((value) => !value)}
+            onPress={() => {
+              if (creating) closeForm();
+              else { setEditingId(null); setCreating(true); }
+            }}
             variant={creating ? 'ghost' : 'primary'}
             size="sm"
             icon={creating ? 'close' : 'add'}
@@ -183,8 +272,14 @@ export default function Productions() {
         {creating ? (
           <Animated.View entering={FadeInDown.duration(DURATION.slow)} exiting={FadeOutUp.duration(DURATION.fast)}>
             <Card tone="white" style={styles.form}>
+              <Text preset="h3" color={COLORS.textPrimary}>{editingId ? 'Modifier la récolte' : t('ui.declarerUneRecolte')}</Text>
+              {editingId && productionToEdit.isLoading ? <LoadingState count={2} height={70} /> : null}
+              {editingId && productionToEdit.isError ? <ErrorState error={productionToEdit.error} onRetry={() => void productionToEdit.refetch()} /> : null}
+              {editingId && !productionToEdit.data && !productionToEdit.isLoading && !productionToEdit.isError ? (
+                <Text preset="caption" color={COLORS.slateGray}>Cette récolte n’est pas accessible pour modification.</Text>
+              ) : null}
               <View style={styles.block}>
-                <Text preset="caption" color={COLORS.textPrimary}>{t('ui.exploitation_3097d')}</Text>
+                <Text preset="caption" color={COLORS.textPrimary}>{t('ui.exploitation_3097d')} *</Text>
                 {(farms.data ?? []).length === 0 ? (
                   <Text preset="caption" color={COLORS.slateGray}>{t('ui.creezDAbordUneExploitation')}</Text>
                 ) : (
@@ -219,7 +314,7 @@ export default function Productions() {
               </View>
 
               <View style={styles.block}>
-                <Text preset="caption" color={COLORS.textPrimary}>{t('ui.culture')}</Text>
+                <Text preset="caption" color={COLORS.textPrimary}>{t('ui.culture')} *</Text>
                 {crops.isLoading ? (
                   <Text preset="caption" color={COLORS.slateGray}>{t('ui.chargementDuReferentiel')}</Text>
                 ) : crops.isError ? (
@@ -239,29 +334,41 @@ export default function Productions() {
               </View>
 
               <View style={styles.row}>
-                <Input label={t('ui.quantite')} value={quantity} onChangeText={setQuantity} placeholder="42" icon="scale-outline" keyboardType="decimal-pad" />
-                <Input label={t('ui.uniteLocale')} value={unit} onChangeText={setUnit} placeholder={t('ui.sacsDe50Kg')} icon="cube-outline" />
+                <Input label={`${t('ui.quantite')} *`} value={quantity} onChangeText={setQuantity} placeholder="42" icon="scale-outline" keyboardType="decimal-pad" />
+                <View style={styles.block}>
+                  <Text preset="caption" color={COLORS.textPrimary}>Unité *</Text>
+                  <ChipRow>
+                    {['KG', 'TONNE', 'SAC_50KG', 'SAC_100KG'].map((value) => (
+                      <FilterChip key={value} label={value} active={unit === value} onPress={() => setUnit(value)} />
+                    ))}
+                  </ChipRow>
+                </View>
               </View>
-              <View style={styles.row}>
-                <Input label={t('ui.saison')} value={season} onChangeText={setSeason} placeholder="2026-A" icon="leaf-outline" autoCapitalize="characters" />
-                <Input label={t('ui.dateDeRecolte')} value={harvestedAt} onChangeText={setHarvestedAt} placeholder="2026-09-18" icon="calendar-outline" />
+              <Input label={`${t('ui.dateDeRecolte')} *`} value={harvestedAt} onChangeText={setHarvestedAt} placeholder="2026-09-18" icon="calendar-outline" />
+              <View style={styles.block}>
+                <Text preset="caption" color={COLORS.textPrimary}>{t('ui.qualite')}</Text>
+                <ChipRow>
+                  {['GRADE_A', 'GRADE_B', 'STANDARD'].map((value) => (
+                    <FilterChip key={value} label={value} active={quality === value} onPress={() => setQuality(quality === value ? '' : value)} />
+                  ))}
+                </ChipRow>
               </View>
-              <View style={styles.row}>
-                <Input label={t('ui.qualite')} value={quality} onChangeText={setQuality} placeholder={t('ui.gradeA')} icon="ribbon-outline" optionalLabel={t('common.optional')} />
-                <Input label={t('ui.destination')} value={destination} onChangeText={setDestination} placeholder={t('ui.cooperativeMarche')} icon="pricetag-outline" optionalLabel={t('common.optional')} />
-              </View>
+              <Input label="Pertes post-récolte" value={lossesQuantity} onChangeText={setLossesQuantity} keyboardType="decimal-pad" optionalLabel={t('common.optional')} />
+              <TextArea label="Observations" value={observations} onChangeText={setObservations} minHeight={90} optionalLabel={t('common.optional')} />
+              <Input label="Code de lot (généré par l’API)" value={createdLotCode || 'Généré après enregistrement'} editable={false} />
+              <Input label="Rendement calculé (quantité / ha)" value={yieldPerHa === null ? 'Calculé si une parcelle est sélectionnée' : String(yieldPerHa)} editable={false} />
 
               <Text preset="caption" color={COLORS.slateGray} style={styles.lineHeight}>{t('ui.enregistrementSourceDeclareLaConversionEn')}</Text>
 
               {error ? <ErrorState error={error} showRequestId /> : null}
 
               <Button
-                label={t('ui.enregistrerLaRecolte')}
-                onPress={() => create.mutate()}
+                label={editingId ? 'Enregistrer les modifications' : t('ui.enregistrerLaRecolte')}
+                onPress={() => editingId ? update.mutate() : create.mutate()}
                 variant="primary"
                 fullWidth
-                loading={create.isPending}
-                disabled={!selectedFarm || !cropId}
+                loading={create.isPending || update.isPending}
+                disabled={!selectedFarm || !cropId || !harvestedAt.trim() || !quantity.trim()}
               />
             </Card>
           </Animated.View>
@@ -324,6 +431,9 @@ export default function Productions() {
                     {production.quality ? <Chip label={t('ui.qualite_da02a', { quality: production.quality })} tone="neutral" size="sm" /> : null}
                     {production.destination ? <Chip label={production.destination} tone="neutral" size="sm" /> : null}
                   </View>
+                  {production.canEdit ? (
+                    <Button label="Modifier cette récolte" variant="outline" size="sm" onPress={() => editProduction(production.id)} />
+                  ) : null}
                 </Card>
               </Reveal>
             ))}

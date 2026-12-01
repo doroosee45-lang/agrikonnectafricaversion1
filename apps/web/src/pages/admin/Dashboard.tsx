@@ -169,7 +169,6 @@ export default function AdminDashboard() {
       leftLabel: v.subjectType,
       rightCode: v.status === 'VERIFIED' ? 'OK' : t('ui.trackCodeReview'),
       rightLabel: t('ui.conformite'),
-      progressPct: v.status === 'VERIFIED' ? 100 : v.status === 'REJECTED' ? 100 : 52,
       icon: 'shield',
       href: '/admin/verifications',
     }));

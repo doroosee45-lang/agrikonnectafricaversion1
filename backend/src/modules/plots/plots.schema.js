@@ -1,7 +1,14 @@
 import { z } from 'zod';
 import { paginationSchema } from '../../shared/pagination.js';
 
-const ring = z.array(z.tuple([z.coerce.number().min(-180).max(180), z.coerce.number().min(-90).max(90)])).min(4);
+const ring = z
+  .array(z.tuple([z.coerce.number().min(-180).max(180), z.coerce.number().min(-90).max(90)]))
+  .min(4)
+  .refine((coordinates) => {
+    const first = coordinates[0];
+    const last = coordinates.at(-1);
+    return first?.[0] === last?.[0] && first?.[1] === last?.[1];
+  }, 'Le polygone GeoJSON doit être fermé');
 
 export const geometrySchema = z.union([
   z.object({ type: z.literal('Point'), coordinates: z.tuple([z.coerce.number(), z.coerce.number()]) }),
@@ -18,9 +25,11 @@ export const createPlotSchema = z.object({
   name: z.string().trim().min(2, 'Nom requis').max(120),
   areaHa: z.coerce.number().min(0).max(1_000_000).optional(),
   geometry: geometrySchema,
+  soilType: z.enum(['ARGILEUX', 'SABLEUX', 'LIMONEUX', 'SABLO_ARGILEUX', 'EQUILIBRE']).optional(),
+  description: z.string().trim().max(2000).optional(),
   currentCropId: z.string().min(1).max(60).optional(),
   plantingDate: z.coerce.date().optional(),
-  status: z.enum(['FALLOW', 'PLANTED', 'GROWING', 'HARVESTED', 'RESTING']).default('FALLOW'),
+  status: z.enum(['ACTIVE', 'FALLOW', 'PREPARATION', 'ARCHIVED', 'PLANTED', 'GROWING', 'HARVESTED', 'RESTING']).default('FALLOW'),
 });
 
 export const updatePlotSchema = createPlotSchema
@@ -35,7 +44,7 @@ export const updatePlotSchema = createPlotSchema
 
 export const listPlotsSchema = paginationSchema.extend({
   farmId: z.string().min(10).max(60).optional(),
-  status: z.enum(['FALLOW', 'PLANTED', 'GROWING', 'HARVESTED', 'RESTING']).optional(),
+  status: z.enum(['ACTIVE', 'FALLOW', 'PREPARATION', 'ARCHIVED', 'PLANTED', 'GROWING', 'HARVESTED', 'RESTING']).optional(),
   cropId: z.string().trim().max(60).optional(),
   search: z.string().trim().max(80).optional(),
 });

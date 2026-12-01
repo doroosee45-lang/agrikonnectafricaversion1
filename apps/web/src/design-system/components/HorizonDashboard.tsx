@@ -830,7 +830,7 @@ export interface HorizonTrackItem {
   leftLabel: string;
   rightCode: string;
   rightLabel: string;
-  progressPct: number;
+  progressPct?: number;
   icon?: HorizonIconName;
   href?: string;
 }
@@ -872,7 +872,9 @@ export function HorizonTrackListCard({
         <div className="flex flex-col gap-3">
           {items.slice(0, 4).map((item) => {
             const palette = TONE_PALETTE[item.tone];
-            const pct = Math.min(100, Math.max(8, Math.round(item.progressPct)));
+            const pct = item.progressPct === undefined
+              ? null
+              : Math.min(100, Math.max(8, Math.round(item.progressPct)));
             const card = (
               <div className="rounded-2xl border border-bordure bg-fond/55 p-3.5 transition-colors hover:bg-fond">
                 <div className="mb-3 flex items-center justify-between gap-2">
@@ -903,27 +905,29 @@ export function HorizonTrackListCard({
                   </div>
 
                   {/* Jauge de progression a curseur circulaire style Horizon */}
-                  <div className="relative flex flex-1 items-center">
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-bordure">
-                      <div
-                        className="h-full rounded-full"
-                        style={{ width: `${pct}%`, backgroundColor: ENCRE[900] }}
-                      />
+                  {pct === null ? null : (
+                    <div className="relative flex flex-1 items-center">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-bordure">
+                        <div
+                          className="h-full rounded-full"
+                          style={{ width: `${pct}%`, backgroundColor: ENCRE[900] }}
+                        />
+                      </div>
+                      <span
+                        className="absolute flex -translate-x-1/2 items-center justify-center rounded-full border-2 border-surface text-surface shadow-xs"
+                        style={{
+                          left: `${pct}%`,
+                          width: 18,
+                          height: 18,
+                          backgroundColor: ENCRE[900],
+                        }}
+                      >
+                        <svg width="7" height="7" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true">
+                          <path d="M3 2 L8 5 L3 8 Z" />
+                        </svg>
+                      </span>
                     </div>
-                    <span
-                      className="absolute flex -translate-x-1/2 items-center justify-center rounded-full border-2 border-surface text-surface shadow-xs"
-                      style={{
-                        left: `${pct}%`,
-                        width: 18,
-                        height: 18,
-                        backgroundColor: ENCRE[900],
-                      }}
-                    >
-                      <svg width="7" height="7" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true">
-                        <path d="M3 2 L8 5 L3 8 Z" />
-                      </svg>
-                    </span>
-                  </div>
+                  )}
 
                   <div className="min-w-[54px] text-right">
                     <div className="text-xs font-bold text-texte">{item.rightCode}</div>
@@ -976,7 +980,7 @@ export function HorizonQuadMetricsCard({
       <div className="grid flex-1 grid-cols-2 overflow-hidden rounded-2xl border border-bordure">
         {cells.map((cell, index) => {
           const palette = TONE_PALETTE[cell.tone ?? 'green'];
-          const bars = cell.bars ?? [45, 78, 38, 64];
+          const bars = cell.bars;
           const borderClass = cn(
             'flex flex-col justify-between bg-surface p-4 transition-colors hover:bg-fond/50',
             index % 2 === 0 ? 'border-r border-bordure' : '',
@@ -993,22 +997,24 @@ export function HorizonQuadMetricsCard({
               </div>
 
               {/* 4 mini-colonnes degradees style Horizon */}
-              <div className="mt-5 grid grid-cols-4 items-end gap-1.5" style={{ height: 42 }}>
-                {bars.map((raw, bIdx) => {
-                  const h = Math.min(100, Math.max(16, Math.round(raw)));
-                  return (
-                    <div
-                      key={bIdx}
-                      className="w-full rounded-t-sm"
-                      style={{
-                        height: `${h}%`,
-                        borderTop: `2.5px solid ${palette.accent}`,
-                        background: `linear-gradient(180deg, ${palette.pillBg} 0%, transparent 100%)`,
-                      }}
-                    />
-                  );
-                })}
-              </div>
+              {bars ? (
+                <div className="mt-5 grid grid-cols-4 items-end gap-1.5" style={{ height: 42 }}>
+                  {bars.map((raw, bIdx) => {
+                    const h = Math.min(100, Math.max(16, Math.round(raw)));
+                    return (
+                      <div
+                        key={bIdx}
+                        className="w-full rounded-t-sm"
+                        style={{
+                          height: `${h}%`,
+                          borderTop: `2.5px solid ${palette.accent}`,
+                          background: `linear-gradient(180deg, ${palette.pillBg} 0%, transparent 100%)`,
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              ) : null}
             </>
           );
 

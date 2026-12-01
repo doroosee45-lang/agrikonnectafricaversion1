@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -35,27 +35,14 @@ for (const [, nom, corps] of lire(join(SRC, 'services/endpoints.ts')).matchAll(/
 }
 const nonMonte = (chemin: string) => !PREFIXES.has(chemin.split('/')[1]?.replace(/\$\{.*$/, '') ?? '');
 
-/** Fichiers hors V1 conservés, sans aucun lien vers eux (ou non routés). Liste fermée. */
-const HORS_V1 = new Map([
-  ['pages/app/SmsConsent.tsx', 'consentement SMS (alertes V3) : export nommé non routé, la route redirige'],
-  ['pages/public/AgricultureCountry.tsx', 'pilotage territorial (/insights, hors V1) : plus aucun lien'],
-  ['pages/admin/Compliance.tsx', 'À ARBITRER : certifications (V3) dans le menu SuperAdmin, non modifié'],
-]);
+/**
+ * Fichiers hors V1 conservés. Liste fermée, VIDE depuis la purge V1 (01/12/2026) :
+ * consentement SMS, pilotage territorial et certifications ont été retirés.
+ */
+const HORS_V1 = new Map<string, string>();
 
-/** Liens morts connus, hors de mes fichiers ou en attente d'une décision. Liste fermée. */
-const LIENS_A_ARBITRER = new Set([
-  // Page `MapPage.tsx` en cours chez l'autre contributeur (non routée dans App.tsx à ce jour).
-  'components/layout/Footer.tsx → /public/map',
-  'components/layout/Header.tsx → /public/map',
-  // Contenu public V2-V5 (docs/PLAN_NETTOYAGE_V1.md §11.5) ; Home.tsx appartient à l'autre contributeur.
-  'lib/platform.ts → /public/lots/demo',
-  'lib/platform.ts → /market',
-  'lib/platform.ts → /investment',
-  'lib/platform.ts → /insights',
-  'lib/platform.ts → /ai/assistant',
-  'pages/public/Home.tsx → /public/lots/demo',
-  'pages/public/Home.tsx → /public/projects',
-]);
+/** Liens morts tolérés. Liste fermée, VIDE : la carte est servie sous /public/map. */
+const LIENS_A_ARBITRER = new Set<string>();
 
 const app = lire(join(SRC, 'App.tsx'));
 const motifs = [...app.matchAll(/path="([^"]+)"/g)]
@@ -67,7 +54,8 @@ describe('périmètre V1 (Web) — appels au Core API', () => {
   it('le routeur Backend est bien lu', () => {
     for (const p of ['auth', 'me', 'farms', 'plots', 'productions', 'cooperatives', 'notifications', 'dashboard']) expect(PREFIXES.has(p), p).toBe(true);
     for (const p of ['sms', 'alerts', 'lots', 'certifications', 'insights', 'orders', 'transport']) expect(PREFIXES.has(p), p).toBe(false);
-    expect(CHEMINS.size).toBeGreaterThan(200);
+    // Garde-fou de lecture : le client d'API V1 est bien analysé (≈ 130 méthodes après la purge).
+    expect(CHEMINS.size).toBeGreaterThan(100);
   });
 
   it('aucun écran ni composant V1 n’appelle une route non montée', () => {
@@ -83,7 +71,11 @@ describe('périmètre V1 (Web) — appels au Core API', () => {
   });
 
   it('le consentement SMS n’est plus atteignable (redirection, aucun lien)', () => {
-    expect(lire(join(SRC, 'pages/app/SmsConsent.tsx'))).toMatch(/export default function SmsConsentHorsV1\(\) \{\s*return <Navigate to="\/app\/notifications" replace \/>;/);
+    // Écran et client d'API retirés (alertes SMS reportées en V3) ; anciennes URL redirigées.
+    expect(existsSync(join(SRC, 'pages/app/SmsConsent.tsx'))).toBe(false);
+    expect(lire(join(SRC, 'services/endpoints.ts'))).not.toMatch(/smsConsentApi|\/sms\/consent/);
+    expect(app).toMatch(/path="\/app\/sms-consent" element=\{<Navigate to="\/app\/notifications" replace \/>\}/);
+    expect(app).toMatch(/path="\/notifications\/sms-consent" element=\{<Navigate to="\/app\/notifications" replace \/>\}/);
     for (const f of fichiers(SRC)) {
       if (rel(f) === 'App.tsx' || HORS_V1.has(rel(f))) continue;
       expect(lire(f), rel(f)).not.toMatch(/to="\/app\/sms-consent"/);

@@ -80,6 +80,11 @@ export default function FarmerFarmDetail() {
                 <Text preset="bodySm">{farm.description ?? '—'}</Text>
               </Card>
               <Button
+                label="Modifier l’exploitation"
+                variant="outline"
+                onPress={() => router.push(`/farmer/farms/${farm.id}/edit` as never)}
+              />
+              <Button
                 label={t('ui.parcelles')}
                 variant="outline"
                 onPress={() => router.push({ pathname: '/farmer/plots', params: { farmId: farm.id } })}

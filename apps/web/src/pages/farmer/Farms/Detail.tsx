@@ -24,6 +24,9 @@ export default function FarmerFarmDetail() {
       fetch={() => farmApi.get(id ?? '').then((result) => result.data)}
       actions={(farm) => (
         <>
+          <Link to={`/farmer/farms/${farm.id}/edit`}>
+            <Button label="Modifier l’exploitation" variant="outline" size="sm" />
+          </Link>
           <Link to={`/farmer/plots?farmId=${farm.id}`}>
             <Button label={t('ui.parcelles')} variant="outline" size="sm" />
           </Link>

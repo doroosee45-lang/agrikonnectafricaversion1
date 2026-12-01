@@ -12,8 +12,8 @@ export const getOne = async (req, res) => success(res, await service.getOne(req.
 // Idempotente si `Idempotency-Key` est fourni : création, audit et réponse dans une transaction.
 export const create = async (req, res) =>
   executerIdempotent(req, res, async (db) => {
-    const { production, conversion } = await service.create(req.body, req, db);
-    return { production, conversion };
+    const { production, conversion, computed } = await service.create(req.body, req, db);
+    return { production, conversion, computed };
   }, { message: 'Production enregistrée (déclarée)' });
 
 export const update = async (req, res) =>

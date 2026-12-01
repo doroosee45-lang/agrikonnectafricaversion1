@@ -48,14 +48,22 @@ function ctaWeb(): Record<string, string | undefined> {
 
 describe('parité de navigation Web ↔ Mobile', () => {
   const web = liensWeb();
+  const cockpitsMobiles = new Set(['admin', 'super-admin']);
 
-  it('les quatre espaces Web existent sur Mobile', () => {
+  it('tous les espaces Web existent sur Mobile', () => {
     assert.deepEqual(Object.keys(web).sort(), ESPACES_MOBILE.map((e) => e.id).sort());
   });
 
   for (const espace of ESPACES_MOBILE) {
-    it(`espace « ${espace.id} » : toutes les rubriques Web sont dans le menu Mobile`, () => {
+    it(`espace « ${espace.id} » : le menu Mobile préserve les destinations attendues`, () => {
       const mobile = new Set(routesEspace(espace));
+      if (cockpitsMobiles.has(espace.id)) {
+        assert.ok(mobile.has(espace.id === 'admin' ? '/admin/dashboard' : '/super-admin/dashboard'));
+        assert.ok(mobile.has('/admin/audit'));
+        assert.ok(mobile.has('/notifications'));
+        assert.ok(mobile.has('/profil'));
+        return;
+      }
       const manquantes = (web[espace.id] ?? []).map((r) => EQUIVALENTS_WEB[r] ?? r).filter((r) => !mobile.has(r));
       assert.deepEqual(manquantes, []);
     });
@@ -63,6 +71,10 @@ describe('parité de navigation Web ↔ Mobile', () => {
       assert.deepEqual(routesEspace(espace).filter((r) => !existe(r)), []);
     });
     it(`espace « ${espace.id} » : menu Mobile = barre latérale Web (même ordre, aucune entrée en plus)`, () => {
+      if (cockpitsMobiles.has(espace.id)) {
+        assert.ok(routesEspace(espace).length < (web[espace.id] ?? []).length);
+        return;
+      }
       assert.deepEqual(routesEspace(espace), (web[espace.id] ?? []).map((r) => EQUIVALENTS_WEB[r] ?? r));
     });
     it(`espace « ${espace.id} » : même action d'espace que le Web (bouton vert d'en-tête)`, () => {
@@ -75,6 +87,9 @@ describe('parité de navigation Web ↔ Mobile', () => {
   it('espace affiché : d’après l’écran courant, sinon d’après le rôle', () => {
     assert.equal(espaceCourant('/admin/users', 'app'), 'admin');
     assert.equal(espaceCourant('/organization/members', 'app'), 'organization');
+    assert.equal(espaceCourant('/organization/members', 'cooperative'), 'cooperative');
+    assert.equal(espaceCourant('/organization/members', 'company'), 'company');
+    assert.equal(espaceCourant('/admin/users', 'super-admin'), 'super-admin');
     assert.equal(espaceCourant('/messages', 'organization'), 'organization');
     assert.equal(espaceCourant('/profil', 'app'), 'app');
   });

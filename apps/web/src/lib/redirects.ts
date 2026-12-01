@@ -68,20 +68,20 @@ const ROLE_PRIORITY: string[] = [
 
 /** Role -> espace metier (routes reelles, tableau valide le 2026-11-04). */
 const ESPACE_PAR_ROLE: Record<string, string> = {
-  SUPER_ADMIN: '/admin/dashboard',
+  SUPER_ADMIN: '/super-admin/dashboard',
   ADMIN: '/admin/dashboard',
   MODERATOR: '/admin/dashboard',
-  FARMER: '/farmer',
-  COOPERATIVE_ADMIN: '/organization',
-  COOPERATIVE_MEMBER: '/organization',
-  AGRICULTURAL_COMPANY: '/organization',
+  FARMER: '/farmer/dashboard',
+  COOPERATIVE_ADMIN: '/cooperative/dashboard',
+  COOPERATIVE_MEMBER: '/cooperative-member/dashboard',
+  AGRICULTURAL_COMPANY: '/company/dashboard',
   BUYER: '/app',
   SUPPLIER: '/app',
   TRANSPORTER: '/app',
-  AGRONOMIST: '/app',
+  AGRONOMIST: '/agronomist/dashboard',
   LAB_PARTNER: '/app',
   INVESTOR: '/app',
-  SUPPORT_AGENT: '/app',
+  SUPPORT_AGENT: '/support/dashboard',
   API_CLIENT: '/app',
   PUBLIC_USER: '/app',
 };
@@ -235,7 +235,7 @@ export function getUserInitialRoute(input: RedirectInput): RedirectResult {
   const destination = ESPACE_PAR_ROLE[role];
   if (!destination) return { route: ECRAN_SUR, reason: `role ${role} sans espace - ecran sur` };
 
-  if (destination === '/admin/dashboard') {
+  if (['/admin/dashboard', '/super-admin/dashboard'].includes(destination)) {
     const permissions = input.permissions ?? [];
     if (!permissions.includes('admin.dashboard')) {
       return {

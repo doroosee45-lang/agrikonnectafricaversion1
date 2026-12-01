@@ -41,7 +41,7 @@ const ROLES = [
   'PUBLIC_USER', 'VERIFIER', 'COUNTRY_ADMIN', 'DATA_STEWARD', 'STUDENT', 'PROFESSOR', 'RESEARCHER', 'UNIVERSITY_ADMIN',
   'LIBRARIAN', 'ACADEMIA_ADMIN',
 ];
-const ESPACE_MEMBRE = ['BUYER', 'SUPPLIER', 'TRANSPORTER', 'AGRONOMIST', 'LAB_PARTNER', 'INVESTOR', 'SUPPORT_AGENT', 'API_CLIENT', 'PUBLIC_USER'];
+const ESPACE_MEMBRE = ['BUYER', 'SUPPLIER', 'TRANSPORTER', 'LAB_PARTNER', 'INVESTOR', 'API_CLIENT', 'PUBLIC_USER'];
 const SANS_ESPACE = ['VERIFIER', 'COUNTRY_ADMIN', 'DATA_STEWARD', 'STUDENT', 'PROFESSOR', 'RESEARCHER', 'UNIVERSITY_ADMIN', 'LIBRARIAN', 'ACADEMIA_ADMIN'];
 
 const permissionsDe = (role: string) => Object.keys(PERMISSIONS).filter((p) => can([role], p));
@@ -123,10 +123,8 @@ describe('FARMER — menu, emplacement, navigation', () => {
   const perms = permissionsDe('FARMER');
   it('menu = barre latérale Web « Mon exploitation », dans le même ordre (droits du producteur)', () => {
     assert.deepEqual(routesMenu('farmer', perms, ['FARMER']), [
-      // « Nouvelle parcelle » n'est pas une rubrique : c'est l'ACTION de l'espace (bouton d'en-tête Web),
-      // affichée en tête du tiroir (voir space-nav-parity : même action que le Web).
-      '/farmer', '/farmer/farms', '/farmer/farms', '/farmer/plots', '/farmer/productions', '/farmer/soil',
-      '/messages', '/farmer/profile', '/farmer/public-profile', '/farmer/verification', '/farmer/settings',
+      '/farmer/dashboard', '/farmer/farms', '/farmer/plots', '/farmer/productions', '/organization',
+      '/farmer/soil', '/farmer/profile', '/notifications', '/messages',
     ]);
   });
   it('bouton ☰ en haut à GAUCHE (avant l’identité), tiroir partagé depuis la gauche', () => {
@@ -140,7 +138,7 @@ describe('FARMER — menu, emplacement, navigation', () => {
     assert.match(tiroir, /flexDirection: 'row'/);
   });
   it('hors de /farmer (messages, notifications) : l’espace reste celui du producteur', () => {
-    assert.equal(getEspaceRoute(['FARMER'], perms), '/farmer');
+    assert.equal(getEspaceRoute(['FARMER'], perms), '/farmer/dashboard');
     assert.equal(espaceCourant('/messages', espaceDeRoute(getEspaceRoute(['FARMER'], perms))), 'farmer');
     assert.equal(getUserProfileRoute(['FARMER']), '/farmer/profile');
   });
@@ -149,7 +147,10 @@ describe('FARMER — menu, emplacement, navigation', () => {
 describe('COOPERATIVE_MEMBER et AGRICULTURAL_COMPANY — espace organisation', () => {
   it('« Espace » mène à l’organisation même sans organizations.write', () => {
     for (const role of ['COOPERATIVE_MEMBER', 'AGRICULTURAL_COMPANY', 'COOPERATIVE_ADMIN']) {
-      assert.equal(getEspaceRoute([role], permissionsDe(role)), '/organization', role);
+      const expected = role === 'COOPERATIVE_MEMBER' ? '/cooperative-member/dashboard'
+        : role === 'AGRICULTURAL_COMPANY' ? '/company/dashboard'
+        : '/cooperative/dashboard';
+      assert.equal(getEspaceRoute([role], permissionsDe(role)), expected, role);
       assert.equal(getUserProfileRoute([role]), '/organization/profile', role);
     }
   });
@@ -157,18 +158,16 @@ describe('COOPERATIVE_MEMBER et AGRICULTURAL_COMPANY — espace organisation', (
 
 describe('SUPERADMIN — non-régression', () => {
   const tout = ['*'];
-  const ADMIN_COMPLET = [
-    '/admin/dashboard', '/admin/farms', '/admin/farms', '/admin/plots', '/admin/productions', '/admin/farmers', '/admin/producers',
-    '/admin/cooperatives', '/admin/crops', '/admin/users', '/admin/users', '/admin/roles', '/admin/verifications', '/admin/reports',
-    '/admin/security', '/admin/security', '/admin/audit', '/admin/compliance', '/admin/notifications', '/admin/settings',
+  const ADMIN_COCKPIT = [
+    '/admin/dashboard', '/admin/verifications', '/admin/cooperatives', '/admin/audit', '/profil', '/notifications',
   ];
-  it('menu Admin complet et inchangé (permissions « * » et permissions réelles du SUPER_ADMIN)', () => {
-    assert.deepEqual(routesMenu('admin', tout, ['SUPER_ADMIN']), ADMIN_COMPLET);
-    assert.deepEqual(routesMenu('admin', permissionsDe('SUPER_ADMIN'), ['SUPER_ADMIN']), ADMIN_COMPLET);
+  it('menu Admin compact (permissions « * » et permissions réelles du SUPER_ADMIN)', () => {
+    assert.deepEqual(routesMenu('admin', tout, ['SUPER_ADMIN']), ADMIN_COCKPIT);
+    assert.deepEqual(routesMenu('admin', permissionsDe('SUPER_ADMIN'), ['SUPER_ADMIN']), ADMIN_COCKPIT);
   });
   it('atterrissage /admin/dashboard ; bouton « Espace » de la barre du bas toujours vers /admin', () => {
     // GET /me/permissions renvoie la liste détaillée (users.service.js), jamais « * ».
-    assert.equal(getUserInitialRoute({ user: utilisateur('SUPER_ADMIN'), permissions: permissionsDe('SUPER_ADMIN') }).route, '/admin/dashboard');
+    assert.equal(getUserInitialRoute({ user: utilisateur('SUPER_ADMIN'), permissions: permissionsDe('SUPER_ADMIN') }).route, '/super-admin/dashboard');
     const nav = readFileSync(join(SRC, 'components', 'app', 'RolePersistentNav.tsx'), 'utf8');
     assert.match(nav, /espaceRole === '\/admin\/dashboard' \? '\/admin' : espaceRole/);
     assert.ok(existe('/admin'));

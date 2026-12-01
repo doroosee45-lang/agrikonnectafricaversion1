@@ -31,6 +31,7 @@ export const TESTS_UNITAIRES_V1 = [
   'tests/mfaBackupCodes.test.mjs',
   'tests/mfaSecretExposure.test.mjs',
   'tests/phoneE164Alignment.test.mjs',
+  'tests/formsV1.test.mjs',
   // Administration V1
   'tests/adminDashboard.test.mjs',
   'tests/adminGovernance.test.mjs',

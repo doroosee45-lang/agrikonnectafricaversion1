@@ -159,7 +159,7 @@ export default function OrganizationOverview() {
                       tone: idx % 2 === 0 ? 'green' : 'blue',
                       leftCode: t('ui.membres'),
                       rightCode: 'COOP',
-                      progressPct: totalKg > 0 ? Math.min(100, Math.max(15, Math.round(((Number(row.quantityKg) || 0) / totalKg) * 100))) : 50,
+                      ...(totalKg > 0 ? { progressPct: Math.min(100, Math.max(15, Math.round(((Number(row.quantityKg) || 0) / totalKg) * 100))) } : {}),
                       icon: 'leaf-outline',
                       onPress: () => router.push('/organization/production-summary'),
                     }))}

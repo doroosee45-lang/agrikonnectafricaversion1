@@ -38,7 +38,8 @@ describe('espace producteur — routes', () => {
   });
 
   it('les formulaires de création existent hors des onglets (accessibles par la pile)', () => {
-    for (const ecran of ['farms/create.tsx', 'plots/create.tsx', 'farms/[id].tsx', 'plots/[id].tsx', 'alerts.tsx']) {
+    // `alerts.tsx` (alertes agronomiques, V3) a été retiré avec la purge V1.
+    for (const ecran of ['farms/create.tsx', 'plots/create.tsx', 'farms/[id].tsx', 'plots/[id].tsx']) {
       assert.ok(existsSync(join(FARMER, ecran)), `${ecran} manquant`);
       assert.ok(!existsSync(join(TABS, ecran)), `${ecran} ne doit pas être dans (tabs)`);
     }

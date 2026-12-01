@@ -25,6 +25,8 @@ export default function FarmerProfile() {
     phone: me?.phone ?? '',
     whatsapp: me?.whatsapp ?? '',
     avatarUrl: me?.avatarUrl ?? '',
+    address: me?.accountPreferences?.address ?? '',
+    language: (me?.accountPreferences?.language ?? me?.locale ?? 'fr') as 'fr' | 'en',
     jobTitle: professional.jobTitle ?? '',
     activityDomain: professional.activityDomain ?? '',
     expertise: professional.expertise ?? '',
@@ -47,6 +49,12 @@ export default function FarmerProfile() {
         ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
         ...(form.whatsapp.trim() ? { whatsapp: form.whatsapp.trim() } : {}),
         avatarUrl: form.avatarUrl.trim() || null,
+        locale: form.language,
+        accountPreferences: {
+          ...(me?.accountPreferences ?? {}),
+          address: form.address.trim(),
+          language: form.language,
+        },
         professionalProfile: {
           jobTitle: form.jobTitle.trim(),
           activityDomain: form.activityDomain.trim(),
@@ -95,6 +103,14 @@ export default function FarmerProfile() {
                 <Input label={t('ui.telephone_d3b02')} value={form.phone} onChange={(e) => set('phone', e.target.value)} />
                 <Input label={t('ui.whatsapp')} value={form.whatsapp} onChange={(e) => set('whatsapp', e.target.value)} />
                 <Input label="URL de la photo de profil" value={form.avatarUrl} onChange={(e) => set('avatarUrl', e.target.value)} />
+                <Input label="Adresse physique" value={form.address} onChange={(e) => set('address', e.target.value)} />
+                <label style={{ display: 'grid', gap: 6, color: COLORS.textPrimary, fontSize: 13, fontWeight: 600 }}>
+                  Langue préférée
+                  <select value={form.language} onChange={(e) => set('language', e.target.value as 'fr' | 'en')} style={selectStyle}>
+                    <option value="fr">Français</option>
+                    <option value="en">English</option>
+                  </select>
+                </label>
               </div>
             </Card>
 
@@ -132,3 +148,4 @@ export default function FarmerProfile() {
 
 const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 } as const;
 const check = { display: 'flex', alignItems: 'center', gap: 10, marginTop: 16 } as const;
+const selectStyle = { height: 44, padding: '0 12px', border: `1px solid ${COLORS.lightBorder}`, borderRadius: 8, background: COLORS.pureWhite, color: COLORS.textPrimary } as const;

@@ -2,21 +2,20 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 
-import { AuthGate, ErrorState, LoadingState } from '@/components/ui';
+import { AuthGate, Button, Card, ErrorState, LoadingState, Text } from '@/components/ui';
 import {
   HorizonAreaChartCard,
   HorizonDonutCard,
   HorizonGeoMapCard,
   HorizonOverviewCard,
-  HorizonQuadMetricsCard,
   HorizonShell,
-  HorizonTrackListCard,
   buildMonthlySeries,
   formatHorizonTimestamp,
 } from '@/design-system';
-import type { HorizonMapMarker, HorizonTrackItem } from '@/design-system';
+import type { HorizonMapMarker } from '@/design-system';
 import { useI18n } from '@/i18n';
 import { formatAreaHa, formatNumber, formatWeightKg } from '@/lib/format';
+import { COLORS } from '@/theme';
 import {
   dashboardApi,
   plotApi,
@@ -42,10 +41,13 @@ interface Completeness {
 type TileValue = number | { value?: number | null } | null | undefined;
 
 interface DashboardTiles {
+  farms?: TileValue;
   totalAreaHa?: TileValue;
   plots?: TileValue;
+  activePlots?: TileValue;
   activeCrops?: TileValue;
   productionKg?: TileValue;
+  harvestRecords?: TileValue;
   profileViews?: TileValue;
   profileCompleteness?: Completeness;
 }
@@ -99,11 +101,16 @@ export default function FarmerHome() {
   // (`/alerts`, `/lots` → 404). Plus aucun appel ni indicateur « RAS » ou « 0 lot » fictif.
 
   const rawTiles = dashboard.data?.tiles ?? {};
+  const plots = plotsQuery.data ?? [];
+  const productions = productionsQuery.data ?? [];
   const tiles = {
+    farms: tileNumber(rawTiles.farms),
     totalAreaHa: tileNumber(rawTiles.totalAreaHa),
     plots: tileNumber(rawTiles.plots),
+    activePlots: tileNumber(rawTiles.activePlots) ?? plots.filter((plot) => plot.status === 'ACTIVE').length,
     activeCrops: tileNumber(rawTiles.activeCrops),
     productionKg: tileNumber(rawTiles.productionKg),
+    harvestRecords: tileNumber(rawTiles.harvestRecords),
     profileViews: tileNumber(rawTiles.profileViews),
   };
   const farms = Array.isArray(dashboard.data?.farms) ? dashboard.data.farms : [];
@@ -114,8 +121,6 @@ export default function FarmerHome() {
     : Array.isArray(dashboard.data?.onboarding)
       ? (dashboard.data.onboarding as OnboardingStep[])
       : [];
-  const plots = plotsQuery.data ?? [];
-  const productions = productionsQuery.data ?? [];
 
   const harvestSeries = useMemo(
     () =>
@@ -149,24 +154,6 @@ export default function FarmerHome() {
     }));
   }, [plots, farms]);
 
-  const trackItems: HorizonTrackItem[] = useMemo(() => {
-    return productions.slice(0, 4).map((prod) => ({
-      id: prod.id,
-      code: `REC-${prod.id.slice(0, 6).toUpperCase()}`,
-      subtitle: new Date(prod.harvestedAt).toLocaleDateString(locale),
-      statusLabel: prod.source === 'declared' ? t('ui.declaree') : t('ui.verifiee'),
-      tone: prod.source === 'declared' ? 'amber' : 'green',
-      leftCode: prod.season || t('ui.trackCodeSeason'),
-      leftLabel: t('ui.campagne'),
-      rightCode: `${prod.quantity} ${prod.unit}`,
-      rightLabel: prod.destination ?? t('ui.stock'),
-      progressPct: prod.source === 'declared' ? 60 : 100,
-      icon: 'leaf',
-      // Pas de page de détail d'une production (aucune route /farmer/productions/:id) : la liste.
-      href: '/farmer/productions',
-    }));
-  }, [productions, locale]);
-
   const doneCount = completeness?.done ?? onboarding.filter((s) => s.done).length;
   const totalCriteria = completeness?.total ?? Math.max(1, onboarding.length);
   const missingCount = Math.max(0, totalCriteria - doneCount);
@@ -192,7 +179,7 @@ export default function FarmerHome() {
               updatedLabel={formatHorizonTimestamp(undefined, locale)}
               headerRight={
                 <Link
-                  to="/farmer/productions"
+                  to="/farmer/productions/create"
                   className="rounded-lg bg-marque-clair px-2.5 py-1 text-xs font-semibold text-marque"
                   style={{ textDecoration: 'none' }}
                 >{t('ui.declarerUneRecolte_6f02c')}</Link>
@@ -203,7 +190,7 @@ export default function FarmerHome() {
                   label: t('ui.surfaceCumulee'),
                   value: formatAreaHa(tiles.totalAreaHa ?? 0, locale),
                   subtitle: t('ui.exploitationSActiveS', { length: formatNumber(farms.length, locale) }),
-                  badgeText: t('ui.parc', { value: formatNumber(tiles.plots ?? plots.length, locale) }),
+                  badgeText: `${formatNumber(tiles.activePlots ?? 0, locale)} ${t('ui.parcellesActives')}`,
                   badgeSubtext: t('ui.cadastrees'),
                   tone: 'green',
                   icon: 'map',
@@ -224,13 +211,23 @@ export default function FarmerHome() {
                   id: 'production',
                   label: t('ui.productionDeclaree'),
                   value: formatWeightKg(tiles.productionKg ?? 0, locale),
-                  subtitle: t('ui.saisieSEnregistreeS', { length: formatNumber(productions.length, locale) }),
+                  subtitle: t('ui.saisieSEnregistreeS', { length: formatNumber(tiles.harvestRecords ?? productions.length, locale) }),
                   tone: 'amber',
                   icon: 'box',
                   href: '/farmer/productions',
                 },
               ]}
             />
+
+            <Card tone="white">
+              <Text preset="h3" style={{ marginBottom: 12 }}>Actions rapides</Text>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                <Link to="/farmer/farms/create"><Button label="Nouvelle exploitation" variant="primary" size="sm" /></Link>
+                <Link to="/farmer/plots/create"><Button label="Borner une parcelle" variant="outline" size="sm" /></Link>
+                <Link to="/farmer/productions/create"><Button label="Déclarer une récolte" variant="outline" size="sm" /></Link>
+                <Link to="/farmer/soil"><Button label="Enregistrer une observation sol" variant="outline" size="sm" /></Link>
+              </div>
+            </Card>
 
             {/* RANGE 2 : Rythme des recoltes (50 %) + Carte parcellaire GPS (50 %) */}
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -257,53 +254,30 @@ export default function FarmerHome() {
             </div>
 
             {/* RANGE 3 : Lots & recoltes actifs + Grille 2x2 + Anneau de completude */}
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-              <HorizonTrackListCard
-                title={t('ui.dernieresRecoltesEnregistrees')}
-                items={trackItems}
-                viewAllHref="/farmer/productions"
-                emptyMessage={t('ui.aucunLotNiRecolteActiveVos')}
-              />
-
-              <HorizonQuadMetricsCard
-                title={t('ui.etatOperationnelDuDomaine')}
-                cells={[
-                  {
-                    id: 'farms-q',
-                    value: formatNumber(farms.length, locale),
-                    label: t('ui.exploitationsGerees'),
-                    bars: [45, 70, 60, farms.length > 0 ? 90 : 20],
-                    tone: 'green',
-                    href: '/farmer/farms',
-                  },
-                  {
-                    id: 'plots-q',
-                    value: formatNumber(tiles.plots ?? plots.length, locale),
-                    label: t('ui.parcellesCadastrees'),
-                    bars: [38, 64, 82, plots.length > 0 ? 88 : 20],
-                    tone: 'blue',
-                    href: '/farmer/plots',
-                  },
-                  {
-                    // Ex-« lots de traçabilité » (V3, aucune API V1, toujours 0) : productions déclarées (V1).
-                    id: 'productions-q',
-                    value: formatNumber(productions.length, locale),
-                    label: t('ui.productions'),
-                    bars: [30, 52, 68, productions.length > 0 ? 84 : 18],
-                    tone: 'amber',
-                    href: '/farmer/productions',
-                  },
-                  {
-                    id: 'views-q',
-                    value: formatNumber(tiles.profileViews ?? 0, locale),
-                    label: t('ui.vuesFichePublique'),
-                    bars: [28, 48, 62, (tiles.profileViews ?? 0) > 0 ? 80 : 18],
-                    tone: 'green',
-                    href: '/farmer/public-profile',
-                  },
-                ]}
-              />
-
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              <Card tone="white">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+                  <Text preset="h3">{t('ui.dernieresRecoltesEnregistrees')}</Text>
+                  <Link to="/farmer/productions" className="font-semibold text-marque">{t('ui.toutVoir')}</Link>
+                </div>
+                {productions.length === 0 ? (
+                  <Text preset="caption" color={COLORS.slateGray}>{t('ui.aucuneRecolte')}</Text>
+                ) : (
+                  <div style={{ display: 'grid', gap: 12 }}>
+                    {productions.slice(0, 5).map((production) => (
+                      <div key={production.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, borderBottom: `1px solid ${COLORS.lightBorder}`, paddingBottom: 8 }}>
+                        <div>
+                          <Text preset="bodySm">{production.crop?.names?.[locale] ?? production.crop?.names?.fr ?? production.crop?.slug ?? t('ui.culture')}</Text>
+                          <Text preset="caption" color={COLORS.slateGray}>
+                            {production.farm?.name ?? '—'} · {new Date(production.harvestedAt).toLocaleDateString(locale)}
+                          </Text>
+                        </div>
+                        <Text preset="bodySm" color={COLORS.livingGreen}>{`${production.quantity} ${production.unit}`}</Text>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
               <HorizonDonutCard
                 title={t('ui.completudeVerification')}
                 totalValue={`${doneCount}/${totalCriteria}`}

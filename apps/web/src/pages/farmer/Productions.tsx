@@ -5,6 +5,7 @@ import type { Production } from '@/services/types';
 import { Chip } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { useI18n } from '@/i18n';
+import { Link } from 'react-router-dom';
 
 /** FARMER — productions déclarées ou mesurées, avec provenance. */
 export default function FarmerProductions() {
@@ -15,6 +16,7 @@ export default function FarmerProductions() {
       title={t('ui.mesProductions')}
       subtitle={t('ui.recoltesEnregistreesSurVosParcelles')}
       icon="🌾"
+      action={{ label: 'Déclarer une récolte', href: '/farmer/productions/create' }}
       queryKey={queryKeys.productions.list({ limit: 100 })}
       fetch={() => productionApi.list({ limit: 100 }).then((result) => result.data)}
       rowKey={(production) => production.id}
@@ -26,6 +28,7 @@ export default function FarmerProductions() {
         { key: 'quantityKg', label: t('ui.kg'), render: (production) => (production.quantityKg !== null ? `${production.quantityKg} kg` : '—') },
         { key: 'source', label: t('ui.source_6da13'), render: (production) => <Chip label={production.source} tone={production.source === 'declared' ? 'warning' : 'success'} size="sm" /> },
         { key: 'harvestedAt', label: t('ui.recolte'), render: (production) => formatDate(production.harvestedAt, locale) },
+        { key: 'edit', label: 'Modifier', render: (production) => <Link to={`/farmer/productions/${production.id}/edit`}>Modifier</Link> },
       ]}
       emptyTitle={t('ui.aucuneProduction')}
       emptyDescription={t('ui.enregistrezVosRecoltesPourSuivreVos')}

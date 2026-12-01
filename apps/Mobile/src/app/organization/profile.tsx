@@ -51,6 +51,13 @@ export default function OrganizationProfile() {
   const [activities, setActivities] = useState('');
   const [locations, setLocations] = useState('');
   const [partners, setPartners] = useState('');
+  const [city, setCity] = useState('');
+  const [province, setProvince] = useState('');
+  const [currency, setCurrency] = useState('');
+  const [address, setAddress] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [documents, setDocuments] = useState('');
 
   useEffect(() => {
     const org = query.data;
@@ -75,6 +82,13 @@ export default function OrganizationProfile() {
     setActivities((details.activities ?? []).join(', '));
     setLocations((details.locations ?? []).join(', '));
     setPartners((details.partners ?? []).join(', '));
+    setCity(org.city ?? details.city ?? '');
+    setProvince(org.province ?? '');
+    setCurrency(org.currency ?? '');
+    setAddress(org.address ?? details.address ?? '');
+    setPhone(org.phone ?? details.phone ?? '');
+    setEmail(org.email ?? details.email ?? '');
+    setDocuments((org.documents ?? details.documents ?? []).join(', '));
   }, [query.data]);
 
   // Hors ligne : gardé sur le téléphone ; au rejeu, retenu en conflit si un autre
@@ -90,6 +104,13 @@ export default function OrganizationProfile() {
         corps: {
         name: name.trim(),
         description: description.trim() || undefined,
+        city: city.trim(),
+        province: province.trim(),
+        currency: currency.trim().toUpperCase(),
+        address: address.trim(),
+        ...(phone.trim() ? { phone: phone.trim() } : {}),
+        ...(email.trim() ? { email: email.trim() } : {}),
+        documents: split(documents),
         profileDetails: {
           officialName: officialName.trim(),
           tradingName: tradingName.trim(),
@@ -138,10 +159,17 @@ export default function OrganizationProfile() {
                 <ChipRow>{org.roles.map((role) => <Chip key={role} label={role} tone="info" size="sm" />)}</ChipRow>
                 <Text preset="caption" color={COLORS.slateGray}>{org.type} · {org.countryCode} · {org.slug ?? org.id}</Text>
                 <Input label="Nom affiché" value={name} onChangeText={setName} editable={canWrite} />
+                <Input label="Ville / Territoire *" value={city} onChangeText={setCity} editable={canWrite} />
+                <Input label="Province *" value={province} onChangeText={setProvince} editable={canWrite} />
+                <Input label="Devise ISO 4217 *" value={currency} onChangeText={(value) => setCurrency(value.toUpperCase().slice(0, 3))} maxLength={3} editable={canWrite} />
                 <Input label="Nom officiel" value={officialName} onChangeText={setOfficialName} editable={canWrite} />
                 <Input label="Nom commercial" value={tradingName} onChangeText={setTradingName} editable={canWrite} />
                 <TextArea label="Description institutionnelle" value={description} onChangeText={setDescription} editable={canWrite} />
                 <Input label="URL du logo" value={logoUrl} onChangeText={setLogoUrl} editable={canWrite} />
+                <Input label="Adresse complète" value={address} onChangeText={setAddress} editable={canWrite} />
+                <Input label="Téléphone officiel" value={phone} onChangeText={setPhone} editable={canWrite} keyboardType="phone-pad" />
+                <Input label="E-mail de contact" value={email} onChangeText={setEmail} editable={canWrite} keyboardType="email-address" autoCapitalize="none" />
+                <Input label="Documents justificatifs (URLs séparées par des virgules)" value={documents} onChangeText={setDocuments} editable={canWrite} autoCapitalize="none" />
                 <Input label="URL de couverture" value={coverUrl} onChangeText={setCoverUrl} editable={canWrite} />
                 <Input label="Secteur d’activité" value={sector} onChangeText={setSector} editable={canWrite} />
               </Card>
@@ -174,7 +202,14 @@ export default function OrganizationProfile() {
                 </Text>
               ) : null}
               {save.error ? <ErrorState error={save.error} /> : null}
-              {canWrite ? <Button label={t('common.save')} loading={save.isPending} onPress={() => save.mutate()} /> : null}
+              {canWrite ? (
+                <Button
+                  label={t('common.save')}
+                  loading={save.isPending}
+                  onPress={() => save.mutate()}
+                  disabled={!name.trim() || !city.trim() || !province.trim() || !/^[A-Z]{3}$/.test(currency.trim().toUpperCase())}
+                />
+              ) : null}
             </View>
           )}
         </AuthGate>

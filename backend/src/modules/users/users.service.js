@@ -100,6 +100,12 @@ export const updateMe = async (payload, req) => {
   if (!before) throw ApiError.notFound('Profil introuvable');
 
   const data = { ...payload };
+  if (payload.accountPreferences) {
+    data.accountPreferences = {
+      ...(before.accountPreferences ?? {}),
+      ...payload.accountPreferences,
+    };
+  }
 
   // Un nouveau numéro doit être re-vérifié : on efface la date de vérification.
   if (payload.phone && payload.phone !== before.phone) {

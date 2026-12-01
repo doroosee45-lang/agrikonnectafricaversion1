@@ -57,11 +57,16 @@ const assertOrigin = async ({ farmId, plotId }, organizationId) => {
  */
 const resolveQuantityKg = async ({ cropId, unit, quantity }) => {
   const crop = await prisma.crop.findUnique({ where: { id: cropId }, select: { units: true } });
-  const overrides = (crop?.units && typeof crop.units === 'object' ? crop.units : {}) ?? {};
-  const kg = toKilograms(quantity, unit, overrides);
+  const overrides = {
+    ...((crop?.units && typeof crop.units === 'object' ? crop.units : {}) ?? {}),
+    sac_50kg: 50,
+    sac_100kg: 100,
+  };
+  const normalizedUnit = unit === 'KG' ? 'kg' : unit === 'TONNE' ? 'tonne' : unit;
+  const kg = toKilograms(quantity, normalizedUnit, overrides);
   return {
     quantityKg: kg,
-    convertible: isConvertible(unit, overrides),
+    convertible: isConvertible(normalizedUnit, overrides),
   };
 };
 
@@ -87,27 +92,48 @@ export const list = async (query, req) => {
       orderBy: orderBy(sort, order, ['harvestedAt', 'createdAt']),
       include: {
         crop: { select: { id: true, slug: true, names: true } },
-        plot: { select: { id: true, name: true } },
+        plot: { select: { id: true, name: true, areaHa: true } },
         farm: { select: { id: true, name: true } },
       },
     }),
     prisma.production.count({ where }),
   ]);
 
-  return { items, total, page, limit };
+  return {
+    items: items.map((item) => ({
+      ...item,
+      yieldPerHa: item.plot?.areaHa > 0 ? item.quantity / item.plot.areaHa : null,
+      canEdit: item.source === 'declared' && item.createdBy === req.user.id,
+    })),
+    total,
+    page,
+    limit,
+  };
 };
 
 export const getOne = async (id, req) => {
   const production = await prisma.production.findUnique({
     where: { id },
-    include: { crop: true, plot: { select: { id: true, name: true } }, farm: { select: { id: true, name: true } } },
+    include: { crop: true, plot: { select: { id: true, name: true, areaHa: true } }, farm: { select: { id: true, name: true } } },
   });
-  return assertOwnership(production, req.tenant.organizationId, 'Production');
+  const owned = assertOwnership(production, req.tenant.organizationId, 'Production');
+  return {
+    ...owned,
+    yieldPerHa: owned.plot?.areaHa > 0 ? owned.quantity / owned.plot.areaHa : null,
+    canEdit: owned.source === 'declared' && owned.createdBy === req.user.id,
+  };
 };
 
 /** `db` : client Prisma, transactionnel quand l'opération est idempotente (`middleware/idempotency.js`). */
 export const create = async (payload, req, db = prisma) => {
   const farm = await assertOrigin(payload, req.tenant.organizationId);
+  const dateSaisie = payload.harvestDate ?? payload.harvestedAt;
+  const harvestedAt = dateSaisie instanceof Date ? dateSaisie : new Date(dateSaisie);
+  if (Number.isNaN(harvestedAt.getTime())) {
+    throw ApiError.badRequest('Date de récolte invalide');
+  }
+  const season = payload.season ?? String(harvestedAt.getUTCFullYear());
+  const quality = payload.qualityGrade ?? payload.quality ?? null;
 
   const crop = await prisma.crop.findFirst({ where: { id: payload.cropId, deletedAt: null } });
   if (!crop) throw ApiError.badRequest('Culture inconnue dans le référentiel');
@@ -117,18 +143,20 @@ export const create = async (payload, req, db = prisma) => {
   const production = await db.production.create({
     data: {
       id: resolveId(payload.id),
-      lotCode: lotCode(farm.countryCode, payload.harvestedAt),
+      lotCode: lotCode(farm.countryCode, harvestedAt),
       organizationId: req.tenant.organizationId,
       countryCode: farm.countryCode,
       farmId: payload.farmId,
       plotId: payload.plotId ?? null,
       cropId: payload.cropId,
-      harvestedAt: payload.harvestedAt,
-      season: payload.season,
+      harvestedAt,
+      season,
       quantity: payload.quantity,
       unit: payload.unit,
       quantityKg,
-      quality: payload.quality ?? null,
+      quality,
+      lossesQuantity: payload.lossesQuantity ?? null,
+      observations: payload.observations ?? null,
       destination: payload.destination ?? null,
       source: 'declared', // PROD-04
       createdBy: req.user.id,
@@ -149,7 +177,7 @@ export const create = async (payload, req, db = prisma) => {
       cropId: payload.cropId,
       quantity: payload.quantity,
       unit: payload.unit,
-      season: payload.season,
+      season,
     },
   });
 
@@ -164,8 +192,12 @@ export const create = async (payload, req, db = prisma) => {
     payload: harvestEventPayload(production),
   });
 
+  const plot = payload.plotId
+    ? await prisma.plot.findUnique({ where: { id: payload.plotId }, select: { areaHa: true } })
+    : null;
   return {
     production,
+    computed: { yieldPerHa: plot?.areaHa > 0 ? payload.quantity / plot.areaHa : null },
     conversion: {
       quantityKg,
       convertible,
@@ -182,6 +214,9 @@ export const update = async (id, payload, req) => {
     req.tenant.organizationId,
     'Production',
   );
+  if (existing.source !== 'declared' || existing.createdBy !== req.user.id) {
+    throw ApiError.forbidden('Seules vos récoltes déclarées peuvent être modifiées');
+  }
 
   /*
    * Isolation tenant : un changement d'exploitation, de parcelle ou de culture
@@ -207,13 +242,20 @@ export const update = async (id, payload, req) => {
   };
 
   const { quantityKg } = await resolveQuantityKg(merged);
+  const {
+    harvestDate,
+    qualityGrade,
+    ...updateFields
+  } = payload;
+  if (harvestDate !== undefined) updateFields.harvestedAt = harvestDate;
+  if (qualityGrade !== undefined) updateFields.quality = qualityGrade;
 
   // PROD-04 : toute modification est historisée (audit) et conserve la provenance.
   // NFR-03 : récolte, audit et événement sont écrits ensemble ou pas du tout.
   return withTransaction(async (tx) => {
     const updated = await tx.production.update({
       where: { id },
-      data: { ...payload, ...territory, quantityKg, version: { increment: 1 } },
+      data: { ...updateFields, ...territory, quantityKg, version: { increment: 1 } },
       include: { crop: { select: { id: true, slug: true, names: true } } },
     });
 

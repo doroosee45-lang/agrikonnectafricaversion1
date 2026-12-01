@@ -30,7 +30,20 @@ const etat = {};
 const inscrire = async (cle) => {
   const email = `${cle}-flux-v1@agrikonnect.test`;
   const r = await h.request('POST', '/auth/register', {
-    body: { accountType: 'FARMER', firstName: cle, lastName: 'Flux', email, password: PASSWORD, countryCode: 'CD', locale: 'fr' },
+    body: {
+      accountType: 'FARMER',
+      firstName: cle,
+      lastName: 'Flux',
+      email,
+      phone: cle === 'awa' ? '+243810000001' : '+243810000002',
+      password: PASSWORD,
+      confirmPassword: PASSWORD,
+      acceptedTerms: true,
+      countryCode: 'CD',
+      province: 'Kinshasa',
+      city: 'Kinshasa',
+      locale: 'fr',
+    },
   });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   const id = r.body.data.user.id;
@@ -86,7 +99,14 @@ test('1 — inscription, connexion et organisation (province, devise)', async ()
   assert.equal(moi.status, 200, JSON.stringify(moi.body));
 
   const coop = await as('awa', 'POST', '/organizations', {
-    body: { type: 'COOPERATIVE', name: 'Coopérative Flux V1', countryCode: 'CD', province: 'Kinshasa', currency: 'cdf' },
+    body: {
+      type: 'COOPERATIVE',
+      name: 'Coopérative Flux V1',
+      countryCode: 'CD',
+      province: 'Kinshasa',
+      city: 'Kinshasa',
+      currency: 'CDF',
+    },
   });
   assert.equal(coop.status, 201, JSON.stringify(coop.body));
   assert.equal(coop.body.data.province, 'Kinshasa');
@@ -97,7 +117,14 @@ test('1 — inscription, connexion et organisation (province, devise)', async ()
   assert.equal(enBase.currency, 'CDF');
 
   const devise = await as('awa', 'POST', '/organizations', {
-    body: { type: 'COOPERATIVE', name: 'Devise invalide', countryCode: 'CD', currency: 'FRANC' },
+    body: {
+      type: 'COOPERATIVE',
+      name: 'Devise invalide',
+      countryCode: 'CD',
+      province: 'Kinshasa',
+      city: 'Kinshasa',
+      currency: 'FRANC',
+    },
   });
   assert.equal(devise.status, 422, 'une devise hors format ISO 4217 est refusée (erreur de validation)');
 });
@@ -105,7 +132,16 @@ test('1 — inscription, connexion et organisation (province, devise)', async ()
 test('2 — création d’une exploitation (audit + farm.created)', async () => {
   const r = await as('awa', 'POST', '/farms', {
     headers: idem(),
-    body: { name: 'Ferme du Fleuve', countryCode: 'CD', province: 'Kinshasa', latitude: -4.32, longitude: 15.31, totalAreaHa: 5 },
+    body: {
+      name: 'Ferme du Fleuve',
+      farmType: 'FAMILIALE',
+      countryCode: 'CD',
+      province: 'Kinshasa',
+      territory: 'Kinshasa',
+      latitude: -4.32,
+      longitude: 15.31,
+      totalAreaHa: 5,
+    },
   });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   etat.farmId = r.body.data.farm.id;
@@ -121,7 +157,7 @@ test('3 — parcelle polygonale : surface calculée et code traçable PLT-CD-…
   etat.geometrieInitiale = PETIT_CARRE;
   const r = await as('awa', 'POST', '/plots', {
     headers: idem(),
-    body: { farmId: etat.farmId, name: 'Parcelle Nord', geometry: etat.geometrieInitiale, currentCropId: etat.cropId, status: 'PLANTED' },
+    body: { farmId: etat.farmId, name: 'Parcelle Nord', geometry: etat.geometrieInitiale, currentCropId: etat.cropId, status: 'ACTIVE' },
   });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   const { plot, computed } = r.body.data;
@@ -163,7 +199,7 @@ test('5 — récolte : code LOT-CD-…, lue par l’API d’intégration avec je
     headers: idem(),
     body: {
       farmId: etat.farmId, plotId: etat.plotId, cropId: etat.cropId,
-      harvestedAt: '2026-11-15', season: '2026-B', quantity: 1200, unit: 'kg', quality: 'A',
+      harvestedAt: '2026-11-15', season: '2026-B', quantity: 1200, unit: 'KG', qualityGrade: 'GRADE_A',
     },
   });
   assert.equal(r.status, 201, JSON.stringify(r.body));
@@ -230,11 +266,20 @@ test('6 — un producteur d’une autre organisation : 404 sur chaque ressource 
   assert.equal(tenantForce.status, 404);
 
   // Rattachement d'une récolte de Ben à la parcelle d'Awa : refusé.
-  const fermeBen = await as('ben', 'POST', '/farms', { headers: idem(), body: { name: 'Ferme de Ben', countryCode: 'CD' } });
+  const fermeBen = await as('ben', 'POST', '/farms', {
+    headers: idem(),
+    body: {
+      name: 'Ferme de Ben',
+      farmType: 'FAMILIALE',
+      countryCode: 'CD',
+      province: 'Kinshasa',
+      territory: 'Kinshasa',
+    },
+  });
   assert.equal(fermeBen.status, 201, JSON.stringify(fermeBen.body));
   const vol = await as('ben', 'POST', '/productions', {
     headers: idem(),
-    body: { farmId: fermeBen.body.data.farm.id, plotId: etat.plotId, cropId: etat.cropId, harvestedAt: '2026-11-20', season: '2026-B', quantity: 1, unit: 'kg' },
+    body: { farmId: fermeBen.body.data.farm.id, plotId: etat.plotId, cropId: etat.cropId, harvestedAt: '2026-11-20', season: '2026-B', quantity: 1, unit: 'KG' },
   });
   assert.equal(vol.status, 404);
 

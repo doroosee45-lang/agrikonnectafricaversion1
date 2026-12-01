@@ -41,11 +41,12 @@ describe('Home (page d’accueil)', () => {
     expect(screen.getAllByText(/Traçabilité agricole/).length).toBeGreaterThan(0);
   });
 
-  it('rend au moins 15 sections de contenu', () => {
+  it('rend au moins 14 sections de contenu', () => {
     const { container } = renderHome();
     const sections = container.querySelectorAll('section');
-    // Hero (carousel) + 14 sections de contenu = 15 sections minimum
-    expect(sections.length).toBeGreaterThanOrEqual(15);
+    // Hero (carousel) + 13 sections de contenu. L'aperçu « carte » a quitté l'accueil :
+    // la carte a sa propre page (/public/map), liée depuis l'en-tête et le pied de page.
+    expect(sections.length).toBeGreaterThanOrEqual(14);
   });
 
   it('rend les appels à l’action vers les pages publiques', () => {

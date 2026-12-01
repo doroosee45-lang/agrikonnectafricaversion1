@@ -61,7 +61,12 @@ describe('chaque rôle — espace, tableau de bord, profil (permissions réelles
       // Le menu du tiroir est celui de l'espace du rôle, et commence par son TABLEAU DE BORD.
       const def = ESPACES_MOBILE.find((e) => e.id === espaceDeRoute(espace))!;
       const premier = def.groupes[0].items[0].route;
-      assert.ok(premier === espace || (espace === '/admin/dashboard' && premier === '/admin/dashboard'), `${role} : 1re entrée ${premier}`);
+      assert.ok(
+        premier === espace ||
+        (espace === '/admin/dashboard' && premier === '/admin/dashboard') ||
+        (espace === '/super-admin/dashboard' && premier === '/super-admin/dashboard'),
+        `${role} : 1re entrée ${premier}`,
+      );
       // Espace membre : les raccourcis Parcelles / Cultures ne s'ouvrent qu'avec le droit exigé par le serveur.
       if (espace === ESPACE_MEMBRE) {
         assert.equal(raccourciAutorise(plotsRead, perms), perms.includes(plotsRead), role);
@@ -213,8 +218,8 @@ describe('action d’espace (bouton vert) — seulement si le serveur l’autori
     }
   });
   const attendu: Record<string, boolean> = {
-    SUPER_ADMIN: true, ADMIN: true, MODERATOR: false, FARMER: true,
-    COOPERATIVE_ADMIN: true, COOPERATIVE_MEMBER: false, AGRICULTURAL_COMPANY: false,
+    SUPER_ADMIN: false, ADMIN: false, MODERATOR: false, FARMER: false,
+    COOPERATIVE_ADMIN: false, COOPERATIVE_MEMBER: false, AGRICULTURAL_COMPANY: false,
   };
   for (const [role, visible] of Object.entries(attendu)) {
     it(`${role} : action ${visible ? 'affichée' : 'masquée'} (permissions réelles)`, () => {

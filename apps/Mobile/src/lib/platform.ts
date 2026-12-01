@@ -57,11 +57,6 @@ export const SELF_SERVICE_ROLES = [
   { id: 'FARMER', get label() { return tr('ui.producteur'); } },
   { id: 'COOPERATIVE_ADMIN', get label() { return tr('ui.cooperative'); } },
   { id: 'AGRICULTURAL_COMPANY', get label() { return tr('ui.societeAgricole'); } },
-  { id: 'BUYER', get label() { return tr('ui.acheteur'); } },
-  { id: 'SUPPLIER', get label() { return tr('ui.fournisseur'); } },
-  { id: 'TRANSPORTER', get label() { return tr('ui.transporteur'); } },
-  { id: 'INVESTOR', get label() { return tr('ui.investisseur'); } },
-  // Agronome et agent d'appui : attribués par un administrateur (audit H-01).
 ] as const;
 
 /** Calendrier fonctionnel V1 → V5 (périmètre livré). */

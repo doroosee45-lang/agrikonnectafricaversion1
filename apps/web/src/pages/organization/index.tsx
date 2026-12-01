@@ -120,7 +120,6 @@ export default function OrganizationHome() {
           leftLabel: t('ui.collecte'),
           rightCode: t('ui.trackCodeMarket'),
           rightLabel: t('ui.offreGroupee'),
-          progressPct: status === 'CONFIRMED' ? 100 : 55,
           icon: 'layers',
           // Ventes groupées : aucune page V1 (lien retiré).
         };
@@ -136,7 +135,6 @@ export default function OrganizationHome() {
       leftLabel: t('ui.juridiction'),
       rightCode: org.roles?.[0] ?? t('ui.trackCodeMember'),
       rightLabel: org.name,
-      progressPct: org.id === activeOrgId ? 100 : 65,
       icon: 'users',
       href: '/organization/profile',
     }));
@@ -270,7 +268,6 @@ export default function OrganizationHome() {
                     id: 'm-total',
                     value: formatNumber(totalMembers, locale),
                     label: t('ui.membresInscrits'),
-                    bars: [42, 65, 78, totalMembers > 0 ? 90 : 18],
                     tone: 'green',
                     href: '/organization/members',
                   },
@@ -278,7 +275,6 @@ export default function OrganizationHome() {
                     id: 'm-consent',
                     value: formatNumber(consentedMembers, locale),
                     label: t('ui.consentementsParcelles'),
-                    bars: [35, 55, 72, consentedMembers > 0 ? 86 : 18],
                     tone: 'blue',
                     href: '/organization/overview',
                   },
@@ -286,7 +282,6 @@ export default function OrganizationHome() {
                     id: 'm-crops',
                     value: formatNumber(byCrop.length, locale),
                     label: t('ui.culturesConsolidees'),
-                    bars: [28, 48, 66, byCrop.length > 0 ? 82 : 18],
                     tone: 'amber',
                     href: '/organization/production',
                   },
@@ -294,7 +289,6 @@ export default function OrganizationHome() {
                     id: 'm-offers',
                     value: formatNumber(groupOffers.length, locale),
                     label: t('ui.offresGroupees'),
-                    bars: [25, 44, 60, groupOffers.length > 0 ? 80 : 18],
                     tone: 'green',
                     // Ventes groupées : aucune page V1 (lien retiré).
                   },

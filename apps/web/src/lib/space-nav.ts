@@ -29,53 +29,18 @@ export const ESPACES: EspaceDef[] = [
   {
     id: 'admin',
     get titre() { return tr('ui.administration'); },
-    cta: { get label() { return tr('ui.gererLesComptes'); }, to: '/admin/users' },
     groupes: [
       {
-        get titre() { return tr('ui.menuPrincipal'); },
+        get titre() { return 'Administration V1'; },
         items: [
-          { to: '/admin/dashboard', get label() { return tr('ui.tableauDeBord'); }, icone: 'graphe' },
-          {
-            to: '/admin/farms',
-            get label() { return tr('ui.reseauAgricole'); },
-            icone: 'feuille',
-            children: [
-              { to: '/admin/farms', get label() { return tr('ui.exploitations'); } },
-              { to: '/admin/plots', get label() { return tr('ui.parcelles'); } },
-              { to: '/admin/productions', get label() { return tr('ui.productions'); } },
-              { to: '/admin/farmers', get label() { return tr('ui.agriculteurs'); } },
-              { to: '/admin/producers', get label() { return tr('ui.organisations'); } },
-              { to: '/admin/cooperatives', get label() { return tr('ui.cooperatives'); } },
-              { to: '/admin/crops', get label() { return tr('ui.cultures'); } },
-            ],
-          },
-        ],
-      },
-      {
-        get titre() { return tr('ui.gouvernanceSecurite'); },
-        items: [
-          {
-            to: '/admin/users',
-            get label() { return tr('ui.comptesRoles'); },
-            icone: 'utilisateurs',
-            children: [
-              { to: '/admin/users', get label() { return tr('ui.tousLesUtilisateurs'); } },
-              { to: '/admin/roles', get label() { return tr('ui.matriceDesRoles_bd794'); } },
-              { to: '/admin/verifications', get label() { return tr('ui.fileDeVerification'); } },
-              { to: '/admin/reports', get label() { return tr('ui.signalements'); } },
-            ],
-          },
-          {
-            to: '/admin/security',
-            get label() { return tr('ui.securiteAudit'); },
-            icone: 'clef',
-            children: [
-              { to: '/admin/security', get label() { return tr('ui.politiqueDeSecurite'); } },
-              { to: '/admin/audit', get label() { return tr('ui.journalDAudit_52309'); } },
-            ],
-          },
-          { to: '/admin/notifications', get label() { return tr('ui.diffusionsAlertes'); }, icone: 'cloche' },
-          { to: '/admin/settings', get label() { return tr('ui.parametresSysteme'); }, icone: 'reglages' },
+          { to: '/admin/dashboard', label: 'Tableau de bord opérationnel', icone: 'graphe' },
+          { to: '/admin/verifications', label: 'Utilisateurs à vérifier', icone: 'verification' },
+          { to: '/admin/cooperatives', label: 'Organisations en attente', icone: 'utilisateurs' },
+          { to: '/admin/crops', label: 'Référentiel des cultures', icone: 'feuille' },
+          { to: '/admin/audit', label: 'Journaux autorisés', icone: 'clef' },
+          { to: '/admin/reports', label: 'Rapports V1', icone: 'graphe' },
+          { to: '/app/profile', label: 'Mon profil', icone: 'personne' },
+          { to: '/app/notifications', label: 'Notifications', icone: 'cloche' },
         ],
       },
     ],
@@ -83,33 +48,19 @@ export const ESPACES: EspaceDef[] = [
   {
     id: 'farmer',
     get titre() { return tr('ui.monExploitation'); },
-    cta: { get label() { return tr('ui.nouvelleParcelle'); }, to: '/farmer/plots/create' },
     groupes: [
       {
-        get titre() { return tr('ui.menuPrincipal'); },
+        get titre() { return 'Mon exploitation'; },
         items: [
-          { to: '/farmer', get label() { return tr('ui.tableauDeBord'); }, icone: 'graphe' },
-          {
-            to: '/farmer/farms',
-            get label() { return tr('ui.parcellaireRecoltes'); },
-            icone: 'feuille',
-            children: [
-              { to: '/farmer/farms', get label() { return tr('ui.mesExploitations'); } },
-              { to: '/farmer/plots', get label() { return tr('ui.mesParcelles'); } },
-              { to: '/farmer/productions', get label() { return tr('ui.productionsDeclarees'); } },
-              { to: '/farmer/soil', get label() { return tr('ui.analysesDeSol'); } },
-            ],
-          },
-        ],
-      },
-      {
-        get titre() { return tr('ui.compteConformite'); },
-        items: [
-          { to: '/app/messages', get label() { return 'Messages'; }, icone: 'message' },
-          { to: '/farmer/profile', get label() { return tr('ui.monProfil'); }, icone: 'personne' },
-          { to: '/farmer/public-profile', get label() { return tr('ui.fichePublique'); }, icone: 'globe' },
-          { to: '/farmer/verification', get label() { return tr('ui.verificationKyc'); }, icone: 'verification' },
-          { to: '/farmer/settings', get label() { return tr('ui.parametres_ef8f0'); }, icone: 'reglages' },
+          { to: '/farmer/dashboard', label: 'Tableau de bord producteur', icone: 'graphe' },
+          { to: '/farmer/farms', label: 'Mes exploitations', icone: 'feuille' },
+          { to: '/farmer/plots', label: 'Mes parcelles', icone: 'carte' },
+          { to: '/farmer/productions', label: 'Mes récoltes', icone: 'graphe' },
+          { to: '/app/cooperative', label: 'Ma coopérative', icone: 'utilisateurs' },
+          { to: '/farmer/soil', label: 'Observations & sols', icone: 'feuille' },
+          { to: '/farmer/profile', label: 'Mon profil', icone: 'personne' },
+          { to: '/app/notifications', label: 'Notifications', icone: 'cloche' },
+          { to: '/app/messages', label: 'Assistance / Support', icone: 'message' },
         ],
       },
     ],
@@ -165,14 +116,137 @@ export const ESPACES: EspaceDef[] = [
       },
     ],
   },
+  {
+    id: 'super-admin',
+    get titre() { return tr('ui.administration'); },
+    groupes: [
+      {
+        get titre() { return 'Système & sécurité'; },
+        items: [
+          { to: '/super-admin/dashboard', label: 'Vue globale', icone: 'graphe' },
+          { to: '/admin/users', label: 'Utilisateurs & comptes', icone: 'utilisateurs' },
+          { to: '/admin/users', label: 'Administrateurs', icone: 'personne' },
+          { to: '/admin/roles', label: 'Rôles & permissions', icone: 'clef' },
+          { to: '/admin/producers', label: 'Organisations (validation)', icone: 'couches' },
+          { to: '/admin/settings', label: 'Modules & Feature Flags', icone: 'reglages' },
+          { to: '/admin/settings', label: 'Paramètres globaux', icone: 'reglages' },
+          { to: '/admin/audit', label: 'Journaux d’audit', icone: 'clef' },
+          { to: '/admin/security', label: 'Sécurité & sessions', icone: 'verification' },
+          { to: '/app/profile', label: 'Mon profil', icone: 'personne' },
+          { to: '/app/notifications', label: 'Notifications', icone: 'cloche' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'support',
+    get titre() { return 'Assistance'; },
+    groupes: [
+      {
+        get titre() { return 'Assistance'; },
+        items: [
+          { to: '/support/dashboard', label: 'Tableau de bord tickets', icone: 'graphe' },
+          { to: '/app/profile', label: 'Mon profil', icone: 'personne' },
+          { to: '/app/notifications', label: 'Notifications', icone: 'cloche' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'cooperative',
+    get titre() { return 'Ma coopérative'; },
+    groupes: [
+      {
+        get titre() { return 'Collectif'; },
+        items: [
+          { to: '/cooperative/dashboard', label: 'Vue globale coopérative', icone: 'graphe' },
+          { to: '/organization/members', label: 'Membres & adhésions', icone: 'utilisateurs' },
+          { to: '/organization/invitations', label: 'Invitations', icone: 'utilisateurs' },
+          { to: '/organization/farms', label: 'Exploitations rattachées', icone: 'feuille' },
+          { to: '/organization/production', label: 'Productions consolidées', icone: 'graphe' },
+          { to: '/organization/profile', label: 'Profil & documents coopérative', icone: 'personne' },
+          { to: '/organization/production', label: 'Rapports V1', icone: 'graphe' },
+          { to: '/app/profile', label: 'Mon profil', icone: 'personne' },
+          { to: '/app/notifications', label: 'Notifications', icone: 'cloche' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'cooperative-member',
+    get titre() { return tr('ui.monEspace'); },
+    groupes: [
+      {
+        get titre() { return tr('ui.menuPrincipal'); },
+        items: [
+          { to: '/cooperative-member/dashboard', label: 'Mon espace membre', icone: 'graphe' },
+          { to: '/app/farms', label: 'Mes exploitations', icone: 'feuille' },
+          { to: '/app/plots', label: 'Mes parcelles', icone: 'carte' },
+          { to: '/app/productions', label: 'Mes récoltes déclarées', icone: 'graphe' },
+          { to: '/app/cooperative', label: 'Informations collectives & membres', icone: 'utilisateurs' },
+          { to: '/app/profile', label: 'Mon profil', icone: 'personne' },
+          { to: '/app/notifications', label: 'Notifications', icone: 'cloche' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'company',
+    get titre() { return tr('ui.monOrganisation'); },
+    groupes: [
+      {
+        get titre() { return tr('ui.menuPrincipal'); },
+        items: [
+          { to: '/company/dashboard', label: 'Tableau de bord entreprise', icone: 'graphe' },
+          { to: '/organization/farms', label: 'Multi-exploitations', icone: 'feuille' },
+          { to: '/organization/farms', label: 'Parcelles', icone: 'carte' },
+          { to: '/organization/production', label: 'Campagnes & cultures', icone: 'feuille' },
+          { to: '/organization/production', label: 'Productions & stocks V1', icone: 'graphe' },
+          { to: '/organization/members', label: 'Collaborateurs autorisés', icone: 'utilisateurs' },
+          { to: '/organization/production', label: 'Rapports V1', icone: 'graphe' },
+          { to: '/organization/profile', label: 'Mon profil', icone: 'personne' },
+          { to: '/app/notifications', label: 'Notifications', icone: 'cloche' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'agronomist',
+    get titre() { return 'Espace agronome'; },
+    groupes: [
+      {
+        get titre() { return tr('ui.menuPrincipal'); },
+        items: [
+          { to: '/agronomist/dashboard', label: 'Tableau de bord agronome', icone: 'graphe' },
+          { to: '/app/farms', label: 'Exploitations autorisées', icone: 'feuille' },
+          { to: '/app/plots', label: 'Parcelles suivies', icone: 'carte' },
+          { to: '/app/soil', label: 'Observations & sols V1', icone: 'feuille' },
+          { to: '/app/soil', label: 'Diagnostics techniques', icone: 'verification' },
+          { to: '/app/profile', label: 'Mon profil', icone: 'personne' },
+          { to: '/app/notifications', label: 'Notifications', icone: 'cloche' },
+        ],
+      },
+    ],
+  },
 ];
 
-export function resolveEspace(pathname: string): EspaceDef | null {
-  if (pathname.startsWith('/admin')) return ESPACES.find((e) => e.id === 'admin') ?? null;
+export function resolveEspace(pathname: string, espaceDuRole?: string): EspaceDef | null {
+  const roleSpecific = espaceDuRole && !['app', 'organization'].includes(espaceDuRole);
+  if (pathname.startsWith('/admin')) return ESPACES.find((e) => e.id === (espaceDuRole === 'super-admin' ? 'super-admin' : 'admin')) ?? null;
+  if (pathname.startsWith('/super-admin')) return ESPACES.find((e) => e.id === 'super-admin') ?? null;
+  if (pathname.startsWith('/support')) return ESPACES.find((e) => e.id === 'support') ?? null;
+  if (pathname.startsWith('/cooperative-member')) return ESPACES.find((e) => e.id === 'cooperative-member') ?? null;
+  if (pathname.startsWith('/company')) return ESPACES.find((e) => e.id === 'company') ?? null;
+  if (pathname.startsWith('/agronomist')) return ESPACES.find((e) => e.id === 'agronomist') ?? null;
+  if (pathname.startsWith('/cooperative/dashboard')) return ESPACES.find((e) => e.id === 'cooperative') ?? null;
+  if (pathname.startsWith('/cooperative-member')) return ESPACES.find((e) => e.id === 'cooperative-member') ?? null;
   if (pathname.startsWith('/farmer')) return ESPACES.find((e) => e.id === 'farmer') ?? null;
-  if (pathname.startsWith('/organization')) return ESPACES.find((e) => e.id === 'organization') ?? null;
-  if (pathname.startsWith('/app') || pathname.startsWith('/notifications')) {
-    return ESPACES.find((e) => e.id === 'app') ?? null;
+  if (pathname.startsWith('/organization')) {
+    return ESPACES.find((e) => e.id === (roleSpecific ? espaceDuRole : 'organization')) ?? null;
+  }
+  if (pathname.startsWith('/app') || pathname.startsWith('/notifications') || pathname.startsWith('/messages')) {
+    const espace = roleSpecific ? espaceDuRole : espaceDuRole === 'organization' ? 'organization' : 'app';
+    return ESPACES.find((e) => e.id === espace) ?? null;
   }
   return null;
 }

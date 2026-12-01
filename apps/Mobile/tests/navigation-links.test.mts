@@ -104,8 +104,9 @@ describe('navigation — liens statiques', () => {
     // Navigation Farmer de la V1 (apps/web/src/lib/space-nav.ts) ; la création de
     // parcelle est ouverte par les boutons « Nouvelle parcelle ». Lots, export,
     // projets, capteurs et synchronisation (V2-V5) ont été retirés avec leurs écrans.
-    const V1 = ['/farmer', '/farmer/farms', '/farmer/plots', '/farmer/productions', '/farmer/soil', '/farmer/profile', '/farmer/public-profile', '/farmer/verification', '/farmer/settings'];
+    const V1 = ['/farmer/dashboard', '/farmer/farms', '/farmer/plots', '/farmer/productions', '/farmer/soil', '/farmer/profile'];
     for (const route of V1) assert.ok(destinations.includes(route), `entrée du menu Farmer manquante : ${route}`);
     for (const destination of destinations) assert.ok(existe(destination), `route Farmer absente : ${destination}`);
+    for (const route of ['/organization', '/notifications', '/messages']) assert.ok(existe(route), `route transversale absente : ${route}`);
   });
 });

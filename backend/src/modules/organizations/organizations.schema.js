@@ -39,17 +39,22 @@ const organizationSettingsSchema = z
   .strict();
 
 export const createOrganizationSchema = z.object({
-  type: z.enum(['COOPERATIVE', 'COMPANY']),
+  type: z.enum(['COOPERATIVE', 'AGRICULTURAL_COMPANY', 'COMPANY']),
   name: z.string().trim().min(2, 'Nom requis').max(120),
   description: z.string().trim().max(2000).optional(),
-  countryCode: z.string().trim().length(2).toUpperCase(),
+  countryCode: z.string().trim().length(2).toUpperCase().regex(/^[A-Z]{2}$/),
+  province: z.string().trim().min(2).max(120),
+  city: z.string().trim().min(2).max(120),
+  currency: z.string().trim().regex(/^[A-Z]{3}$/, 'Devise ISO 4217 attendue en majuscules (ex. CDF, USD)'),
+  address: z.string().trim().max(500).optional(),
+  phone: z.string().trim().max(32).optional(),
+  email: z.string().trim().email().optional(),
+  logoUrl: z.string().trim().url().optional().or(z.literal('')),
+  documents: z.array(z.string().trim().url()).max(20).optional(),
   /** COOP-01 : informations légales de la coopérative */
   legalStatus: z.string().trim().max(120).optional(),
   foundedYear: z.coerce.number().int().min(1900).max(new Date().getFullYear()).optional(),
-  province: z.string().trim().max(120).optional(),
   territory: z.string().trim().max(120).optional(),
-  /** V5/V7 — devise ISO 4217 par défaut du tenant (repli : devise du pays). */
-  currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, 'Devise ISO 4217 attendue (ex. CDF, USD)').optional(),
 });
 
 export const updateOrganizationSchema = createOrganizationSchema

@@ -42,7 +42,7 @@ const store = () => ({
       id: 'prod_a_000001', lotCode: 'LOT-CD-2026-AAAA1111', organizationId: A, countryCode: 'CD',
       farmId: 'farm_a_000001', plotId: 'plot_a_000001', cropId: 'crop_cassava',
       harvestedAt: new Date('2026-06-01'), season: 'A', quantity: 10, unit: 'kg', quantityKg: 10,
-      quality: null, deletedAt: null, version: 1,
+      quality: null, source: 'declared', createdBy: 'user_a', deletedAt: null, version: 1,
     },
   ],
   auditLog: [],

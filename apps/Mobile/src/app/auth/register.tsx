@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 
 import { AuthShell } from '@/components/auth/AuthShell';
 import { Button, Card, ChipRow, Divider, ErrorState, FilterChip, Input, PressableScale, Text } from '@/components/ui';
@@ -11,6 +12,7 @@ import { SPACING } from '@/theme/space';
 import { RequestError, type SelfServiceAccountType } from '@/services/api/types';
 import { useAuthStore } from '@/store/auth';
 import { getUserInitialRoute } from '@/lib/redirects';
+import { referenceApi } from '@/services/api/endpoints';
 
 export default function Register() {
   const { t, locale } = useI18n();
@@ -37,30 +39,58 @@ export default function Register() {
   const [email, setEmail] = useState((presetEmail as string) ?? '');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [countryCode, setCountryCode] = useState('CI');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [province, setProvince] = useState('');
+  const [city, setCity] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [countryCode, setCountryCode] = useState('CD');
+  const [countrySearch, setCountrySearch] = useState('');
   const [error, setError] = useState<unknown>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState(false);
+  const countries = useQuery({ queryKey: ['countries'], queryFn: () => referenceApi.countries().then((result) => result.data) });
 
-  const emailInvalid = touched && email.trim().length > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
-  const missingContact = touched && !email.trim() && !phone.trim();
+  const emailInvalid = touched && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+  const phoneInvalid = touched && !/^\+\d{8,15}$/.test(phone.trim());
   const passwordShort = touched && password.length < 8;
-  const countryInvalid = touched && countryCode.trim().length !== 2;
+  const countryInvalid = touched && !(countries.data ?? []).some((country) => country.code === countryCode);
+  const countryOptions = (countries.data ?? []).filter((country) =>
+    !countrySearch.trim() || `${country.name} ${country.code}`.toLowerCase().includes(countrySearch.trim().toLowerCase()),
+  );
+  const visibleCountryOptions = countrySearch.trim()
+    ? countryOptions.slice(0, 8)
+    : countryOptions.filter((country) => country.code === countryCode).concat(countryOptions.filter((country) => country.code !== countryCode)).slice(0, 8);
 
   const submit = async () => {
     setTouched(true);
     setError(null);
     setFieldErrors({});
-    if (missingContact || emailInvalid || passwordShort || countryInvalid) return;
+    if (emailInvalid || phoneInvalid || passwordShort || countryInvalid) return;
+    if (password !== confirmPassword) {
+      setFieldErrors({ confirmPassword: 'Les mots de passe ne correspondent pas' });
+      return;
+    }
+    if (!province.trim() || !city.trim()) {
+      setError(new Error('La province et la ville sont requises'));
+      return;
+    }
+    if (!acceptedTerms) {
+      setError(new Error("L'acceptation des conditions est requise"));
+      return;
+    }
 
     try {
       await register({
         accountType,
         firstName: firstName.trim(),
         lastName: lastName.trim(),
-        email: email.trim() || undefined,
-        phone: phone.trim() || undefined,
+        email: email.trim(),
+        phone: phone.trim(),
         password,
+        confirmPassword,
+        acceptedTerms,
+        province,
+        city,
         countryCode: countryCode.trim().toUpperCase(),
         locale, // langue active (I18N-01), et non plus 'fr' figé
       });
@@ -88,7 +118,7 @@ export default function Register() {
       <View style={styles.form}>
         <View style={styles.block}>
           <Text preset="caption" color={COLORS.textPrimary}>
-            {t('auth.role')}
+            {t('auth.role')} *
           </Text>
           <ChipRow>
             {SELF_SERVICE_ROLES.map((role) => (
@@ -104,7 +134,7 @@ export default function Register() {
 
         <View style={styles.row}>
           <Input
-            label={t('auth.firstName')}
+            label={`${t('auth.firstName')} *`}
             value={firstName}
             onChangeText={setFirstName}
             placeholder={t('ui.aminata')}
@@ -113,7 +143,7 @@ export default function Register() {
             error={fieldErrors.firstName ?? null}
           />
           <Input
-            label={t('auth.lastName')}
+            label={`${t('auth.lastName')} *`}
             value={lastName}
             onChangeText={setLastName}
             placeholder={t('ui.kone')}
@@ -123,7 +153,7 @@ export default function Register() {
         </View>
 
         <Input
-          label={t('auth.email')}
+          label={`${t('auth.email')} *`}
           value={email}
           onChangeText={setEmail}
           onBlur={() => setTouched(true)}
@@ -131,37 +161,45 @@ export default function Register() {
           icon="mail-outline"
           autoCapitalize="none"
           keyboardType="email-address"
-          optionalLabel={phone.trim() ? undefined : t('ui.requisSiPasDeTelephone')}
-          error={fieldErrors.email ?? (emailInvalid ? t('ui.adresseEMailInvalide') : missingContact ? t('ui.unEMailOuUnTelephone') : null)}
+          error={fieldErrors.email ?? (emailInvalid ? t('ui.adresseEMailInvalide') : null)}
         />
 
         <Input
-          label={t('auth.phone')}
+          label={`${t('auth.phone')} *`}
           value={phone}
           onChangeText={setPhone}
           onBlur={() => setTouched(true)}
-          placeholder="+225 07 00 00 00 00"
+          placeholder="+243812345678"
           icon="call-outline"
           keyboardType="phone-pad"
-          optionalLabel={email.trim() ? undefined : t('ui.requisSiPasDEMail')}
           helper={t('ui.formatInternational8A15Chiffres')}
-          error={fieldErrors.phone ?? null}
+          error={fieldErrors.phone ?? (phoneInvalid ? 'Téléphone au format international requis (ex. +243812345678)' : null)}
         />
 
+        <View style={styles.block}>
+          <Input
+            label={`${t('auth.country')} *`}
+            value={countrySearch}
+            onChangeText={setCountrySearch}
+            onBlur={() => setTouched(true)}
+            placeholder={(countries.data ?? []).find((country) => country.code === countryCode)?.name ?? 'CD'}
+            icon="globe-outline"
+          />
+          <ChipRow>
+            {visibleCountryOptions.map((country) => (
+              <FilterChip
+                key={country.code}
+                label={`${country.name} (${country.code})`}
+                active={countryCode === country.code}
+                onPress={() => { setCountryCode(country.code); setCountrySearch(country.name); }}
+              />
+            ))}
+          </ChipRow>
+          {fieldErrors.countryCode || countryInvalid ? <Text preset="caption" color={COLORS.error}>{fieldErrors.countryCode ?? t('ui.codePaysA2Lettres')}</Text> : null}
+        </View>
         <View style={styles.row}>
           <Input
-            label={t('auth.country')}
-            value={countryCode}
-            onChangeText={(value) => setCountryCode(value.toUpperCase().slice(0, 2))}
-            onBlur={() => setTouched(true)}
-            placeholder="CI"
-            icon="globe-outline"
-            autoCapitalize="characters"
-            maxLength={2}
-            error={fieldErrors.countryCode ?? (countryInvalid ? t('ui.codePaysA2Lettres') : null)}
-          />
-          <Input
-            label={t('auth.password')}
+            label={`${t('auth.password')} *`}
             value={password}
             onChangeText={setPassword}
             onBlur={() => setTouched(true)}
@@ -171,6 +209,40 @@ export default function Register() {
             error={fieldErrors.password ?? (passwordShort ? t('ui.n8CaracteresMinimum_74197') : null)}
           />
         </View>
+
+        <Input
+          label="Confirmation du mot de passe *"
+          value={confirmPassword}
+          onChangeText={setConfirmPassword}
+          placeholder="Retapez le mot de passe"
+          icon="lock-closed-outline"
+          secure
+          error={fieldErrors.confirmPassword ?? null}
+        />
+
+        <View style={styles.row}>
+          <Input
+            label="Province *"
+            value={province}
+            onChangeText={setProvince}
+            placeholder="Kinshasa"
+            icon="location-outline"
+          />
+          <Input
+            label="Ville *"
+            value={city}
+            onChangeText={setCity}
+            placeholder="Kinshasa"
+            icon="location-outline"
+          />
+        </View>
+
+        <PressableScale onPress={() => setAcceptedTerms((value) => !value)}>
+          <View style={styles.termsRow}>
+            <View style={[styles.checkbox, acceptedTerms ? styles.checkboxActive : null]} />
+            <Text preset="bodySm" color={COLORS.textPrimary}>J'accepte les conditions d'utilisation. *</Text>
+          </View>
+        </PressableScale>
 
         {accountType === 'COOPERATIVE_ADMIN' ? (
           <Card tone="pale" style={styles.notice}>
@@ -206,4 +278,14 @@ const styles = StyleSheet.create({
   lineHeight: { lineHeight: 20 },
   notice: { backgroundColor: TINTS.goldBg },
   footer: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, justifyContent: 'center' },
+  termsRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    borderColor: COLORS.lightBorder,
+    backgroundColor: COLORS.pureWhite,
+  },
+  checkboxActive: { borderColor: COLORS.forestGreen, backgroundColor: COLORS.forestGreen },
 });

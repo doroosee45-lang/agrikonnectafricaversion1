@@ -15,13 +15,22 @@ export const listCropsSchema = paginationSchema.extend({
 });
 
 const namesSchema = z.record(z.string().min(2).max(5), z.string().trim().min(1).max(80));
+const cropCategory = z.enum(['CEREALES', 'TUBERCULES', 'LEGUMINEUSES', 'MARAICHAGE', 'PERENNES']);
 
 /** CROP-01 : catalogue administré (création réservée ADMIN). */
 export const createCropSchema = z.object({
   slug: z.string().trim().regex(/^[a-z0-9-]{2,60}$/, 'Slug invalide').optional(),
-  category: z.string().trim().min(2).max(60),
-  names: namesSchema,
+  commonName: z.string().trim().min(2).max(80),
+  scientificName: z.string().trim().max(160).optional(),
+  botanicalFamily: z.string().trim().max(120).optional(),
+  category: cropCategory,
+  cycleDurationDays: z.coerce.number().int().min(1).max(3650).optional(),
   cycleDays: z.coerce.number().int().min(1).max(3650).optional(),
+  waterNeeds: z.string().trim().max(500).optional(),
+  soilPreferences: z.string().trim().max(500).optional(),
+  referenceYield: z.coerce.number().positive().optional(),
+  scientificSource: z.string().trim().max(500).optional(),
+  names: namesSchema.optional(),
   seasons: z.any().optional(),
   units: z.any().optional(),
   agronomy: z.any().optional(),

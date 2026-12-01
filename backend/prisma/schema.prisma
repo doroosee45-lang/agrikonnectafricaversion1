@@ -109,6 +109,9 @@ enum MembershipStatus {
 /// PLOT-01
 enum PlotStatus {
   FALLOW
+  ACTIVE
+  PREPARATION
+  ARCHIVED
   PLANTED
   GROWING
   HARVESTED
@@ -399,6 +402,7 @@ model Farm {
   id             String   @id
   organizationId String   @map("organization_id")
   name           String
+  farmType       String   @default("FAMILIALE") @map("farm_type")
   slug           String   @unique
   /// Ancien slug conservé pour redirection (PUB-02)
   previousSlugs  String[] @default([]) @map("previous_slugs")
@@ -408,6 +412,8 @@ model Farm {
   territory      String?
   sector         String?
   village        String?
+  managerName    String?  @map("manager_name")
+  photos         Json     @default("[]")
 
   /// Position exacte (privée) — GeoJSON { type: 'Point', coordinates: [lng, lat] }
   location                Json?
@@ -474,6 +480,8 @@ model Plot {
   countryCode    String?      @map("country_code") @db.Char(2)
   province       String?
   name           String
+  soilType       String?  @map("soil_type")
+  description    String?
   areaHa         Float?       @map("area_ha")
   geometryType   GeometryType @default(POINT) @map("geometry_type")
   /// GeoJSON Point ou Polygon
@@ -564,6 +572,8 @@ model Production {
   unit           String
   quantityKg     Float?    @map("quantity_kg")
   quality        String?
+  lossesQuantity Float?   @map("losses_quantity")
+  observations   String?
   destination    String?
   source         Source    @default(declared)
   createdBy      String?   @map("created_by")

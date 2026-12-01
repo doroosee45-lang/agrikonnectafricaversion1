@@ -84,21 +84,21 @@ const ROLE_PRIORITY: string[] = [
 
 /** Role -> espace metier MOBILE (routes reelles de src/app, 2026-11-05). */
 const ESPACE_PAR_ROLE: Record<string, string> = {
-  SUPER_ADMIN: '/admin/dashboard',
+  SUPER_ADMIN: '/super-admin/dashboard',
   ADMIN: '/admin/dashboard',
   MODERATOR: '/admin/dashboard',
-  FARMER: '/farmer',
-  COOPERATIVE_ADMIN: '/organization',
-  COOPERATIVE_MEMBER: '/organization',
-  AGRICULTURAL_COMPANY: '/organization',
+  FARMER: '/farmer/dashboard',
+  COOPERATIVE_ADMIN: '/cooperative/dashboard',
+  COOPERATIVE_MEMBER: '/cooperative-member/dashboard',
+  AGRICULTURAL_COMPANY: '/company/dashboard',
   // Espace membre : TABLEAU DE BORD dédié (web /app), distinct du profil (/profil).
   BUYER: '/espace',
   SUPPLIER: '/espace',
   TRANSPORTER: '/espace',
-  AGRONOMIST: '/espace',
+  AGRONOMIST: '/agronomist/dashboard',
   LAB_PARTNER: '/espace',
   INVESTOR: '/espace',
-  SUPPORT_AGENT: '/espace',
+  SUPPORT_AGENT: '/support/dashboard',
   API_CLIENT: '/espace',
   PUBLIC_USER: '/espace',
 };
@@ -224,7 +224,11 @@ export function getEspaceRoute(roles: readonly string[], permissions: readonly s
   if (rangs.length === 0) return ESPACE_MEMBRE;
   const destination = ESPACE_PAR_ROLE[ROLE_PRIORITY[rangs[0]]];
   if (!destination) return ESPACE_MEMBRE;
-  if (destination === '/admin/dashboard' && !permissions.includes('admin.dashboard') && !permissions.includes('*')) return ESPACE_MEMBRE;
+  if (
+    ['/admin/dashboard', '/super-admin/dashboard'].includes(destination) &&
+    !permissions.includes('admin.dashboard') &&
+    !permissions.includes('*')
+  ) return ESPACE_MEMBRE;
   return destination;
 }
 
@@ -290,7 +294,7 @@ export function getUserInitialRoute(input: RedirectInput): RedirectResult {
   const destination = ESPACE_PAR_ROLE[role];
   if (!destination) return { route: ECRAN_SUR, reason: `role ${role} sans espace - ecran sur` };
 
-  if (destination === '/admin/dashboard') {
+  if (['/admin/dashboard', '/super-admin/dashboard'].includes(destination)) {
     const permissions = input.permissions ?? [];
     if (!permissions.includes('admin.dashboard')) {
       return {

@@ -69,6 +69,10 @@ test('AUTH-01 : le contrat d’inscription refuse un email invalide et un mot de
     countryCode: 'CD',
     phone: '+243810000000',
     password: 'MotDePasse123!',
+    confirmPassword: 'MotDePasse123!',
+    acceptedTerms: true,
+    province: 'Kinshasa',
+    city: 'Kinshasa',
   };
 
   assert.equal(schema.safeParse({ ...base, email: 'pas-un-email' }).success, false, 'email invalide');
@@ -184,6 +188,31 @@ test('PROD-02 : une culture hors référentiel ne peut pas être déclarée', as
   }
 });
 
+test('PROD-05 : le contrat marque éditables seulement les récoltes déclarées par l’utilisateur', async () => {
+  const { restore } = await withFakePrisma(
+    prisma,
+    baseStore({
+      production: [
+        { id: 'prod_own', organizationId: ORG, createdBy: 'user_1', source: 'declared', quantity: 20, plot: { areaHa: 2 } },
+        { id: 'prod_other', organizationId: ORG, createdBy: 'user_2', source: 'declared', quantity: 30, plot: { areaHa: 3 } },
+        { id: 'prod_measured', organizationId: ORG, createdBy: 'user_1', source: 'measured', quantity: 40, plot: { areaHa: 4 } },
+      ],
+    }),
+  );
+  try {
+    const result = await productionsService.list({ page: 1, limit: 10, sort: 'createdAt', order: 'desc' }, reqAs());
+    assert.deepEqual(result.items.map((item) => [item.id, item.canEdit]), [
+      ['prod_own', true],
+      ['prod_other', false],
+      ['prod_measured', false],
+    ]);
+    await expectStatus(productionsService.update('prod_other', { quantity: 99 }, reqAs()), 403);
+    await expectStatus(productionsService.update('prod_measured', { quantity: 99 }, reqAs()), 403);
+  } finally {
+    restore();
+  }
+});
+
 // ─── COOP ──────────────────────────────────────────────────────────────────
 
 test('COOP-02 : un membre inexistant ne peut pas être ajouté à une coopérative', async () => {
@@ -201,6 +230,34 @@ test('COOP-02 : un membre inexistant ne peut pas être ajouté à une coopérati
       404,
       /Aucun compte/,
     );
+  } finally {
+    restore();
+  }
+});
+
+test('COOP-05 : un membre ne voit que ses propres adhésions coopératives', async () => {
+  const { restore } = await withFakePrisma(
+    prisma,
+    baseStore({
+      cooperativeMember: [
+        { id: 'member_own', cooperativeId: 'coop_own', memberUserId: 'user_1', status: 'ACTIVE', consentScopes: [] },
+        { id: 'member_other', cooperativeId: 'coop_other', memberUserId: 'user_2', status: 'ACTIVE', consentScopes: [] },
+      ],
+      cooperative: [
+        { id: 'coop_own', organizationId: 'org_coop_own', deletedAt: null },
+        { id: 'coop_other', organizationId: 'org_coop_other', deletedAt: null },
+      ],
+      organization: [
+        { id: 'org_coop_own', name: 'Coopérative A', slug: 'coop-a', countryCode: 'CD', province: 'Kinshasa', deletedAt: null },
+        { id: 'org_coop_other', name: 'Coopérative B', slug: 'coop-b', countryCode: 'CD', province: 'Kongo-Central', deletedAt: null },
+      ],
+    }),
+  );
+  try {
+    const memberships = await cooperativesService.membershipsForCurrentUser(reqAs(ORG, ['COOPERATIVE_MEMBER'], 'user_1'));
+    assert.equal(memberships.length, 1);
+    assert.equal(memberships[0].id, 'member_own');
+    assert.equal(memberships[0].cooperative.organization.name, 'Coopérative A');
   } finally {
     restore();
   }

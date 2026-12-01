@@ -26,7 +26,8 @@ export default function OrganizationProfile() {
     name: '', description: '', officialName: '', tradingName: '', logoUrl: '', coverUrl: '',
     sector: '', foundedAt: '', legalForm: '', registrationNumber: '', taxIdentifier: '',
     legalRepresentative: '', headquartersAddress: '', officialPhone: '', institutionalEmail: '',
-    website: '', activities: '', locations: '', partners: '',
+    website: '', activities: '', locations: '', partners: '', city: '', currency: '',
+    province: '', address: '', phone: '', email: '', documents: '',
   });
 
   useEffect(() => {
@@ -53,6 +54,13 @@ export default function OrganizationProfile() {
       activities: (details.activities ?? []).join(', '),
       locations: (details.locations ?? []).join(', '),
       partners: (details.partners ?? []).join(', '),
+      city: org.city ?? details.city ?? '',
+      province: org.province ?? '',
+      currency: org.currency ?? '',
+      address: org.address ?? details.address ?? '',
+      phone: org.phone ?? details.phone ?? '',
+      email: org.email ?? details.email ?? '',
+      documents: (org.documents ?? details.documents ?? []).join(', '),
     });
   }, [query.data]);
 
@@ -61,6 +69,13 @@ export default function OrganizationProfile() {
       organizationApi.update(organizationId, {
         name: form.name.trim(),
         description: form.description.trim() || undefined,
+        city: form.city.trim(),
+        province: form.province.trim(),
+        currency: form.currency.trim().toUpperCase(),
+        address: form.address.trim(),
+        ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
+        ...(form.email.trim() ? { email: form.email.trim() } : {}),
+        documents: csv(form.documents),
         profileDetails: {
           officialName: form.officialName.trim(),
           tradingName: form.tradingName.trim(),
@@ -116,9 +131,16 @@ export default function OrganizationProfile() {
                 </Text>
                 <div style={grid}>
                   <Input label="Nom affiché" value={form.name} onChange={(event) => set('name', event.target.value)} disabled={!canWrite} required />
+                  <Input label="Ville / Territoire *" value={form.city} onChange={(event) => set('city', event.target.value)} disabled={!canWrite} required />
+                  <Input label="Province *" value={form.province} onChange={(event) => set('province', event.target.value)} disabled={!canWrite} required />
+                  <Input label="Devise ISO 4217 *" value={form.currency} onChange={(event) => set('currency', event.target.value.toUpperCase().slice(0, 3))} maxLength={3} disabled={!canWrite} required />
                   <Input label="Nom officiel" value={form.officialName} onChange={(event) => set('officialName', event.target.value)} disabled={!canWrite} />
                   <Input label="Nom commercial" value={form.tradingName} onChange={(event) => set('tradingName', event.target.value)} disabled={!canWrite} />
                   <Input label="URL du logo" value={form.logoUrl} onChange={(event) => set('logoUrl', event.target.value)} disabled={!canWrite} />
+                  <Input label="Adresse complète" value={form.address} onChange={(event) => set('address', event.target.value)} disabled={!canWrite} />
+                  <Input label="Téléphone officiel" value={form.phone} onChange={(event) => set('phone', event.target.value)} disabled={!canWrite} />
+                  <Input label="E-mail de contact" type="email" value={form.email} onChange={(event) => set('email', event.target.value)} disabled={!canWrite} />
+                  <Input label="Documents justificatifs (URLs séparées par des virgules)" value={form.documents} onChange={(event) => set('documents', event.target.value)} disabled={!canWrite} />
                   <Input label="URL de couverture" value={form.coverUrl} onChange={(event) => set('coverUrl', event.target.value)} disabled={!canWrite} />
                   <Input label="Secteur d’activité" value={form.sector} onChange={(event) => set('sector', event.target.value)} disabled={!canWrite} />
                   <TextArea label="Description institutionnelle" value={form.description} onChange={(event) => set('description', event.target.value)} disabled={!canWrite} />

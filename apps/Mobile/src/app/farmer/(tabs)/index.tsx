@@ -14,12 +14,10 @@ import {
   MobileHorizonDonutCard,
   MobileHorizonGeoCard,
   MobileHorizonOverviewCard,
-  MobileHorizonTrackCard,
   Screen,
   Section,
   Text,
 } from '@/components/ui';
-import type { MobileHorizonTrack } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { formatNumber, formatRelative } from '@/lib/format';
 import { serieMensuelle, valeurTuile, type MarqueurCarte } from '@/lib/tableau-de-bord';
@@ -50,7 +48,6 @@ export default function FarmerHome() {
   // Alertes (V3) : aucune route `/alerts` dans le Core API V1 (404) — plus d'appel,
   // plus de tuile « rien à signaler » fictive ni de lien vers l'écran V3 des alertes (miroir du Web).
 
-  const counts = me.data?.counts;
   const items = plots.data ?? [];
   const tiles = ((dashboard.data ?? {}).tiles ?? {}) as Record<string, unknown>;
   // Parité Web (tableau de bord producteur) : mêmes tuiles du même `GET /dashboard`.
@@ -58,6 +55,9 @@ export default function FarmerHome() {
   const totalAreaHa = valeurTuile(tiles.totalAreaHa);
   const culturesEnPlace = valeurTuile(tiles.activeCrops);
   const productionKg = valeurTuile(tiles.productionKg);
+  const farmCount = valeurTuile(tiles.farms);
+  const activePlots = valeurTuile(tiles.activePlots);
+  const harvestRecords = valeurTuile(tiles.harvestRecords);
   const vuesFiche = valeurTuile(tiles.profileViews);
   // Complétude et exploitations : mêmes règles que l'anneau Web « Complétude & vérification ».
   const criteres = me.data?.completeness?.criteria ?? [];
@@ -101,40 +101,6 @@ export default function FarmerHome() {
   );
   const criteresManquants = (me.data?.completeness?.criteria ?? []).filter((c) => !c.done);
 
-  const plotTracks: MobileHorizonTrack[] = useMemo(
-    () =>
-      items.slice(0, 4).map((plot) => ({
-        id: plot.id,
-        code: plot.name,
-        subtitle: formatRelative(plot.updatedAt, locale),
-        statusLabel: plot.status,
-        tone: plot.status === 'ACTIVE' ? 'green' : 'amber',
-        leftCode: plot.geometryType.slice(0, 5),
-        rightCode: plot.areaHa !== null ? `${formatNumber(plot.areaHa, locale, 1)} ha` : t('ui.trackCodePlot'),
-        progressPct: plot.source === 'declared' ? 65 : 100,
-        icon: 'leaf-outline',
-        onPress: () => router.push(`/farmer/plots/${plot.id}` as never),
-      })),
-    [items, locale],
-  );
-
-  const recoltes: MobileHorizonTrack[] = useMemo(
-    () =>
-      (productions.data ?? []).slice(0, 4).map((prod) => ({
-        id: prod.id,
-        code: `REC-${prod.id.slice(0, 6).toUpperCase()}`,
-        subtitle: new Date(prod.harvestedAt).toLocaleDateString(locale),
-        statusLabel: prod.source === 'declared' ? t('ui.declaree') : t('ui.verifiee'),
-        tone: prod.source === 'declared' ? 'amber' : 'green',
-        leftCode: prod.season || t('ui.trackCodeSeason'),
-        rightCode: `${prod.quantity} ${prod.unit}`,
-        progressPct: prod.source === 'declared' ? 60 : 100,
-        icon: 'leaf-outline',
-        onPress: () => router.push('/farmer/productions'),
-      })),
-    [productions.data, locale, t],
-  );
-
   return (
     <Screen background={COLORS.naturalWhite}>
       <FarmerHeader title={t('farmer.title')} subtitle={t('ui.pilotageTempsReelDeVosExploitations')} />
@@ -152,7 +118,7 @@ export default function FarmerHome() {
                 {
                   id: 'farms',
                   label: t('farmer.farms'),
-                  value: formatNumber(counts?.farms ?? 0, locale),
+                  value: formatNumber(farmCount, locale),
                   subtitle: totalAreaHa > 0 ? t('ui.haCumules', { totalAreaHa: formatNumber(totalAreaHa, locale, 1) }) : t('ui.domaineActif'),
                   badge: t('ui.sites'),
                   tone: 'green',
@@ -162,8 +128,8 @@ export default function FarmerHome() {
                 {
                   id: 'plots',
                   label: t('farmer.plots'),
-                  value: formatNumber(counts?.plots ?? items.length, locale),
-                  subtitle: t('ui.cadastreesSuivies'),
+                  value: formatNumber(activePlots, locale),
+                  subtitle: t('ui.parcellesActives'),
                   badge: 'GPS',
                   tone: 'blue',
                   icon: 'map-outline',
@@ -172,7 +138,7 @@ export default function FarmerHome() {
                 {
                   id: 'productions',
                   label: t('farmer.productions'),
-                  value: formatNumber(counts?.productions ?? 0, locale),
+                  value: formatNumber(harvestRecords, locale),
                   subtitle: productionKg > 0 ? `${formatNumber(productionKg, locale)} kg` : t('ui.campagnesSaisies'),
                   badge: t('ui.recoltes'),
                   tone: 'amber',
@@ -222,6 +188,7 @@ export default function FarmerHome() {
             <Card tone="white" style={styles.actions}>
               <Text preset="h3" color={COLORS.textPrimary}>{t('ui.operationsRapides')}</Text>
               <View style={styles.actionRow}>
+                <Button label="Nouvelle exploitation" onPress={() => router.push('/farmer/farms/create')} variant="primary" size="sm" icon="add" />
                 <Button label={t('farmer.newPlot')} onPress={() => router.push('/farmer/plots/create')} variant="primary" size="sm" icon="add" />
                 <Button label={t('ui.declarerRecolte')} onPress={() => router.push('/farmer/productions')} variant="outline" size="sm" icon="leaf-outline" />
                 <Button label={t('ui.diagnosticSol')} onPress={() => router.push('/farmer/soil')} variant="outline" size="sm" icon="flask-outline" />
@@ -240,17 +207,45 @@ export default function FarmerHome() {
                 action={{ label: t('farmer.newPlot'), onPress: () => router.push('/farmer/plots/create') }}
               />
             ) : (
-              <MobileHorizonTrackCard
-                title={t('ui.parcellesActivesProvenance')}
-                items={plotTracks}
-              />
+              <Card tone="white" style={styles.actions}>
+                <Text preset="h3" color={COLORS.textPrimary}>{t('ui.parcellesActivesProvenance')}</Text>
+                {items.slice(0, 4).map((plot) => (
+                  <View key={plot.id} style={styles.etape}>
+                    <View style={styles.puceEtape} />
+                    <View style={styles.flexEtape}>
+                      <Text preset="bodySm" color={COLORS.textPrimary}>{plot.name} · {plot.status}</Text>
+                      <Text preset="caption" color={COLORS.slateGray}>
+                        {plot.areaHa !== null ? `${formatNumber(plot.areaHa, locale, 1)} ha` : t('ui.nonRenseignee')}
+                        {plot.updatedAt ? ` · ${formatRelative(plot.updatedAt, locale)}` : ''}
+                      </Text>
+                    </View>
+                    <Button label="Voir" variant="ghost" size="sm" onPress={() => router.push(`/farmer/plots/${plot.id}` as never)} />
+                  </View>
+                ))}
+              </Card>
             )}
 
-            <MobileHorizonTrackCard
-              title={t('ui.recoltes')}
-              items={recoltes}
-              emptyMessage={t('ui.aucuneRecolte')}
-            />
+            <Card tone="white" style={styles.actions}>
+              <Text preset="h3" color={COLORS.textPrimary}>{t('ui.recoltes')}</Text>
+              {productions.isLoading ? <LoadingState count={2} height={54} /> : null}
+              {productions.isError ? <ErrorState error={productions.error} onRetry={() => void productions.refetch()} /> : null}
+              {!productions.isLoading && !productions.isError && (productions.data ?? []).length === 0 ? (
+                <EmptyState title={t('ui.aucuneRecolte')} description={t('ui.declarezUneRecoltePourSuivreVos')} icon="leaf-outline" />
+              ) : null}
+              {(productions.data ?? []).slice(0, 4).map((production) => (
+                <View key={production.id} style={styles.etape}>
+                  <View style={styles.puceEtape} />
+                  <View style={styles.flexEtape}>
+                    <Text preset="bodySm" color={COLORS.textPrimary}>
+                      {production.crop?.names?.[locale] ?? production.crop?.names?.fr ?? production.crop?.slug ?? t('ui.culture')}
+                    </Text>
+                    <Text preset="caption" color={COLORS.slateGray}>
+                      {`${formatNumber(production.quantity, locale, 1)} ${production.unit} · ${new Date(production.harvestedAt).toLocaleDateString(locale)}`}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </Card>
 
             <MobileHorizonAreaCard
               title={t('ui.historiqueDesRecoltesParMois')}

@@ -293,7 +293,7 @@ export interface MobileHorizonTrack {
   tone: MobileHorizonTone;
   leftCode: string;
   rightCode: string;
-  progressPct: number;
+  progressPct?: number;
   icon?: IoniconName;
   onPress?: () => void;
 }
@@ -323,7 +323,9 @@ export function MobileHorizonTrackCard({
         <View style={styles.trackStack}>
           {items.slice(0, 4).map((item) => {
             const palette = TONE_PALETTE[item.tone];
-            const pct = Math.min(100, Math.max(12, Math.round(item.progressPct)));
+            const pct = item.progressPct === undefined
+              ? null
+              : Math.min(100, Math.max(12, Math.round(item.progressPct)));
             const body = (
               <View style={styles.trackBox}>
                 <View style={styles.trackTop}>
@@ -347,9 +349,11 @@ export function MobileHorizonTrackCard({
                   <Text preset="caption" color={COLORS.textPrimary} style={styles.stageText}>
                     {item.leftCode}
                   </Text>
-                  <View style={styles.barTrack}>
-                    <View style={[styles.barFill, { width: `${pct}%` }]} />
-                  </View>
+                  {pct === null ? <View style={styles.trackSpacer} /> : (
+                    <View style={styles.barTrack}>
+                      <View style={[styles.barFill, { width: `${pct}%` }]} />
+                    </View>
+                  )}
                   <Text preset="caption" color={COLORS.textPrimary} style={styles.stageTextRight}>
                     {item.rightCode}
                   </Text>
@@ -621,6 +625,7 @@ const styles = StyleSheet.create({
     backgroundColor: CREME[200],
     overflow: 'hidden',
   },
+  trackSpacer: { flex: 1 },
   barFill: {
     height: '100%',
     borderRadius: RAYON.pilule,

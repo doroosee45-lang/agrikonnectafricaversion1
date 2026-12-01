@@ -29,6 +29,8 @@ export const professionalProfileSchema = z
 
 export const accountPreferencesSchema = z
   .object({
+    address: optionalText(500).optional(),
+    language: z.enum(['fr', 'en']).optional(),
     theme: z.enum(['system', 'light', 'dark']).optional(),
     compactNavigation: z.boolean().optional(),
     communicationEmail: z.boolean().optional(),

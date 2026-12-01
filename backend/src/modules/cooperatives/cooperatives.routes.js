@@ -14,6 +14,7 @@ router.use(authenticate, resolveTenant);
 // COOP-01 — coopérative de l'organisation active
 router.get('/current', authorize('cooperatives.read'), asyncHandler(controller.getCurrent));
 router.patch('/current', authorize('cooperatives.write'), asyncHandler(controller.updateCurrent));
+router.get('/memberships/me', authorize('cooperatives.read'), asyncHandler(controller.membershipsForCurrentUser));
 
 // COOP-02 / COOP-03 / COOP-04
 router.get(

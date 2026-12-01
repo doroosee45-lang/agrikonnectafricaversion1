@@ -2,12 +2,20 @@
  * MIROIR MOBILE de la barre latérale Web (apps/web/src/lib/space-nav.ts) —
  * données PURES (testées sous Node : tests/space-nav-parity.test.mts).
  *
- * Chaque espace Web (admin, farmer, organization, app) a ici les MÊMES
- * entrées, avec la route Mobile équivalente. L'espace producteur garde aussi
- * son menu dédié (FarmerHeader), aligné par le même test.
+ * Chaque espace Web a ici les MÊMES entrées, avec la route Mobile équivalente.
  */
 
-export type IdEspace = 'admin' | 'farmer' | 'organization' | 'app';
+export type IdEspace =
+  | 'admin'
+  | 'farmer'
+  | 'organization'
+  | 'app'
+  | 'super-admin'
+  | 'support'
+  | 'cooperative'
+  | 'cooperative-member'
+  | 'company'
+  | 'agronomist';
 
 export interface Libelle {
   fr: string;
@@ -42,6 +50,11 @@ export const EQUIVALENTS_WEB: Readonly<Record<string, string>> = {
   '/app/notifications': '/notifications',
   '/organization/import': '/organization/member-import',
   '/organization/production': '/organization/production-summary',
+  '/app/farms': '/farmer/farms',
+  '/app/plots': '/farmer/plots',
+  '/app/productions': '/farmer/productions',
+  '/app/soil': '/farmer/soil',
+  '/app/cooperative': '/organization',
 };
 
 const l = (fr: string, en: string): Libelle => ({ fr, en });
@@ -50,54 +63,16 @@ export const ESPACES_MOBILE: EspaceMobile[] = [
   {
     id: 'admin',
     titre: l('Administration', 'Administration'),
-    cta: { libelle: l('Gérer les comptes', 'Manage accounts'), route: '/admin/users', permission: 'admin.users' },
     groupes: [
       {
-        titre: l('Menu principal', 'Main menu'),
+        titre: l('Cockpit exécutif', 'Executive cockpit'),
         items: [
-          { route: '/admin/dashboard', libelle: l('Tableau de bord', 'Dashboard'), icone: 'grid-outline' },
-          {
-            route: '/admin/farms',
-            libelle: l('Réseau agricole', 'Farming network'),
-            icone: 'leaf-outline',
-            enfants: [
-              { route: '/admin/farms', libelle: l('Exploitations', 'Farms') },
-              { route: '/admin/plots', libelle: l('Parcelles', 'Plots') },
-              { route: '/admin/productions', libelle: l('Productions', 'Productions') },
-              { route: '/admin/farmers', libelle: l('Agriculteurs', 'Farmers') },
-              { route: '/admin/producers', libelle: l('Organisations', 'Organizations') },
-              { route: '/admin/cooperatives', libelle: l('Coopératives', 'Cooperatives') },
-              { route: '/admin/crops', libelle: l('Cultures', 'Crops') },
-            ],
-          },
-        ],
-      },
-      {
-        titre: l('Gouvernance et sécurité', 'Governance & security'),
-        items: [
-          {
-            route: '/admin/users',
-            libelle: l('Comptes et rôles', 'Accounts & roles'),
-            icone: 'people-outline',
-            enfants: [
-              { route: '/admin/users', libelle: l('Tous les utilisateurs', 'All users') },
-              { route: '/admin/roles', libelle: l('Matrice des rôles', 'Role matrix') },
-              { route: '/admin/verifications', libelle: l('File de vérification', 'Verification queue') },
-              { route: '/admin/reports', libelle: l('Signalements', 'Reports') },
-            ],
-          },
-          {
-            route: '/admin/security',
-            libelle: l('Sécurité et audit', 'Security & audit'),
-            icone: 'key-outline',
-            enfants: [
-              { route: '/admin/security', libelle: l('Politique de sécurité', 'Security policy') },
-              { route: '/admin/audit', libelle: l('Journal d’audit', 'Audit log') },
-              { route: '/admin/compliance', libelle: l('Conformité pays', 'Country compliance') },
-            ],
-          },
-          { route: '/admin/notifications', libelle: l('Diffusions et alertes', 'Broadcasts & alerts'), icone: 'notifications-outline' },
-          { route: '/admin/settings', libelle: l('Paramètres système', 'System settings'), icone: 'settings-outline' },
+          { route: '/admin/dashboard', libelle: l('Tableau de bord opérationnel', 'Operations dashboard'), icone: 'grid-outline' },
+          { route: '/admin/verifications', libelle: l('Utilisateurs à vérifier', 'Users to verify'), icone: 'shield-checkmark-outline' },
+          { route: '/admin/cooperatives', libelle: l('Organisations en attente', 'Organizations pending'), icone: 'business-outline' },
+          { route: '/admin/audit', libelle: l('Journaux autorisés', 'Authorized logs'), icone: 'document-text-outline' },
+          { route: '/profil', libelle: l('Mon profil', 'My profile'), icone: 'person-outline' },
+          { route: '/notifications', libelle: l('Notifications', 'Notifications'), icone: 'notifications-outline' },
         ],
       },
     ],
@@ -105,34 +80,19 @@ export const ESPACES_MOBILE: EspaceMobile[] = [
   {
     id: 'farmer',
     titre: l('Mon exploitation', 'My farm'),
-    // « Nouvelle parcelle » est l'ACTION de l'espace sur le Web (bouton d'en-tête), pas une rubrique.
-    cta: { libelle: l('Nouvelle parcelle', 'New plot'), route: '/farmer/plots/create', permission: 'plots.write' },
     groupes: [
       {
-        titre: l('Menu principal', 'Main menu'),
+        titre: l('Mon exploitation', 'My farm'),
         items: [
-          { route: '/farmer', libelle: l('Tableau de bord', 'Dashboard'), icone: 'grid-outline' },
-          {
-            route: '/farmer/farms',
-            libelle: l('Parcellaire et récoltes', 'Plots & harvests'),
-            icone: 'leaf-outline',
-            enfants: [
-              { route: '/farmer/farms', libelle: l('Mes exploitations', 'My farms') },
-              { route: '/farmer/plots', libelle: l('Mes parcelles', 'My plots') },
-              { route: '/farmer/productions', libelle: l('Productions déclarées', 'Declared productions') },
-              { route: '/farmer/soil', libelle: l('Analyses de sol', 'Soil analyses') },
-            ],
-          },
-        ],
-      },
-      {
-        titre: l('Compte et conformité', 'Account & compliance'),
-        items: [
-          { route: '/messages', libelle: l('Messages', 'Messages'), icone: 'chatbubbles-outline' },
+          { route: '/farmer/dashboard', libelle: l('Tableau de bord producteur', 'Farmer dashboard'), icone: 'grid-outline' },
+          { route: '/farmer/farms', libelle: l('Mes exploitations', 'My farms'), icone: 'leaf-outline' },
+          { route: '/farmer/plots', libelle: l('Mes parcelles', 'My plots'), icone: 'map-outline' },
+          { route: '/farmer/productions', libelle: l('Mes récoltes', 'My harvests'), icone: 'stats-chart-outline' },
+          { route: '/organization', libelle: l('Ma coopérative', 'My cooperative'), icone: 'people-outline' },
+          { route: '/farmer/soil', libelle: l('Observations & sols', 'Observations & soils'), icone: 'flask-outline' },
           { route: '/farmer/profile', libelle: l('Mon profil', 'My profile'), icone: 'person-outline' },
-          { route: '/farmer/public-profile', libelle: l('Fiche publique', 'Public profile'), icone: 'globe-outline' },
-          { route: '/farmer/verification', libelle: l('Vérification KYC', 'KYC verification'), icone: 'shield-checkmark-outline' },
-          { route: '/farmer/settings', libelle: l('Paramètres', 'Settings'), icone: 'settings-outline' },
+          { route: '/notifications', libelle: l('Notifications', 'Notifications'), icone: 'notifications-outline' },
+          { route: '/messages', libelle: l('Assistance / Support', 'Help / Support'), icone: 'chatbubbles-outline' },
         ],
       },
     ],
@@ -187,22 +147,137 @@ export const ESPACES_MOBILE: EspaceMobile[] = [
       },
     ],
   },
+  {
+    id: 'super-admin',
+    titre: l('Administration suprême', 'Super administration'),
+    groupes: [{
+      titre: l('Cockpit exécutif', 'Executive cockpit'),
+      items: [
+        { route: '/super-admin/dashboard', libelle: l('Vue globale', 'Overview'), icone: 'grid-outline' },
+        { route: '/admin/users', libelle: l('Utilisateurs et comptes', 'Users and accounts'), icone: 'people-outline' },
+        { route: '/admin/verifications', libelle: l('Comptes à vérifier', 'Accounts to verify'), icone: 'shield-checkmark-outline' },
+        { route: '/admin/producers', libelle: l('Organisations (validation)', 'Organizations (validation)'), icone: 'business-outline' },
+        { route: '/admin/audit', libelle: l('Journaux d’audit', 'Audit logs'), icone: 'document-text-outline' },
+        { route: '/admin/security', libelle: l('Sécurité et sessions', 'Security and sessions'), icone: 'shield-checkmark-outline' },
+        { route: '/profil', libelle: l('Mon profil', 'My profile'), icone: 'person-outline' },
+        { route: '/notifications', libelle: l('Notifications', 'Notifications'), icone: 'notifications-outline' },
+      ],
+    }],
+  },
+  {
+    id: 'support',
+    titre: l('Assistance', 'Support'),
+    groupes: [{
+      titre: l('Tickets', 'Tickets'),
+      items: [
+        { route: '/support/dashboard', libelle: l('Tableau de bord tickets', 'Ticket dashboard'), icone: 'grid-outline' },
+        { route: '/profil', libelle: l('Mon profil', 'My profile'), icone: 'person-outline' },
+        { route: '/notifications', libelle: l('Notifications', 'Notifications'), icone: 'notifications-outline' },
+      ],
+    }],
+  },
+  {
+    id: 'cooperative',
+    titre: l('Ma coopérative', 'My cooperative'),
+    groupes: [{
+      titre: l('Collectif', 'Collective'),
+      items: [
+        { route: '/cooperative/dashboard', libelle: l('Vue globale coopérative', 'Cooperative overview'), icone: 'grid-outline' },
+        { route: '/organization/members', libelle: l('Membres et adhésions', 'Members and memberships'), icone: 'people-outline' },
+        { route: '/organization/invitations', libelle: l('Invitations', 'Invitations'), icone: 'person-add-outline' },
+        { route: '/organization/farms', libelle: l('Exploitations rattachées', 'Linked farms'), icone: 'leaf-outline' },
+        { route: '/organization/production-summary', libelle: l('Productions consolidées', 'Consolidated productions'), icone: 'stats-chart-outline' },
+        { route: '/organization/profile', libelle: l('Profil et documents coopérative', 'Cooperative profile and documents'), icone: 'business-outline' },
+        { route: '/organization/production-summary', libelle: l('Rapports V1', 'V1 reports'), icone: 'stats-chart-outline' },
+        { route: '/profil', libelle: l('Mon profil', 'My profile'), icone: 'person-outline' },
+        { route: '/notifications', libelle: l('Notifications', 'Notifications'), icone: 'notifications-outline' },
+      ],
+    }],
+  },
+  {
+    id: 'cooperative-member',
+    titre: l('Mon espace membre', 'Member space'),
+    groupes: [{
+      titre: l('Mes activités', 'My activity'),
+      items: [
+        { route: '/cooperative-member/dashboard', libelle: l('Mon espace membre', 'Member space'), icone: 'grid-outline' },
+        { route: '/farmer/farms', libelle: l('Mes exploitations', 'My farms'), icone: 'leaf-outline' },
+        { route: '/farmer/plots', libelle: l('Mes parcelles', 'My plots'), icone: 'map-outline' },
+        { route: '/farmer/productions', libelle: l('Mes récoltes déclarées', 'Declared harvests'), icone: 'stats-chart-outline' },
+        { route: '/organization', libelle: l('Informations collectives et membres', 'Collective information and members'), icone: 'people-outline' },
+        { route: '/profil', libelle: l('Mon profil', 'My profile'), icone: 'person-outline' },
+        { route: '/notifications', libelle: l('Notifications', 'Notifications'), icone: 'notifications-outline' },
+      ],
+    }],
+  },
+  {
+    id: 'company',
+    titre: l('Mon entreprise', 'My company'),
+    groupes: [{
+      titre: l('Opérations', 'Operations'),
+      items: [
+        { route: '/company/dashboard', libelle: l('Tableau de bord entreprise', 'Company dashboard'), icone: 'grid-outline' },
+        { route: '/organization/farms', libelle: l('Multi-exploitations', 'Multi-farms'), icone: 'leaf-outline' },
+        { route: '/organization/farms', libelle: l('Parcelles', 'Plots'), icone: 'map-outline' },
+        { route: '/organization/production-summary', libelle: l('Campagnes et cultures', 'Campaigns and crops'), icone: 'leaf-outline' },
+        { route: '/organization/production-summary', libelle: l('Productions et stocks V1', 'Productions and stocks V1'), icone: 'stats-chart-outline' },
+        { route: '/organization/members', libelle: l('Collaborateurs autorisés', 'Authorized collaborators'), icone: 'people-outline' },
+        { route: '/organization/production-summary', libelle: l('Rapports V1', 'V1 reports'), icone: 'stats-chart-outline' },
+        { route: '/organization/profile', libelle: l('Mon profil', 'My profile'), icone: 'person-outline' },
+        { route: '/notifications', libelle: l('Notifications', 'Notifications'), icone: 'notifications-outline' },
+      ],
+    }],
+  },
+  {
+    id: 'agronomist',
+    titre: l('Espace agronome', 'Agronomist space'),
+    groupes: [{
+      titre: l('Suivi technique', 'Technical follow-up'),
+      items: [
+        { route: '/agronomist/dashboard', libelle: l('Tableau de bord agronome', 'Agronomist dashboard'), icone: 'grid-outline' },
+        { route: '/farmer/farms', libelle: l('Exploitations autorisées', 'Authorized farms'), icone: 'leaf-outline' },
+        { route: '/farmer/plots', libelle: l('Parcelles suivies', 'Monitored plots'), icone: 'map-outline' },
+        { route: '/farmer/soil', libelle: l('Observations et sols V1', 'Observations and soils V1'), icone: 'flask-outline' },
+        { route: '/farmer/soil', libelle: l('Diagnostics techniques', 'Technical diagnostics'), icone: 'shield-checkmark-outline' },
+        { route: '/profil', libelle: l('Mon profil', 'My profile'), icone: 'person-outline' },
+        { route: '/notifications', libelle: l('Notifications', 'Notifications'), icone: 'notifications-outline' },
+      ],
+    }],
+  },
 ];
 
 /** Espace affiché : d'après l'écran courant (comme `resolveEspace` du Web), sinon d'après le rôle. */
 export function espaceCourant(chemin: string, espaceDuRole: IdEspace): IdEspace {
-  if (chemin.startsWith('/admin')) return 'admin';
+  if (chemin.startsWith('/admin')) return espaceDuRole === 'super-admin' ? 'super-admin' : 'admin';
   if (chemin.startsWith('/farmer')) return 'farmer';
-  if (chemin.startsWith('/organization')) return 'organization';
-  if (chemin === '/espace' || chemin.startsWith('/verification')) return 'app';
+  if (chemin.startsWith('/cooperative-member')) return 'cooperative-member';
+  if (chemin.startsWith('/company')) return 'company';
+  if (chemin.startsWith('/agronomist')) return 'agronomist';
+  if (chemin.startsWith('/support')) return 'support';
+  if (chemin.startsWith('/super-admin')) return 'super-admin';
+  const roleSpecific = espaceDuRole !== 'app' && espaceDuRole !== 'organization';
+  if (chemin.startsWith('/organization')) return roleSpecific ? espaceDuRole : 'organization';
+  if (
+    chemin.startsWith('/app')
+    || chemin.startsWith('/notifications')
+    || chemin.startsWith('/messages')
+    || chemin.startsWith('/profil')
+    || chemin.startsWith('/verification')
+  ) return roleSpecific ? espaceDuRole : espaceDuRole === 'organization' ? 'organization' : 'app';
   return espaceDuRole;
 }
 
 /** Espace d'une route d'atterrissage (barre du bas : « Espace » et « Menu »). */
 export function espaceDeRoute(route: string): IdEspace {
   if (route.startsWith('/admin')) return 'admin';
+  if (route.startsWith('/super-admin')) return 'super-admin';
   if (route.startsWith('/farmer')) return 'farmer';
   if (route.startsWith('/organization')) return 'organization';
+  if (route.startsWith('/cooperative/dashboard')) return 'cooperative';
+  if (route.startsWith('/cooperative-member')) return 'cooperative-member';
+  if (route.startsWith('/company')) return 'company';
+  if (route.startsWith('/agronomist')) return 'agronomist';
+  if (route.startsWith('/support')) return 'support';
   return 'app';
 }
 
