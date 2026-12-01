@@ -266,6 +266,12 @@ export const createFakePrisma = (initial = {}) => {
     notification: [],
     notificationPreference: [],
     auditLog: [],
+    // Outbox des événements de domaine : toujours simulée, pour qu'un service
+    // qui publie un événement n'atteigne jamais la vraie base pendant un test.
+    domainEvent: [],
+    farm: [],
+    plot: [],
+    production: [],
     membership: [],
     dispute: [],
     media: [],
@@ -512,10 +518,17 @@ export const createFakePrisma = (initial = {}) => {
   fake.$transaction = async (arg) => (Array.isArray(arg) ? Promise.all(arg) : arg(fake));
   fake.$queryRaw = async (query) => {
     const sql = Array.isArray(query) ? query.join('?') : String(query);
-    if (sql.includes('pg_try_advisory_lock')) return [{ locked: true }];
+    // JOBS-1 : verrou de transaction des tâches (l'ancien verrou de session reste reconnu).
+    if (sql.includes('pg_try_advisory_xact_lock') || sql.includes('pg_try_advisory_lock')) return [{ locked: true }];
     if (sql.includes('pg_advisory_unlock')) return [{ unlocked: true }];
     return [];
   };
+  /*
+   * Verrous consultatifs transactionnels (`pg_advisory_xact_lock`, TX-2) :
+   * sans objet dans ce double monoprocessus, exécuté sans concurrence réelle.
+   * La sérialisation elle-même est prouvée sur PostgreSQL (e2e TX-2, TX-3).
+   */
+  fake.$executeRaw = async () => 0;
   fake.$disconnect = async () => {};
   fake.$connect = async () => {};
 

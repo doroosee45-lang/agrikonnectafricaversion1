@@ -38,9 +38,8 @@ export function resolveMediaUrl(url: string | null | undefined): string | undefi
   return `${origin}${url.startsWith('/') ? '' : '/'}${url}`;
 }
 
-/** Délais réseau alignés sur le contrat backend (geoai 20 s, reste 15 s). */
+/** Délais réseau alignés sur le contrat backend (requêtes 15 s, téléversements 60 s). */
 export const TIMEOUTS = {
   request: 15_000,
-  geospatial: 20_000,
   upload: 60_000,
 } as const;

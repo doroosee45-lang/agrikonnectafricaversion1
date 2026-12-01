@@ -27,6 +27,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { startHarness } from './support/harness.mjs';
+import { codeFrais } from './support/codeMfa.mjs';
 
 /*
  * `currentCode` est importé **en différé**, dans `before()`.
@@ -75,7 +76,7 @@ before(async () => {
 
   const confirme = await h.request('POST', '/auth/mfa/confirm', {
     token,
-    body: { code: currentCode(secret) },
+    body: { code: await codeFrais(secret) },
   });
   assert.equal(confirme.status, 200, `confirm : ${JSON.stringify(confirme.body)}`);
   assert.equal(confirme.body.data.mfaEnabled, true);
@@ -119,7 +120,7 @@ test('connexion — sans code, 401 et `details.mfaRequired` à true', async () =
  */
 test('connexion — avec un code valide, la session est délivrée', async () => {
   const reponse = await h.request('POST', '/auth/login', {
-    body: { identifier: EMAIL, password: PASSWORD, mfaCode: currentCode(secret) },
+    body: { identifier: EMAIL, password: PASSWORD, mfaCode: await codeFrais(secret) },
   });
 
   assert.equal(reponse.status, 200, JSON.stringify(reponse.body));
@@ -173,7 +174,7 @@ test('codes de secours — renvoyés une seule fois, à l’activation', async (
   const setup = await h.request('POST', '/auth/mfa/setup', { token, body: {} });
   const confirme = await h.request('POST', '/auth/mfa/confirm', {
     token,
-    body: { code: currentCode(setup.body.data.secret) },
+    body: { code: await codeFrais(setup.body.data.secret) },
   });
   assert.equal(confirme.status, 200, JSON.stringify(confirme.body));
 
@@ -212,7 +213,7 @@ test('codes de secours — un code de secours ouvre une session', async () => {
   const setup = await h.request('POST', '/auth/mfa/setup', { token, body: {} });
   const confirme = await h.request('POST', '/auth/mfa/confirm', {
     token,
-    body: { code: currentCode(setup.body.data.secret) },
+    body: { code: await codeFrais(setup.body.data.secret) },
   });
   const [premierCode] = confirme.body.data.backupCodes;
 

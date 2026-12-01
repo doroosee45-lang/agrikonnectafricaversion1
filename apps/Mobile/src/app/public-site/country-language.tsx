@@ -1,5 +1,4 @@
 import { StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 
 import { PageHeader, PublicShell } from '@/components/public-site/PublicShell';
@@ -42,15 +41,15 @@ export default function PublicSiteCountryLanguage() {
           <View style={styles.list}>
             {countries.map((country, index) => (
               <Reveal key={country.code} index={index} variant="up">
-                <PressableScale onPress={() => router.push(`/public-site/agriculture/${country.code}` as never)}>
-                  <Card tone="white" style={styles.row}>
-                    <View style={styles.rowBody}>
-                      <Text preset="bodyMedium">{country.name}</Text>
-                      <Text preset="caption" color={COLORS.slateGray}>{country.locales.join(', ')} · {country.timezone}</Text>
-                    </View>
-                    <Chip label={country.defaultCurrency} tone="neutral" size="sm" />
-                  </Card>
-                </PressableScale>
+                {/* Ligne informative, comme sur le Web : la fiche « agriculture du pays » appelle
+                    `/insights` (pilotage territorial, hors V1 ; 404 sur le Core API V1). */}
+                <Card tone="white" style={styles.row}>
+                  <View style={styles.rowBody}>
+                    <Text preset="bodyMedium">{country.name}</Text>
+                    <Text preset="caption" color={COLORS.slateGray}>{country.locales.join(', ')} · {country.timezone}</Text>
+                  </View>
+                  <Chip label={country.defaultCurrency} tone="neutral" size="sm" />
+                </Card>
               </Reveal>
             ))}
           </View>

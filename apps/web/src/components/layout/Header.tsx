@@ -50,7 +50,6 @@ export function Header() {
         </div>
         <nav className="site-topbar-links" aria-label={t('ui.accesRapidesAuxDonneesAgricoles')}>
           <Link to="/farmer/soil"><IconeSonde /><span>{t('ui.solSousSol')}</span></Link>
-          <Link to="/public/agriculture/CD"><IconePlant /><span>{t('ui.culturesEnRdc')}</span></Link>
           <Link to="/farmer/plots"><IconeHorloge /><span>{t('ui.quandSemer')}</span></Link>
           <Link to="/public/map"><IconeCarte /><span>{t('ui.carteAgricole')}</span></Link>
         </nav>

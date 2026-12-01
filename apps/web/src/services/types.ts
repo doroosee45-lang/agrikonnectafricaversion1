@@ -490,6 +490,10 @@ export type GeometryType = 'POINT' | 'POLYGON' | 'MULTIPOLYGON';
 
 export interface Plot {
   id: string;
+  /** Code traçable stable (PLT-<pays>-…), imprimable en QR (V2/V9). */
+  code?: string;
+  countryCode?: string | null;
+  province?: string | null;
   farmId: string;
   name: string;
   areaHa: number | null;
@@ -506,6 +510,9 @@ export interface Plot {
 
 export interface Production {
   id: string;
+  /** Code de lot stable (LOT-<pays>-<année>-…) : référence de la récolte en V2/V5/V9. */
+  lotCode?: string;
+  countryCode?: string | null;
   farmId: string;
   plotId: string | null;
   cropId: string;

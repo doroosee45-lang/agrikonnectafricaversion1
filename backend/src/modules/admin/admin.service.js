@@ -4,9 +4,11 @@ import { supabase } from '../../config/supabase.js';
 import { ApiError } from '../../shared/errors/ApiError.js';
 import { paginationArgs, orderBy, textFilter } from '../../shared/pagination.js';
 import { audit } from '../../shared/audit.js';
+import { DOMAIN_EVENTS, publishDomainEvent } from '../../shared/domainEvents.js';
 import { PERMISSIONS, GOVERNANCE_ROLES } from '../../shared/permissions.js';
 import { auditSeverity, severityWhere } from './admin.security.schema.js';
 import { assertMfa } from '../auth/mfa.service.js';
+import { MOTIFS_REVOCATION, reajusterDroitsUtilisateur, revoquerSessionsUtilisateur } from '../../realtime/bus.js';
 
 /**
  * Administration V1 (CDC §5.12).
@@ -306,6 +308,7 @@ export const updateUserStatus = async (id, { status, reason }, req) => {
 
   const target = await prisma.profile.findUnique({ where: { id } });
   if (!target) throw ApiError.notFound('Utilisateur introuvable');
+  assertPasEnRecuperation(target);
 
   // Un ADMIN ne peut pas suspendre un SUPER_ADMIN
   await assertActorMayTouch(req, target);
@@ -334,6 +337,9 @@ export const updateUserStatus = async (id, { status, reason }, req) => {
     oldValue: { status: target.status },
     newValue: { status, reason: motif },
   });
+
+  // W12 : compte rendu inactif, coupure immédiate de ses sockets sur cette instance.
+  if (status !== 'ACTIVE') await revoquerSessionsUtilisateur(id, MOTIFS_REVOCATION.COMPTE_INACTIF);
 
   return updated;
 };
@@ -533,6 +539,22 @@ const mustFindProfile = async (id) => {
 };
 
 /**
+ * TX-1 — un compte `RECOVERY_PENDING` (orphelin recréé sans type de compte
+ * fiable) ne peut être ni activé, ni suspendu (une suspension puis une
+ * réactivation contourneraient la règle), ni doté d'un rôle ou d'une adhésion
+ * tant que son identité et son type de compte ne sont pas résolus par une
+ * procédure dédiée, qui reste à définir (décision métier). Contre-preuve
+ * (TX1-C1a, avant correctif) : activation 200, puis connexion sans rôle.
+ */
+const assertPasEnRecuperation = (target) => {
+  if (target?.status === 'RECOVERY_PENDING') {
+    throw ApiError.conflict(
+      'Compte en cours de récupération : son type de compte doit être résolu avant toute activation, suspension ou attribution de rôle.',
+    );
+  }
+};
+
+/**
  * U-M2-4 — déverrouillage après blocage anti brute-force (compteur remis à
  * zéro, verrou levé) — motif requis, action auditée (RG-M2-2).
  */
@@ -607,6 +629,9 @@ export const forceLogout = async (id, { reason }, req) => {
     req,
     newValue: { reason, sessionsRevoked: true },
   });
+
+  // W13 : toutes les sessions révoquées, temps réel compris.
+  await revoquerSessionsUtilisateur(id, MOTIFS_REVOCATION.DECONNEXION_FORCEE);
 
   return { id, sessionsRevoked: true };
 };
@@ -721,6 +746,7 @@ const verifyCurrentPassword = async (email, password) => {
  */
 export const grantRole = async (id, { role, organizationId, mfaCode, password, reason }, req) => {
   const target = await mustFindProfile(id);
+  assertPasEnRecuperation(target);
   await assertActorMayTouch(req, target);
 
   // RG-G1 — second facteur réellement vérifié, jamais seulement déclaré.
@@ -746,6 +772,15 @@ export const grantRole = async (id, { role, organizationId, mfaCode, password, r
     req,
     oldValue: { roles: avant },
     newValue: { roles: apres, reason },
+  });
+
+  await publishDomainEvent({
+    type: DOMAIN_EVENTS.MEMBERSHIP_ROLES_CHANGED,
+    aggregateType: 'membership',
+    aggregateId: membership.id,
+    organizationId: membership.organizationId,
+    actorId: req.user.id,
+    payload: { userId: id, rolesBefore: avant, rolesAfter: apres },
   });
 
   return { userId: id, organizationId: membership.organizationId, roles: apres };
@@ -788,7 +823,19 @@ export const revokeRole = async (id, role, req) => {
       oldValue: { roles: avant },
       newValue: { roles: apres },
     });
+    // eslint-disable-next-line no-await-in-loop
+    await publishDomainEvent({
+      type: DOMAIN_EVENTS.MEMBERSHIP_ROLES_CHANGED,
+      aggregateType: 'membership',
+      aggregateId: membership.id,
+      organizationId: membership.organizationId,
+      actorId: req.user.id,
+      payload: { userId: id, rolesBefore: avant, rolesAfter: apres },
+    });
   }
+
+  // W11 : droits réduits, sortie des rooms non autorisées (sans coupure).
+  await reajusterDroitsUtilisateur(id);
 
   return { userId: id, role, memberships: resultats };
 };
@@ -826,6 +873,9 @@ export const deleteUser = async (id, { reason }, req) => {
     oldValue: { status: target.status },
     newValue: { status: 'DELETED', reason },
   });
+
+  // W12 : compte supprimé, coupure immédiate de ses sockets.
+  await revoquerSessionsUtilisateur(id, MOTIFS_REVOCATION.COMPTE_INACTIF);
 
   return updated;
 };

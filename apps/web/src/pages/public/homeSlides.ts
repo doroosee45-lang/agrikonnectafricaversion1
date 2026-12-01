@@ -15,13 +15,6 @@ import { tr } from '@/i18n';
     get ctaLabel() { return tr('ui.decouvrirLesCooperatives'); },
   },
   {
-    image: new URL('../../assets/hero/marche.jpg', import.meta.url).href,
-    get titre() { return tr('ui.opportunitesDeMarche'); },
-    get sousTitre() { return tr('ui.publiezVosAnnoncesRecevezDesOffres'); },
-    ctaHref: '/public/tenders',
-    get ctaLabel() { return tr('ui.voirLesOpportunites'); },
-  },
-  {
     image: new URL('../../assets/hero/terres-aeriennes.jpg', import.meta.url).href,
     get titre() { return tr('ui.cartographieAgricole'); },
     get sousTitre() { return tr('ui.localisezVosExploitationsSurUneCarte'); },
@@ -41,20 +34,6 @@ import { tr } from '@/i18n';
     get sousTitre() { return tr('ui.capteursDetectionsDAnomaliesEtAlertes'); },
     ctaHref: '/auth/register',
     get ctaLabel() { return tr('ui.equiperMonExploitation'); },
-  },
-  {
-    image: new URL('../../assets/hero/tracabilite-lot.jpg', import.meta.url).href,
-    get titre() { return tr('ui.tracabiliteDeLaParcelleAuMarche'); },
-    get sousTitre() { return tr('ui.chaqueLotRecoitUnQrCode'); },
-    ctaHref: '/public/lots/demo',
-    get ctaLabel() { return tr('ui.voirUnLotExemple'); },
-  },
-  {
-    image: new URL('../../assets/hero/investissement-projet.jpg', import.meta.url).href,
-    get titre() { return tr('ui.investisseursEtProjetsAgricoles'); },
-    get sousTitre() { return tr('ui.deposezUnProjetDeDeveloppementTrouvez'); },
-    ctaHref: '/public/projects',
-    get ctaLabel() { return tr('ui.deposerUnProjet'); },
   },
   {
     image: new URL('../../assets/hero/elevage.jpg', import.meta.url).href,

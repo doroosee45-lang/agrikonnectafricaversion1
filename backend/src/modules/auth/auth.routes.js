@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../../shared/http/asyncHandler.js';
-import { authenticate } from '../../middleware/auth.js';
+import { authenticate, authenticateSansProfil } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { authLimiter } from '../../middleware/rateLimit.js';
 import * as controller from './auth.controller.js';
@@ -55,9 +55,10 @@ router.post('/forgot-password', authLimiter, validate(schema.forgotPasswordSchem
 router.post('/reset-password', authLimiter, validate(schema.resetPasswordSchema), asyncHandler(controller.resetPassword));
 
 // ─── Authentifié ───────────────────────────────────────────────
-router.post('/logout', authenticate, asyncHandler(controller.logout));
+router.post('/logout', authenticateSansProfil, asyncHandler(controller.logout));
 router.post('/verify-phone', authLimiter, authenticate, validate(schema.verifyPhoneSchema), asyncHandler(controller.verifyPhone));
 router.post('/send-otp', authLimiter, authenticate, validate(schema.sendOtpSchema), asyncHandler(controller.sendPhoneOtp));
-router.post('/sync-profile', authenticate, asyncHandler(controller.syncProfile));
+// TX-1 : seule route (avec /logout) ouverte à un compte Supabase sans profil applicatif.
+router.post('/sync-profile', authenticateSansProfil, asyncHandler(controller.syncProfile));
 
 export default router;

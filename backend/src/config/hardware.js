@@ -247,8 +247,8 @@ const hardwareSchema = z.object({
      * Sources disponibles, dans l'ordre de priorité pour l'humidité du sol.
      *
      * La description du matériel (mission, capteur, sensibilité aux nuages,
-     * confiance) vit ici ; `src/config/satellite.js` n'en garde que la logique
-     * de choix.
+     * confiance) vit ici. Hors périmètre V1 : la chaîne d'acquisition satellite
+     * (Bloc 2, V3) n'est pas déployée ; cette description reste déclarative.
      */
     sources: z
       .array(
@@ -345,9 +345,8 @@ const hardwareSchema = z.object({
   /**
    * Détection d'anomalies sur les mesures de sonde.
    *
-   * Ces seuils pilotent le moteur Python (`geoai/sensors.py`) : ils lui sont
-   * transmis à chaque appel, et les valeurs de `geoai/config.py` ne servent que
-   * de repli. Ce fichier en reste la seule source de vérité déclarée.
+   * Ces seuils sont destinés au moteur d'analyse du Bloc 2 (V3/V4), non déployé
+   * dans la V1. Ce fichier en reste la seule source de vérité déclarée.
    *
    * **Tous sont provisoires** : ajustés sur des séries synthétiques, ils doivent
    * être recalés sur les données réelles du pilote avant toute conclusion sur les
@@ -621,8 +620,8 @@ const rawConfig = {
       },
     ],
     /**
-     * Formats réellement pris en charge par la chaîne de traitement
-     * (`geoai/imagery.py`, via Pillow) : JPEG, PNG et TIFF.
+     * Formats d'image pris en charge par la chaîne de traitement d'imagerie du
+     * Bloc 2 (non déployée dans la V1) : JPEG, PNG et TIFF.
      */
     acceptedImageFormats: ['image/jpeg', 'image/png', 'image/tiff'],
     maxUpload: {
@@ -713,7 +712,7 @@ const rawConfig = {
     primaryMoistureSource: 'sentinel-1',
     /**
      * Un NDVI n'est pas une humidité : seules ces valeurs d'index sont lues
-     * comme telles (voir `MOISTURE_INDEXES` dans `src/config/satellite.js`).
+     * comme telles.
      */
     moistureIndexes: ['S1_SOIL_MOISTURE', 'SOIL_MOISTURE'],
     refreshInterval: {

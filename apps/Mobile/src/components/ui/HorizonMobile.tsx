@@ -105,9 +105,10 @@ export function MobileHorizonOverviewCard({
                   </Text>
                 </View>
 
-                <View style={styles.kpiBottomRow}>
-                  <View style={styles.flex1}>
-                    <Text preset="numeric" color={COLORS.textPrimary} style={styles.kpiNumber}>
+                {/* Écran étroit : la pastille passe SOUS la valeur (à côté, elle coupait « 24 » en « 2 / 4 »). */}
+                <View style={isWide ? styles.kpiBottomRow : styles.kpiBottomCol}>
+                  <View style={isWide ? styles.flex1 : styles.pleineLargeur}>
+                    <Text preset="numeric" color={COLORS.textPrimary} style={styles.kpiNumber} numberOfLines={1}>
                       {item.value}
                     </Text>
                     <Text preset="caption" color={COLORS.slateGray} numberOfLines={1}>
@@ -507,12 +508,18 @@ const styles = StyleSheet.create({
     borderColor: CREME[200],
     padding: SPACING.sm,
   },
+  // Mêmes propriétés détaillées dans les deux variantes : basculer entre
+  // `flex` (raccourci) et `flexGrow` au redimensionnement faisait retirer
+  // `flex` alors que `flexGrow` restait posé (avertissement React DOM).
   kpiCellMobile: {
-    width: '48%',
+    flexBasis: '48%',
     flexGrow: 1,
+    flexShrink: 1,
   },
   kpiCellWide: {
-    flex: 1,
+    flexBasis: 0,
+    flexGrow: 1,
+    flexShrink: 1,
   },
   kpiInner: {
     flexDirection: 'row',
@@ -531,6 +538,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+  },
+  pleineLargeur: { alignSelf: 'stretch' },
+  kpiBottomCol: {
+    alignSelf: 'stretch',
+    alignItems: 'flex-start',
+    gap: 4,
   },
   kpiBottomRow: {
     flexDirection: 'row',

@@ -94,8 +94,12 @@ test('servicesState : évaluation en direct, identique au rapport de démarrage'
 
   // U-M5-1 : les services nommés par la spec sont tous couverts.
   const noms = etat.services.map((f) => f.service);
-  for (const attendu of ['sms', 'email', 'satellite', 'capteurs', 'geospatial', 'mfa', 'geoai']) {
+  for (const attendu of ['sms', 'email', 'mfa']) {
     assert.ok(noms.includes(attendu), `service « ${attendu} » présent`);
+  }
+  // Périmètre V1 : aucun service du Bloc 2 (satellite, capteurs, géospatial, geoai).
+  for (const horsV1 of ['satellite', 'capteurs', 'geospatial', 'geoai']) {
+    assert.ok(!noms.includes(horsV1), `service hors V1 « ${horsV1} » absent`);
   }
   for (const f of etat.services) {
     assert.ok(f.mode, 'mode déclaré');
@@ -112,7 +116,7 @@ test('healthState : DB, stockage, temps réel, usage API et jobs', async () => {
     apiUsage: [
       { id: 'u1', clientId: 'c1', route: '/api/v1/farms', status: 200, at: new Date() },
       { id: 'u2', clientId: 'c1', route: '/api/v1/farms', status: 200, at: new Date() },
-      { id: 'u3', clientId: 'c1', route: '/api/v1/listings', status: 404, at: new Date() },
+      { id: 'u3', clientId: 'c1', route: '/api/v1/plots', status: 404, at: new Date() },
       { id: 'u4', clientId: 'c1', route: '/api/v1/old', status: 200, at: new Date('2020-01-01') },
     ],
     resourceUsage: [
@@ -145,31 +149,31 @@ test('healthState : DB, stockage, temps réel, usage API et jobs', async () => {
 test('supervisionAlerts : services dégradés, jobs en erreur, jobs en pause', async () => {
   const { restore } = await monter();
   try {
-    // Job en échec ×3 (seuil d'alerte) : sabotage ciblé de la tâche listings.expire.
-    const original = prisma.listing.updateMany;
-    prisma.listing.updateMany = async () => {
-      throw new Error('panne simulée listings');
+    // Job en échec ×3 (seuil d'alerte) : sabotage ciblé de la tâche notifications.purge.
+    const original = prisma.notification.deleteMany;
+    prisma.notification.deleteMany = async () => {
+      throw new Error('panne simulée notifications');
     };
     try {
       for (let i = 0; i < 3; i += 1) {
-        await assert.rejects(() => runJob('listings.expire'), /panne simulée/);
+        await assert.rejects(() => runJob('notifications.purge'), /panne simulée/);
       }
     } finally {
-      prisma.listing.updateMany = original;
+      prisma.notification.deleteMany = original;
     }
 
-    pauseJob('notifications.purge');
+    pauseJob('idempotency.purge');
 
     const alertes = service.supervisionAlerts();
     const services = alertes.filter((a) => a.type === 'service_degraded');
     assert.ok(services.length >= 1, 'services dégradés visibles');
     assert.ok(services.every((a) => a.message && a.severity));
 
-    const enErreur = alertes.find((a) => a.service === 'listings.expire' && a.type === 'job_failing');
+    const enErreur = alertes.find((a) => a.service === 'notifications.purge' && a.type === 'job_failing');
     assert.ok(enErreur, 'job avec 3 échecs consécutifs → alerte `job_failing`');
     assert.equal(enErreur.severity, 'error');
 
-    const enPause = alertes.find((a) => a.type === 'job_paused' && a.service === 'notifications.purge');
+    const enPause = alertes.find((a) => a.type === 'job_paused' && a.service === 'idempotency.purge');
     assert.ok(enPause, 'job en pause signalé (oubli visible)');
   } finally {
     reprendreTout();
@@ -238,21 +242,21 @@ test('RG-M5-2 : verrou — jamais deux exécutions simultanées du même job', a
     const barriere = new Promise((resolve) => {
       liberer = resolve;
     });
-    const original = prisma.listing.updateMany;
-    prisma.listing.updateMany = async () => {
+    const original = prisma.notification.deleteMany;
+    prisma.notification.deleteMany = async () => {
       await barriere;
       return { count: 0 };
     };
     try {
-      const premiere = runJob('listings.expire');
-      const seconde = await runJob('listings.expire');
+      const premiere = runJob('notifications.purge');
+      const seconde = await runJob('notifications.purge');
       assert.equal(seconde.skipped, true);
       assert.match(seconde.reason, /en cours/);
       liberer();
       const resultat = await premiere;
       assert.equal(resultat.ok, true);
     } finally {
-      prisma.listing.updateMany = original;
+      prisma.notification.deleteMany = original;
     }
   } finally {
     reprendreTout();
@@ -264,12 +268,12 @@ test('jobsView : cadence, dernier passage et prochaine échéance', async () => 
   const { restore } = await monter();
   try {
     const avant = Date.now();
-    await runJob('listings.expire');
+    await runJob('notifications.purge');
     const vue = service.jobsView();
     assert.equal(typeof vue.enabled, 'boolean');
     assert.equal(vue.jobs.length, Object.keys(JOBS).length);
 
-    const entry = vue.jobs.find((j) => j.name === 'listings.expire');
+    const entry = vue.jobs.find((j) => j.name === 'notifications.purge');
     assert.ok(entry.lastRunAt, 'dernier passage remonté');
     assert.equal(entry.lastOk, true);
     assert.equal(entry.consecutiveFailures, 0);

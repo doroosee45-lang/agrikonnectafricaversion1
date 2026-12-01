@@ -1,7 +1,8 @@
 import { Platform } from 'react-native';
-import * as SQLite from 'expo-sqlite';
+import type * as SQLiteTypes from 'expo-sqlite';
 import { CREATE_TABLES_SQL, DB_NAME } from './schema';
 import type { LocalMessage, LocalRoom, MediaUploadQueueItem, MessageContentType, MessageSyncStatus, OutboxQueueItem } from './models';
+import { appliquerMessageServeur, cleLocaleExistante, type ExecuteurSql } from './deltaPlan';
 
 export function generateUuidV4(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -13,8 +14,26 @@ export function generateUuidV4(): string {
 
 type DbListener = () => void;
 
+declare const require: (id: string) => any;
+
+/**
+ * expo-sqlite chargé À LA DEMANDE : un `import` en tête évaluait le module natif
+ * au chargement de l'écran, et un binaire où `ExpoSQLite` n'est pas enregistré
+ * faisait planter toute l'application (« Cannot find native module
+ * 'ExpoSQLite' »). Sans SQLite, la base passe en mémoire (aucune persistance
+ * entre deux lancements) au lieu de bloquer l'application.
+ */
+function chargerSqlite(): typeof SQLiteTypes | null {
+  try {
+    return require('expo-sqlite') as typeof SQLiteTypes;
+  } catch (erreur) {
+    console.warn('[db] SQLite indisponible, base locale en mémoire :', erreur instanceof Error ? erreur.message : erreur);
+    return null;
+  }
+}
+
 class LocalCommsDatabase {
-  private sqliteDb: SQLite.SQLiteDatabase | null = null;
+  private sqliteDb: SQLiteTypes.SQLiteDatabase | null = null;
   private initPromise: Promise<void> | null = null;
   private listeners = new Set<DbListener>();
 
@@ -23,6 +42,7 @@ class LocalCommsDatabase {
   private memOutbox = new Map<string, OutboxQueueItem>();
   private memMedia = new Map<string, MediaUploadQueueItem>();
   private memMeta = new Map<string, string>();
+  private memDelivered = new Map<string, number>();
 
   subscribe(listener: DbListener): () => void {
     this.listeners.add(listener);
@@ -42,7 +62,15 @@ class LocalCommsDatabase {
         this.hydrateWebStorage();
         return;
       }
-      this.sqliteDb = await SQLite.openDatabaseAsync(DB_NAME);
+      const SQLite = chargerSqlite();
+      if (!SQLite) return; // repli mémoire : les chemins `!this.sqliteDb` prennent le relais
+      try {
+        this.sqliteDb = await SQLite.openDatabaseAsync(DB_NAME);
+      } catch (erreur) {
+        console.warn('[db] ouverture SQLite impossible, base locale en mémoire :', erreur instanceof Error ? erreur.message : erreur);
+        this.sqliteDb = null;
+        return;
+      }
       await this.sqliteDb.execAsync('PRAGMA journal_mode = WAL;');
       for (const sql of CREATE_TABLES_SQL) {
         await this.sqliteDb.execAsync(sql);
@@ -319,8 +347,10 @@ class LocalCommsDatabase {
 
     if (!this.sqliteDb) {
       for (const m of incoming) {
-        const key = m.local_temp_id || m.server_id || m.id;
-        this.memMessages.set(key, { ...m, local_temp_id: key, server_id: m.server_id ?? m.id, sync_status: 'SENT' });
+        // OFF-4b : fusion sur la ligne existante (server_id OU local_temp_id), jamais de doublon.
+        const key = cleLocaleExistante(this.memMessages.values(), m) ?? (m.local_temp_id || m.server_id || m.id);
+        const precedent = this.memMessages.get(key);
+        this.memMessages.set(key, { ...precedent, ...m, local_temp_id: key, server_id: m.server_id ?? m.id, sync_status: 'SENT' });
       }
       for (const delId of deletedIds) {
         for (const [k, msg] of this.memMessages.entries()) {
@@ -332,17 +362,119 @@ class LocalCommsDatabase {
       return;
     }
 
+    const sqlite = this.sqliteDb;
+    const executeur: ExecuteurSql = {
+      premier: <T,>(sql: string, params: unknown[]) => sqlite.getFirstAsync<T>(sql, params as never[]),
+      executer: (sql: string, params: unknown[]) => sqlite.runAsync(sql, params as never[]),
+    };
     for (const m of incoming) {
-      const key = m.local_temp_id || m.server_id || m.id;
-      await this.sqliteDb.runAsync(
-        `INSERT INTO messages (id, server_id, local_temp_id, room_id, sender_id, sender_org_id, type, content, local_media_uri, remote_media_url, attachments, read_by, sync_status, retry_count, error_message, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, 'SENT', 0, NULL, ?, ?, ?) ON CONFLICT(local_temp_id) DO UPDATE SET server_id = excluded.server_id, content = excluded.content, remote_media_url = excluded.remote_media_url, attachments = excluded.attachments, read_by = excluded.read_by, sync_status = 'SENT', updated_at = excluded.updated_at, deleted_at = excluded.deleted_at`,
-[m.id, m.server_id ?? m.id, key, m.room_id, m.sender_id, m.sender_org_id, m.type ?? 'TEXT', m.content, m.remote_media_url ?? null, JSON.stringify(m.attachments ?? []), JSON.stringify(m.read_by ?? []), m.created_at, m.updated_at, m.deleted_at ?? null],
-);
-}
-for (const delId of deletedIds) {
-await this.sqliteDb.runAsync('UPDATE messages SET deleted_at = ? WHERE id = ? OR server_id = ?', [Date.now(), delId, delId]);
-}
-this.notify();
-}
+      // OFF-4b : logique partagée et testée (db/deltaPlan.ts).
+      await appliquerMessageServeur(executeur, m);
+    }
+    for (const delId of deletedIds) {
+      await sqlite.runAsync('UPDATE messages SET deleted_at = ? WHERE id = ? OR server_id = ?', [Date.now(), delId, delId]);
+    }
+    this.notify();
+  }
+
+  /* ───────── Écran de discussion ───────── */
+
+  private static lireLigne(m: Omit<LocalMessage, 'attachments' | 'read_by'> & { attachments: string; read_by: string }): LocalMessage {
+    return { ...m, attachments: JSON.parse(m.attachments || '[]') as string[], read_by: JSON.parse(m.read_by || '[]') as string[] };
+  }
+
+  /** Les `limit` messages les plus récents d'un fil, du plus récent au plus ancien (FlatList inversée). */
+  async getLatestMessages(roomId: string, limit: number): Promise<LocalMessage[]> {
+    await this.ensureInitialized();
+    if (!this.sqliteDb) {
+      return [...this.memMessages.values()]
+        .filter((m) => m.room_id === roomId && m.deleted_at === null)
+        .sort((a, b) => b.created_at - a.created_at || (a.local_temp_id < b.local_temp_id ? 1 : -1))
+        .slice(0, limit);
+    }
+    const rows = await this.sqliteDb.getAllAsync<Omit<LocalMessage, 'attachments' | 'read_by'> & { attachments: string; read_by: string }>(
+      'SELECT * FROM messages WHERE room_id = ? AND deleted_at IS NULL ORDER BY created_at DESC, local_temp_id DESC LIMIT ?',
+      [roomId, limit],
+    );
+    return rows.map(LocalCommsDatabase.lireLigne);
+  }
+
+  /** Renvoi immédiat d'un message en échec (toucher « Renvoyer »). */
+  async retryNow(localTempId: string): Promise<void> {
+    await this.ensureInitialized();
+    const now = Date.now();
+    if (!this.sqliteDb) {
+      const o = this.memOutbox.get(localTempId);
+      if (o) this.memOutbox.set(localTempId, { ...o, status: 'PENDING', next_retry_at: now });
+      const m = this.memMessages.get(localTempId);
+      if (m) this.memMessages.set(localTempId, { ...m, sync_status: m.local_media_uri && !m.remote_media_url ? 'UPLOADING' : 'PENDING', error_message: null });
+      this.persistWebStorage();
+      this.notify();
+      return;
+    }
+    await this.sqliteDb.runAsync("UPDATE outbox_queue SET status = 'PENDING', next_retry_at = ? WHERE local_temp_id = ?", [now, localTempId]);
+    await this.sqliteDb.runAsync("UPDATE media_upload_queue SET status = 'PENDING' WHERE local_temp_id = ?", [localTempId]);
+    await this.sqliteDb.runAsync(
+      "UPDATE messages SET sync_status = CASE WHEN local_media_uri IS NOT NULL AND remote_media_url IS NULL THEN 'UPLOADING' ELSE 'PENDING' END, error_message = NULL WHERE local_temp_id = ?",
+      [localTempId],
+    );
+    this.notify();
+  }
+
+  /** `message:read` reçu : mes messages du fil sont lus par `lecteur` (coches vertes). */
+  async markReadByPeer(roomId: string, lecteur: string, moi: string): Promise<void> {
+    await this.ensureInitialized();
+    if (!this.sqliteDb) {
+      let change = false;
+      for (const [k, m] of this.memMessages.entries()) {
+        if (m.room_id === roomId && m.sender_id === moi && m.sync_status === 'SENT' && !m.read_by.includes(lecteur)) {
+          this.memMessages.set(k, { ...m, read_by: [...m.read_by, lecteur] });
+          change = true;
+        }
+      }
+      if (change) { this.persistWebStorage(); this.notify(); }
+      return;
+    }
+    const rows = await this.sqliteDb.getAllAsync<{ local_temp_id: string; read_by: string }>(
+      "SELECT local_temp_id, read_by FROM messages WHERE room_id = ? AND sender_id = ? AND sync_status = 'SENT'",
+      [roomId, moi],
+    );
+    let change = false;
+    for (const r of rows) {
+      const lus = JSON.parse(r.read_by || '[]') as string[];
+      if (lus.includes(lecteur)) continue;
+      await this.sqliteDb.runAsync('UPDATE messages SET read_by = ? WHERE local_temp_id = ?', [JSON.stringify([...lus, lecteur]), r.local_temp_id]);
+      change = true;
+    }
+    if (change) this.notify();
+  }
+
+  /** Accusés « reçu » (identifiants serveur). */
+  async markDelivered(messageIds: string[]): Promise<void> {
+    if (messageIds.length === 0) return;
+    await this.ensureInitialized();
+    const now = Date.now();
+    if (!this.sqliteDb) {
+      messageIds.forEach((id) => this.memDelivered.set(id, now));
+      this.notify();
+      return;
+    }
+    for (const id of messageIds) {
+      await this.sqliteDb.runAsync('INSERT OR IGNORE INTO message_delivery (message_id, delivered_at) VALUES (?, ?)', [id, now]);
+    }
+    this.notify();
+  }
+
+  async getDeliveredIds(messageIds: string[]): Promise<Set<string>> {
+    await this.ensureInitialized();
+    if (messageIds.length === 0) return new Set();
+    if (!this.sqliteDb) return new Set(messageIds.filter((id) => this.memDelivered.has(id)));
+    const marques = messageIds.map(() => '?').join(',');
+    const rows = await this.sqliteDb.getAllAsync<{ message_id: string }>(
+      `SELECT message_id FROM message_delivery WHERE message_id IN (${marques})`,
+      messageIds,
+    );
+    return new Set(rows.map((r) => r.message_id));
+  }
 }
 export const localDb = new LocalCommsDatabase();

@@ -96,6 +96,8 @@ const schema = z.object({
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
   /** Temps réel Socket.IO (V2 §8.7) — désactivable pour les tests et scripts */
   REALTIME_ENABLED: z.enum(['true', 'false']).default('true'),
+  /** W11/W12 : intervalle du filet de révocation des sockets (délai maximal hors API). */
+  REALTIME_RECHECK_MS: z.coerce.number().int().min(1000).max(3_600_000).default(60_000),
   /** Tâches planifiées internes — désactivables pour les scripts et les tests */
   JOBS_ENABLED: z.enum(['true', 'false']).default('true'),
 
@@ -129,6 +131,11 @@ const schema = z.object({
   FCM_PROJECT_ID: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
   FCM_CLIENT_EMAIL: z.preprocess(emptyToUndefined, z.string().email().optional()),
   FCM_PRIVATE_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+  /**
+   * Alternative aux trois variables FCM_* : chemin du fichier JSON du compte de
+   * service Firebase Admin (relatif à `backend/` ou absolu). Voir src/config/firebase.js.
+   */
+  FIREBASE_SERVICE_ACCOUNT_PATH: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
   /** iOS — APNs, authentification par jeton (clé .p8). */
   APNS_TEAM_ID: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
   APNS_KEY_ID: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
@@ -312,17 +319,7 @@ const schema = z.object({
   // Délais et rétentions portés par les tâches planifiées
   ORDER_RESPONSE_DAYS: z.coerce.number().int().positive().default(7),
   DISPUTE_SLA_DAYS: z.coerce.number().int().positive().default(5),
-  /**
-   * Moteur géospatial et pédologique (Python) — calcul des indices spectraux,
-   * de la texture, des horizons de sous-sol et de la fusion multi-sources.
-   * Le service est interne : jamais exposé directement au navigateur.
-   */
-  GEOAI_URL: z.string().url().default('http://127.0.0.1:8100'),
-  GEOAI_TIMEOUT_MS: z.coerce.number().int().positive().default(20000),
-  /** Jeton partagé optionnel entre l'API Node et le moteur Python */
-  GEOAI_TOKEN: z.string().optional(),
-  /** Nombre de tentatives sur erreur réseau (le moteur est idempotent) */
-  GEOAI_RETRIES: z.coerce.number().int().min(0).max(3).default(1),
+  // Périmètre V1 : moteur géospatial Python (GEOAI_*) retiré — Bloc 2 (V3).
 
   /**
    * Lot de référentiel agronomique lu par le moteur de recommandation.
@@ -343,49 +340,7 @@ const schema = z.object({
    * l'usage (422), jamais remplacée par la plus récente.
    */
   RECOMMENDATION_ENGINE_VERSION: z.string().trim().min(1).max(16).default('2.0'),
-  /**
-   * Couverture nuageuse (en %) au-delà de laquelle une scène satellite
-   * **optique** est refusée pour l'humidité du sol. Sans effet sur le radar
-   * Sentinel-1, qui traverse les nuages.
-   */
-  SATELLITE_CLOUD_REJECT_PCT: z.coerce.number().min(0).max(100).default(40),
-
-  /**
-   * Acquisition satellite programmée.
-   *
-   * Le fournisseur par défaut est `simulated` : sans identifiants, aucun
-   * fournisseur réel ne peut répondre, et il vaut mieux produire des scènes
-   * explicitement marquées simulées que de laisser croire à une mesure. Le mode
-   * simulé est **refusé en production** par le service d'acquisition.
-   *
-   * `SATELLITE_API_URL` et `SATELLITE_API_KEY` sont les secrets : ils ne figurent
-   * jamais dans le fichier de configuration matériel, qui ne fait que nommer les
-   * variables (`src/config/hardware.js`, `satellite.apiUrlEnvVar`).
-   */
-  SATELLITE_PROVIDER: z.enum(['sentinelhub', 'earthengine', 'webhook', 'simulated']).default('simulated'),
-  /**
-   * Secrets du fournisseur satellite.
-   *
-   * Une valeur **vide** est traitée comme une absence, et non comme une URL
-   * invalide : `.env.example` porte des lignes de rappel vides, et les copier
-   * telles quelles ne doit pas empêcher le démarrage. « Non configuré » et
-   * « mal configuré » sont deux états différents — seul le second est une erreur.
-   */
-  SATELLITE_API_URL: z.preprocess(
-    (value) => (value === '' ? undefined : value),
-    z.string().url().optional(),
-  ),
-  SATELLITE_API_KEY: z.preprocess(
-    (value) => (value === '' ? undefined : value),
-    z.string().min(1).optional(),
-  ),
-  SATELLITE_ACQUISITION_ENABLED: z.enum(['true', 'false']).default('false'),
-  /**
-   * Cadence de **sondage** du fournisseur, en heures. Distincte de la période de
-   * revisite du satellite : interroger l'API tous les jours est normal quand un
-   * nouveau produit Sentinel-1 n'apparaît que tous les 6 à 12 jours.
-   */
-  SATELLITE_REFRESH_HOURS: z.coerce.number().positive().max(168).default(24),
+  // Périmètre V1 : acquisition satellite (SATELLITE_*) retirée — Bloc 2 (V3).
 
   /**
    * Détection d'anomalies sur les mesures de sonde.

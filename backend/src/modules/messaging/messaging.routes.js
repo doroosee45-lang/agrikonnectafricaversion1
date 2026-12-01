@@ -19,6 +19,14 @@ const startSchema = z.object({
 const messageSchema = z.object({
   body: z.string().trim().min(1, 'Message vide').max(3000),
   attachments: z.array(z.string().max(500)).max(5).default([]),
+  /**
+   * OFF-4a — identifiant local du client hors ligne (même format que le socket
+   * `send_message`). Sans ce champ, la validation le retirait : un renvoi REST
+   * après réponse perdue créait un doublon, et l'identifiant serveur différait
+   * de l'identifiant local (OFF-4b côté Mobile). `postMessage` rejoue déjà un
+   * message existant du même expéditeur dans le même fil (D2).
+   */
+  localTempId: z.string().min(20).max(40).regex(/^[A-Za-z0-9_-]+$/).optional(),
 });
 
 const listSchema = paginationSchema.omit({ sort: true, order: true });
@@ -55,8 +63,18 @@ const groupCreateSchema = z.object({
 });
 const groupMemberSchema = z.object({ organizationId: z.string().min(10).max(60) });
 
-router.post('/groups', authorize('messages.write'), validate(groupCreateSchema), asyncHandler(async (req, res) =>
-  created(res, await service.createGroup(req.body, req), { message: 'Groupe créé' })));
+/**
+ * D3 — 201 si le groupe est CRÉÉ, 200 s'il est RÉUTILISÉ (même identité) ;
+ * `data.reused` le dit aussi. D2 — `data.partial` et `data.rejectedParticipantOrgIds`
+ * signalent les participants non retenus (sans motif).
+ */
+router.post('/groups', authorize('messages.write'), validate(groupCreateSchema), asyncHandler(async (req, res) => {
+  const groupe = await service.createGroup(req.body, req);
+  const suffixe = groupe.partial ? ' : certains participants n’ont pas été retenus' : '';
+  return groupe.reused
+    ? success(res, groupe, { message: `Groupe existant réutilisé${suffixe}` })
+    : created(res, groupe, { message: `Groupe créé${suffixe}` });
+}));
 
 router.post('/conversations/:id/members', authorize('messages.write'), validate(idParam, 'params'), validate(groupMemberSchema), asyncHandler(async (req, res) =>
   success(res, await service.addGroupMember(req.params.id, req.body.organizationId, req), { message: 'Membre ajouté' })));
@@ -79,6 +97,10 @@ router.get('/conversations', authorize('messages.read'), validate(listSchema, 'q
     meta: { page: Number(page), limit: Number(limit), total: Number(total), totalPages: Math.ceil(total / limit) },
   });
 }));
+
+// Fiche des interlocuteurs (en-tête de l'écran de discussion, fiche contact).
+router.get('/conversations/:id/peers', authorize('messages.read'), validate(idParam, 'params'), asyncHandler(async (req, res) =>
+  success(res, await service.getConversationPeers(req.params.id, req))));
 
 router.get('/conversations/:id/messages', authorize('messages.read'), validate(idParam, 'params'),
   validate(threadSchema, 'query'), asyncHandler(async (req, res) => {

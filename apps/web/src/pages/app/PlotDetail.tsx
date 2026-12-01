@@ -70,29 +70,10 @@ export default function AppPlotDetail() {
             <Card tone="white" style={{ marginBottom: 24 }}>
               <Text preset="h3" style={{ marginBottom: 12 }}>{t('ui.modules')}</Text>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {/* V1 : seul le module Sol (SOIL-01 à 03). Compatibilité, rotation, plan, précision,
+                    zones, capteurs et satellite sont V3 (CDC V1 §3.7 et §15) et n'ont aucune route Web. */}
                 <Link to={`/farmer/plots/${id}/soil`}>
                   <Button label={t('ui.sol')} variant="outline" size="sm" />
-                </Link>
-                <Link to={`/farmer/plots/${id}/recommendations`}>
-                  <Button label={t('ui.compatibilite')} variant="outline" size="sm" />
-                </Link>
-                <Link to={`/farmer/plots/${id}/rotation`}>
-                  <Button label={t('ui.rotation')} variant="outline" size="sm" />
-                </Link>
-                <Link to={`/farmer/plots/${id}/plan`}>
-                  <Button label={t('ui.plan')} variant="outline" size="sm" />
-                </Link>
-                <Link to={`/farmer/plots/${id}/precision-report`}>
-                  <Button label={t('ui.precision')} variant="outline" size="sm" />
-                </Link>
-                <Link to={`/farmer/plots/${id}/zones`}>
-                  <Button label={t('ui.zones')} variant="outline" size="sm" />
-                </Link>
-                <Link to={`/farmer/plots/${id}/sensors`}>
-                  <Button label={t('ui.capteurs')} variant="outline" size="sm" />
-                </Link>
-                <Link to={`/farmer/plots/${id}/satellite`}>
-                  <Button label={t('ui.satellite_d1ffe')} variant="outline" size="sm" />
                 </Link>
               </div>
             </Card>

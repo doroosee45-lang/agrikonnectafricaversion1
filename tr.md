@@ -109,3 +109,35 @@ Ce n'est pas un échec de test, mais ça reste à valider. Ferme les serveurs de
 
 Après la fusion
 Render redéploiera automatiquement. Je n'ai pas accès au navigateur ici : la vérification en production à 375, 768 et 1280 px, en français et en anglais, reste à faire. La liste à cocher est à la fin de la description de la PR.
+
+
+
+
+1. Le drapeau
+Le drapeau n'est pas écrit en dur sur la RDC : il est calculé pour chaque contact à partir de son propre code pays. Un contact de Côte d'Ivoire affiche 🇨🇮, du Sénégal 🇸🇳, du Kenya 🇰🇪, de France 🇫🇷, et un contact sans pays n'affiche aucun drapeau.
+
+Si tu ne vois que 🇨🇩, c'est à cause d'une règle du serveur qui existait déjà : pour un compte non administrateur, l'annuaire /messaging/contacts ne renvoie que les organisations du même pays que la tienne (messaging.service.js:96). Un compte de la RDC ne reçoit donc que des contacts de la RDC. Seuls les administrateurs voient tous les pays, chacun avec son drapeau.
+
+Si tu veux que les utilisateurs puissent écrire à des contacts d'autres pays, il faut changer cette règle côté serveur. Je ne l'ai pas fait, puisque tu m'avais demandé de ne pas toucher au backend : dis-moi si tu le veux. Autre option, purement visuelle : n'afficher le drapeau que lorsqu'il diffère du pays de l'utilisateur, pour éviter de répéter 🇨🇩 partout.
+
+2. Les 5 échecs de navigation sont corrigés : 70/70 tests (commit d9991e9)
+Ces échecs signalaient de vrais défauts, pas des tests cassés :
+
+Liens vers des pages supprimées. Il y en avait 24 vers des écrans V2–V5 retirés lors du nettoyage V1 (marchés, prix, appels d'offres, météo, ventes, traçabilité de lot, données, transporteurs, vérificateur, agent de terrain, retour de saison, galerie média). Toucher ces liens affichait une page introuvable. Je les ai retirés, ou redirigés vers l'écran V1 équivalent quand il existe :
+
+« Explorer les marchés » devient « Explorer la carte agricole » et ouvre /explore ;
+carte → /explore et projets → /projets ;
+la carte « Acheteur » ouvre l'annuaire des producteurs ;
+« Agriculture par pays » ouvre le choix du pays.
+La liste des services de la plateforme ne présente plus que les modules V1 : cartographie, sol et projets.
+
+Profil inaccessible. Un agronome, une coopérative ou un acheteur était envoyé sur /profil, qui masquait alors le lien vers le profil professionnel : cet écran était devenu impossible à atteindre. Ces métiers retrouvent /professional/profile, et les autres comptes gardent /profil.
+
+Tests à jour. Deux tests décrivaient encore la navigation V2–V5. Ils vérifient maintenant la navigation V1 : barre publique, et menu producteur identique à celui du Web V1. J'ai aussi élargi la recherche de liens morts aux menus et aux carrousels, ce qui a révélé 3 liens cassés de plus, corrigés eux aussi (dont « Galerie médias » dans le menu producteur).
+
+Vérifications :
+
+tests Mobile 70/70 ;
+la compilation passe sans erreur ;
+l'application Android se construit.
+Tout est sur la branche feature/push-fcm, sans fusion. Les modifications Web de l'autre contributeur n'ont pas été touchées.

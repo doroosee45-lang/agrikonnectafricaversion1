@@ -9,7 +9,7 @@ import { ApiError } from '../../shared/errors/ApiError.js';
 import { resolveId } from '../../shared/ids.js';
 import { assertOwnership } from '../../middleware/tenant.js';
 import { audit } from '../../shared/audit.js';
-import { fuseProfile } from './intelligence.service.js';
+import { fuseProfile } from './profileFusion.js';
 
 /**
  * Module Soil & Crop Intelligence — piste S1 (CDC V1 §6).

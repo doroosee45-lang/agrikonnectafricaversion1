@@ -8,18 +8,16 @@ import { Button, Chip } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { useI18n, tr } from '@/i18n';
 
+/**
+ * Modules de la parcelle en V1 : le Sol seulement (SOIL-01 à 03, `/plots/:id/soil-assessments`).
+ * Compatibilité, rotation, plan, précision, zones, capteurs et satellite relèvent de la V3
+ * (CDC V1 §3.7 et §15) : aucune route Web ne les sert, les liens menaient à la page 404.
+ */
 const MODULES = [
   { href: 'soil', get label() { return tr('ui.sol'); } },
-  { href: 'recommendations', get label() { return tr('ui.compatibilite'); } },
-  { href: 'rotation', get label() { return tr('ui.rotation'); } },
-  { href: 'plan', get label() { return tr('ui.planAgricole'); } },
-  { href: 'precision-report', get label() { return tr('ui.rapportDePrecision'); } },
-  { href: 'zones', get label() { return tr('ui.zonesDeGestion'); } },
-  { href: 'sensors', get label() { return tr('ui.capteurs'); } },
-  { href: 'satellite', get label() { return tr('ui.satellite_d1ffe'); } },
 ];
 
-/** FARMER — fiche parcelle et ses huit modules. */
+/** FARMER — fiche parcelle et son module V1 (Sol). */
 export default function FarmerPlotDetail() {
   const { t } = useI18n();
   const { id } = useParams<{ id: string }>();
@@ -47,6 +45,7 @@ export default function FarmerPlotDetail() {
           title: t('ui.identification'),
           fields: [
             { label: t('ui.nom'), value: plot.name },
+            { label: t('ui.codeTracable'), value: plot.code ?? '—' },
             { label: t('ui.exploitation_3097d'), value: plot.farm?.name ?? '—' },
             { label: t('ui.surface'), value: plot.areaHa !== null ? `${plot.areaHa} ha` : '—' },
             { label: t('ui.geometrie'), value: <Chip label={plot.geometryType} tone="neutral" size="sm" /> },

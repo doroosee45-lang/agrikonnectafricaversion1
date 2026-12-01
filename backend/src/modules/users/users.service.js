@@ -11,12 +11,22 @@ import { ApiError } from '../../shared/errors/ApiError.js';
 import { PERMISSIONS, can } from '../../shared/permissions.js';
 import { audit } from '../../shared/audit.js';
 import { publicUser } from '../auth/auth.service.js';
+import { MOTIFS_REVOCATION, revoquerSessionsUtilisateur } from '../../realtime/bus.js';
 
 /**
  * PROF-03 — complétude du profil : liste explicite des critères manquants.
  * Aucun « score » opaque : on expose des critères cochés (CDC A4 / VER-05).
  */
 const ROLES_PRODUCTION = ['FARMER', 'COOPERATIVE_ADMIN', 'COOPERATIVE_MEMBER', 'AGRICULTURAL_COMPANY'];
+
+/**
+ * Rôles auxquels le profil professionnel est réclamé (COMPLETE-05 / COMPLETE-07).
+ * Le critère était ajouté à TOUS les comptes : un producteur, un acheteur ou un
+ * transporteur se voyait réclamer un profil qui ne le concerne pas, et
+ * n'atteignait jamais 100 %. Seul l'agronome est établi par les recettes ;
+ * l'extension à d'autres rôles (LAB_PARTNER…) reste à confirmer.
+ */
+const ROLES_PROFIL_PROFESSIONNEL = ['AGRONOMIST'];
 
 const completenessCriteria = ({ profile, farms, plots, productions, roles = [] }) => {
   const criteres = [
@@ -38,9 +48,11 @@ const completenessCriteria = ({ profile, farms, plots, productions, roles = [] }
   { key: 'production', label: 'Au moins une production déclarée', done: productions > 0 },
   ];
   const horsProduction = new Set(['farm', 'plot', 'production']);
-  return roles.some((r) => ROLES_PRODUCTION.includes(r))
-    ? criteres
-    : criteres.filter((c) => !horsProduction.has(c.key));
+  const production = roles.some((r) => ROLES_PRODUCTION.includes(r));
+  const professionnel = roles.some((r) => ROLES_PROFIL_PROFESSIONNEL.includes(r));
+  return criteres.filter(
+    (c) => (production || !horsProduction.has(c.key)) && (professionnel || c.key !== 'professional'),
+  );
 };
 
 export const getMe = async (req) => {
@@ -271,15 +283,18 @@ export const changePassword = async ({ currentPassword, newPassword, mfaCode }, 
 
 /** AUTH-05 / RGPD — suppression logique du compte (anonymisation à traiter en V2). */
 export const deleteMe = async (req) => {
-  await prisma.profile.update({
-    where: { id: req.user.id },
-    data: { status: 'DELETED', deletedAt: new Date(), email: `deleted+${req.user.id}@agrikonnect.local` },
-  });
-
-  await prisma.membership.updateMany({
-    where: { userId: req.user.id },
-    data: { status: 'REMOVED' },
-  });
+  // Profil et adhésions dans une seule transaction : jamais de compte supprimé
+  // qui garderait des adhésions actives (NFR-03).
+  await prisma.$transaction([
+    prisma.profile.update({
+      where: { id: req.user.id },
+      data: { status: 'DELETED', deletedAt: new Date(), email: `deleted+${req.user.id}@agrikonnect.local` },
+    }),
+    prisma.membership.updateMany({
+      where: { userId: req.user.id },
+      data: { status: 'REMOVED' },
+    }),
+  ]);
 
   await audit({
     actorId: req.user.id,
@@ -288,6 +303,9 @@ export const deleteMe = async (req) => {
     resourceId: req.user.id,
     req,
   });
+
+  // W12 : compte supprimé, coupure immédiate de ses sockets.
+  await revoquerSessionsUtilisateur(req.user.id, MOTIFS_REVOCATION.COMPTE_INACTIF);
 
   return { deleted: true };
 };

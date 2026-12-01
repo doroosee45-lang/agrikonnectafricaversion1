@@ -20,21 +20,29 @@ import {
   dashboardApi,
   messagingApi,
   notificationApi,
-  orderApi,
   queryKeys,
   verificationApi,
 } from '@/services';
 import { useAuthStore } from '@/store/auth';
 
+/** Tuile de `GET /dashboard` : objet traçable `{ value, unit, source }` (dashboard.service.js). */
+type Tuile = number | { value?: unknown } | null | undefined;
+
 interface DashboardSummary {
   tiles?: {
-    totalAreaHa?: number;
-    plots?: number;
-    activeCrops?: number;
-    productionKg?: number;
+    totalAreaHa?: Tuile;
+    plots?: Tuile;
+    activeCrops?: Tuile;
+    productionKg?: Tuile;
     profileCompleteness?: { done: number; total: number };
   };
   onboarding?: Array<{ key: string; label?: string; done: boolean }>;
+}
+
+/** Valeur numérique d'une tuile (même règle que `tileNumber` du tableau de bord producteur). */
+function valeurTuile(tuile: Tuile): number {
+  const brute = typeof tuile === 'object' && tuile !== null ? tuile.value : tuile;
+  return typeof brute === 'number' && Number.isFinite(brute) ? brute : 0;
 }
 
 /** Espace Compte & Activite (/app) — Design Horizon 100 % API reelle (sans JSON.stringify brut). */
@@ -43,17 +51,16 @@ export default function AppDashboard() {
   const { locale } = useI18n();
   const isAuthenticated = useAuthStore((state) => state.status === 'authenticated');
   const permissions = useAuthStore((state) => state.permissions);
+  // Complétude de `/me` : critères adaptés au rôle (un acheteur n'a pas d'exploitation
+  // à créer). Celle de `GET /dashboard` impose exploitation, parcelle et production à
+  // tous : un acheteur ou un transporteur restait bloqué à 3/7. Même source que la
+  // barre latérale et le profil.
+  const completudeCompte = useAuthStore((state) => state.completeness);
+  const peut = (permission: string) => permissions.includes('*') || permissions.includes(permission);
 
   const dashboard = useQuery({
     queryKey: queryKeys.dashboard.farmer,
     queryFn: () => dashboardApi.farmer().then((r) => r.data as DashboardSummary),
-    enabled: isAuthenticated,
-    retry: false,
-  });
-
-  const ordersQuery = useQuery({
-    queryKey: queryKeys.orders.list({ limit: 20 }),
-    queryFn: () => orderApi.list({ limit: 20 }).then((r) => r.data ?? []),
     enabled: isAuthenticated,
     retry: false,
   });
@@ -79,41 +86,26 @@ export default function AppDashboard() {
     retry: false,
   });
 
-  const tiles = dashboard.data?.tiles ?? {};
-  const orders = ordersQuery.data ?? [];
+  const tuiles = dashboard.data?.tiles ?? {};
+  const tiles = {
+    totalAreaHa: valeurTuile(tuiles.totalAreaHa),
+    plots: valeurTuile(tuiles.plots),
+    activeCrops: valeurTuile(tuiles.activeCrops),
+  };
   const convItems = conversationsQuery.data?.items ?? [];
   const unreadMessages = conversationsQuery.data?.totalUnread ?? 0;
   const unreadNotifs = notificationsQuery.data?.unreadCount ?? 0;
   const notifItems = notificationsQuery.data?.items ?? [];
-  const completeness = tiles.profileCompleteness;
+  const completeness = completudeCompte ?? tuiles.profileCompleteness;
   const verifCount = verificationsQuery.data?.items?.length ?? 0;
 
   const activitySeries = useMemo(
     () =>
-      buildMonthlySeries<{ createdAt: string }>(
-        orders.length > 0 ? orders : notifItems,
-        (item) => item.createdAt,
-      ),
-    [orders, notifItems],
+      buildMonthlySeries<{ createdAt: string }>(notifItems, (item) => item.createdAt),
+    [notifItems],
   );
 
   const trackItems: HorizonTrackItem[] = useMemo(() => {
-    if (orders.length > 0) {
-      return orders.slice(0, 4).map((o) => ({
-        id: o.id,
-        code: o.number || `CMD-${o.id.slice(0, 6).toUpperCase()}`,
-        subtitle: new Date(o.createdAt).toLocaleDateString(locale),
-        statusLabel: o.status,
-        tone: o.status === 'DELIVERED' ? 'green' : o.status === 'CANCELLED' ? 'red' : 'blue',
-        leftCode: o.paymentStatus,
-        leftLabel: t('ui.paiement'),
-        rightCode: o.status,
-        rightLabel: t('ui.livraison'),
-        progressPct: o.status === 'DELIVERED' ? 100 : 60,
-        icon: 'truck',
-        href: `/app/orders/${o.id}`,
-      }));
-    }
     return convItems.slice(0, 4).map((c) => {
       const subject = c.subjectType ?? 'DISCUSSION';
       return {
@@ -131,7 +123,7 @@ export default function AppDashboard() {
         href: `/app/messages/${c.id}`,
       };
     });
-  }, [orders, convItems, locale]);
+  }, [convItems, locale, t]);
 
   const doneCriteria = completeness?.done ?? 0;
   const totalCriteria = completeness?.total ?? 4;
@@ -144,9 +136,9 @@ export default function AppDashboard() {
       icon="📊"
     >
       <HorizonShell>
-        {dashboard.isLoading && ordersQuery.isLoading ? (
+        {dashboard.isLoading && conversationsQuery.isLoading ? (
           <LoadingState count={3} height={150} />
-        ) : dashboard.isError && ordersQuery.isError ? (
+        ) : dashboard.isError && conversationsQuery.isError ? (
           <ErrorState error={dashboard.error} onRetry={() => void dashboard.refetch()} showRequestId />
         ) : (
           <>
@@ -162,15 +154,15 @@ export default function AppDashboard() {
               }
               items={[
                 {
-                  id: 'orders',
-                  label: t('ui.commandesSuivies'),
-                  value: formatNumber(orders.length, locale),
-                  subtitle: t('ui.achatsEtVentesRattachesAuCompte'),
-                  badgeText: t('ui.livr', { length: formatNumber(orders.filter((o) => o.status === 'DELIVERED').length, locale) }),
-                  badgeSubtext: t('ui.cloturees'),
-                  tone: 'green',
-                  icon: 'box',
-                  href: '/app/orders',
+                  id: 'completude',
+                  label: t('ui.completudeVerification'),
+                  value: `${doneCriteria}/${totalCriteria}`,
+                  subtitle: t('ui.monProfil'),
+                  badgeText: totalCriteria > 0 ? `${Math.round((doneCriteria / totalCriteria) * 100)}%` : '0%',
+                  badgeSubtext: t('ui.completude'),
+                  tone: doneCriteria >= totalCriteria ? 'green' : 'amber',
+                  icon: 'shield',
+                  href: '/app/profile',
                 },
                 {
                   id: 'messages',
@@ -204,17 +196,17 @@ export default function AppDashboard() {
                   badgeSubtext: t('ui.completude'),
                   tone: 'green',
                   icon: 'shield',
-                  href: '/app/verifications',
+                  href: '/app/verification',
                 },
               ]}
             />
 
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
               <HorizonTrackListCard
-                title={orders.length > 0 ? t('ui.commandesRecentes') : t('ui.conversationsActives')}
+                title={t('ui.conversationsActives')}
                 items={trackItems}
-                viewAllHref={orders.length > 0 ? '/app/orders' : '/app/messages'}
-                emptyMessage={t('ui.aucuneCommandeNiConversationActivePour')}
+                viewAllHref="/app/messages"
+                emptyMessage={t('ui.aucuneConversation')}
               />
 
               <HorizonQuadMetricsCard
@@ -226,7 +218,8 @@ export default function AppDashboard() {
                     label: t('ui.parcellesRattachees'),
                     bars: [35, 56, 70, (tiles.plots ?? 0) > 0 ? 84 : 18],
                     tone: 'green',
-                    href: '/app/plots',
+                    // Parcelles et productions : seulement si le compte peut les lire (sinon 403).
+                    ...(peut('plots.read') ? { href: '/app/plots' } : {}),
                   },
                   {
                     id: 'a-crops',
@@ -234,7 +227,7 @@ export default function AppDashboard() {
                     label: t('ui.culturesSuivies'),
                     bars: [28, 48, 62, (tiles.activeCrops ?? 0) > 0 ? 80 : 18],
                     tone: 'blue',
-                    href: '/app/productions',
+                    ...(peut('productions.read') ? { href: '/app/productions' } : {}),
                   },
                   {
                     id: 'a-msg',
@@ -250,7 +243,7 @@ export default function AppDashboard() {
                     label: t('ui.demandesVerification'),
                     bars: [25, 44, 58, verifCount > 0 ? 78 : 18],
                     tone: 'green',
-                    href: '/app/verifications',
+                    href: '/app/verification',
                   },
                 ]}
               />
@@ -269,7 +262,7 @@ export default function AppDashboard() {
 
             <HorizonAreaChartCard
               title={t('ui.activiteMensuelleDuCompte')}
-              primaryLabel={orders.length > 0 ? t('ui.commandes') : t('ui.evenements')}
+              primaryLabel={t('ui.evenements')}
               points={activitySeries}
               emptyMessage={t('ui.aucuneActiviteHorodateeRecenteSurVotre')}
             />

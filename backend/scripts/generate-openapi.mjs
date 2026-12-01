@@ -24,7 +24,7 @@ const indexSource = fs.readFileSync(indexPath, 'utf8');
  */
 const mounts = [];
 for (const match of indexSource.matchAll(
-  /import\s+([^;]+?)\s+from\s+'\.\.\/modules\/([^']+)';/g,
+  /import\s+([^;]+?)\s+from\s+['"]\.\.\/modules\/([^'"]+)['"];/g,
 )) {
   const [, clause, file] = match;
   const [mainPart, bracedPart] = clause.split('{');
@@ -42,7 +42,7 @@ for (const match of indexSource.matchAll(
 const mountMap = new Map(mounts.map((m) => [m.local, m]));
 
 const mounted = [];
-for (const match of indexSource.matchAll(/router\.use\(\s*'([^']+)'\s*,\s*(\w+)\s*\)/g)) {
+for (const match of indexSource.matchAll(/router\.use\(\s*['"]([^'"]+)['"]\s*,\s*(\w+)\s*\)/g)) {
   const [, prefix, local] = match;
   const entry = mountMap.get(local);
   if (entry) mounted.push({ prefix, file: entry.file, exportName: entry.exportName });
@@ -58,10 +58,10 @@ for (const match of indexSource.matchAll(/router\.use\(\s*'([^']+)'\s*,\s*(\w+)\
 for (let i = 0; i < mounted.length; i += 1) {
   const entry = mounted[i];
   const source = fs.readFileSync(path.join(root, 'src/modules', entry.file), 'utf8');
-  for (const match of source.matchAll(/(\w+)\.use\(\s*'([^']+)'\s*,\s*(\w+)\s*\)/g)) {
+  for (const match of source.matchAll(/(\w+)\.use\(\s*['"]([^'"]+)['"]\s*,\s*(\w+)\s*\)/g)) {
     const [, , subPrefix, subName] = match;
     const importMatch = source.match(
-      new RegExp(`import\\s*{[^}]*\\b${subName}\\b[^}]*}\\s*from\\s*'([^']+)'`),
+      new RegExp(`import\\s*{[^}]*\\b${subName}\\b[^}]*}\\s*from\\s*['"]([^'"]+)['"]`),
     );
     if (!importMatch) continue;
     const resolved = path.posix
@@ -75,7 +75,11 @@ for (let i = 0; i < mounted.length; i += 1) {
   }
 }
 
-/** Suffixes de chemins → tags métier. */
+/**
+ * Suffixes de chemins → tags métier. Les règles V2 à V5 ne correspondent plus à
+ * aucune route montée (D2) : elles restent pour qu'un module réintroduit soit
+ * immédiatement signalé par son étiquette de version, jamais confondu avec la V1.
+ */
 const TAG_RULES = [
   [/^\/auth/, 'V1 — Auth'],
   [/^\/me(\/|$)/, 'V1 — Profil'],
@@ -91,6 +95,14 @@ const TAG_RULES = [
   [/^\/verifications/, 'V1 — Vérification'],
   [/^\/reports/, 'V1 — Signalements'],
   [/^\/admin/, 'V1 — Administration'],
+  // Contrat du socle V1 consommé par les Blocs 2 (GeoAI/IoT/IA) et 3 (conformité, partenaires).
+  [/^\/integration/, 'V1 — Contrat inter-blocs'],
+  // R-13 (D2) : montés dans la V1 (routes/index.js) — étiquetés V1. Les appels
+  // et leur webhook sont montés mais leur rattachement fonctionnel reste à arbitrer.
+  [/^\/messaging/, 'V1 — Messagerie'],
+  [/^\/notifications/, 'V1 — Notifications'],
+  [/^\/calls/, 'V1 — Appels (classement à arbitrer)'],
+  [/^\/webhooks\/livekit/, 'V1 — Appels (classement à arbitrer)'],
   [/^\/public\/lots/, 'V3 — Traçabilité (public)'],
   [/^\/public/, 'V1 — Public'],
   [/^\/listings/, 'V2 — Annonces'],
@@ -100,8 +112,6 @@ const TAG_RULES = [
   [/^\/inventory/, 'V2 — Stocks'],
   [/^\/reviews/, 'V2 — Avis'],
   [/^\/transport/, 'V2 — Transport'],
-  [/^\/messaging/, 'V2 — Messagerie'],
-  [/^\/notifications/, 'V2 — Notifications'],
   [/^\/billing/, 'V2 — Facturation'],
   [/^\/sync/, 'V3 — Synchronisation'],
   [/^\/ai/, 'V3 — IA assistée'],
@@ -164,7 +174,7 @@ const extractRoutes = (src, routerName = 'router') => {
     }
     if (end === -1) continue;
     const args = src.slice(startParen + 1, end);
-    const pathMatch = args.match(/^\s*'([^']*)'/);
+    const pathMatch = args.match(/^\s*['"]([^'"]*)['"]/);
     if (!pathMatch) continue;
     routes.push({ method: match[1], routePath: pathMatch[1], middle: args });
   }
@@ -172,6 +182,22 @@ const extractRoutes = (src, routerName = 'router') => {
 };
 
 const paths = {};
+
+/**
+ * R-13 (D2) : statut(s) de succès. Le gestionnaire écrit EN LIGNE dans la route
+ * fait foi (`created(` → 201, `success(` → 200, les deux → 200 et 201 : création
+ * ou réutilisation). Pour un contrôleur externe, la règle historique s'applique
+ * (POST → 201, sinon 200) : limite connue, signalée dans la description.
+ */
+const statutsSucces = (method, middle) => {
+  const ok = { $ref: '#/components/responses/Success' };
+  const cree = /\bcreated\(/.test(middle);
+  const succes = /\bsuccess\(/.test(middle);
+  if (cree && succes) return { 200: ok, 201: ok };
+  if (cree) return { 201: ok };
+  if (succes) return { 200: ok };
+  return method === 'post' ? { 201: ok } : { 200: ok };
+};
 
 for (const { prefix, file, exportName = 'default' } of mounted) {
   const source = fs.readFileSync(path.join(root, 'src/modules', file), 'utf8');
@@ -197,7 +223,7 @@ for (const { prefix, file, exportName = 'default' } of mounted) {
     // `requireSuperAdmin` sans `authorize(...)` : palier 2 (SUPER_ADMIN + MFA).
     const superAdmin = /requireSuperAdmin/.test(middle);
     const permission =
-      middle.match(/authorize\(\s*'([^']+)'/)?.[1] ??
+      middle.match(/authorize\(\s*['"]([^'"]+)['"]/)?.[1] ??
       (superAdmin ? 'SUPER_ADMIN (palier 2, MFA)' : null);
     const tenantScoped = /resolveTenant/.test(source);
     const isPublic = PUBLIC_PREFIXES.some((p) => fullPath.startsWith(p)) && !tenantScoped;
@@ -227,43 +253,43 @@ for (const { prefix, file, exportName = 'default' } of mounted) {
  * dériverait en silence.
  */
 const ROUTE_NOTES = {
-  'get /api/v1/seasons/stats': [
-    '**Sémantique des agrégats.** `totalYieldKg` ne couvre **que les retours qui portent une '
-    + 'surface** : ce sont les seuls pour lesquels un rendement à l\'hectare existe. Les kilos '
-    + 'des retours **sans** surface sont portés par `yieldKgWithoutArea`, au niveau de chaque '
-    + 'groupe et au niveau racine. `yieldPerHa` vaut `totalYieldKg / totalAreaHa` et vaut `null` '
-    + 'quand aucune surface n\'est connue — il n\'est jamais estimé. `withoutArea` (par groupe) '
-    + 'et `withoutAreaCount` (racine) comptent les retours exclus. Additionner les kilos sans '
-    + 'surface au numérateur sans rien pouvoir ajouter au dénominateur gonflerait le rendement : '
-    + 'les deux totaux sont donc volontairement séparés.',
+  'get /api/v1/integration/events': [
+    '**Outbox des événements de domaine du Bloc 1 (lecture seule, jeton de service).** '
+    + 'Lecture par curseur exclusif : renvoyer `nextAfter` dans `after` au prochain appel ; '
+    + 'ordre strict par `sequence`, livraison au moins une fois (le consommateur déduplique par `id`). '
+    + 'Types : farm.created|updated|archived|visibility_changed, plot.created|updated|boundary_changed|archived, '
+    + 'harvest.declared|updated|archived, membership.roles_changed. Aucune donnée personnelle dans `payload`.',
   ],
-
-  'post /api/v1/geospatial/imports': [
-    '**Réception uniquement — aucun traitement du contenu.** Le fichier est stocké tel quel '
-    + 'et la ligne est créée au statut `RECEIVED`, et à aucun autre. Aucun parsing, aucune '
-    + 'extraction, aucune valeur calculée : les statuts `PROCESSING`, `COMPLETED` et `ERROR` '
-    + 'existent dans l\'énumération mais ne sont **jamais écrits par cette route**. `result`, '
-    + '`startedAt` et `completedAt` restent vides. Le traitement est une étape à part, qui '
-    + 'n\'existe pas encore.',
-    '**Type vérifié sur les octets, pas sur l\'extension.** Le contenu est comparé aux '
-    + 'signatures connues ; une extension mensongère ne change rien au contrôle. Un fichier '
-    + 'dont les octets ne correspondent à aucun type autorisé est refusé (422). Le SEG-Y '
-    + '(géoradar) n\'a pas de signature magique : son contrôle repose sur le marqueur de '
-    + 'révision et la réponse le signale par `detection.controleFaible: true`.',
-    '**Doublon refusé.** La somme SHA-256 est calculée à la réception. Un fichier de même '
-    + 'somme déjà déposé **dans la même organisation** est refusé (409), quel que soit son '
-    + 'nom. Le même fichier déposé par une autre organisation reste accepté.',
-    '**Taille.** 64 Mo par type. Le corps est du base64 (~33 % de plus que le fichier) : le '
-    + 'parseur de cette route est borné à 100 Mo, alors que le reste de l\'API reste à 1 Mo. '
-    + 'Un téléversement en flux (multipart) serait nécessaire au-delà.',
-    '**Nom de fichier.** Il est assaini et conservé pour l\'affichage. La clé de stockage est '
-    + 'construite côté serveur à partir de l\'organisation, de l\'identifiant généré et de '
-    + 'l\'extension **détectée** — jamais à partir du nom fourni.',
+  'get /api/v1/integration/harvests/:id': [
+    '**Récolte au contrat stable (`contractVersion`).** Le bloc `publication` pré-remplit une offre '
+    + '(V2), un contrat à terme (V5) ou un lot certifié (V9) sans ressaisie, référencé par '
+    + '`harvestId` + `lotCode`.',
   ],
-
-  'get /api/v1/geospatial/imports/:id': [
-    '**404 pour un tiers.** Un dépôt appartenant à une autre organisation renvoie 404 et non '
-    + '403 : répondre 403 révélerait que l\'identifiant existe.',
+  'post /api/v1/messaging/groups': [
+    '**Création ou réutilisation (D3).** Un groupe OUVERT de même administrateur, de même '
+    + 'nom et de même ENSEMBLE de membres est **réutilisé** : réponse **200**, `reused: true`. '
+    + 'Sinon **201**, `reused: false`. **Création partielle (D2)** : `partial: true` et '
+    + '`rejectedParticipantOrgIds` (identifiants envoyés par le client, normalisés) listent '
+    + 'les participants non retenus, SANS motif. Aucun participant retenu : 403, rien écrit.',
+  ],
+  'post /api/v1/messaging/conversations': [
+    '**Ouverture idempotente.** Si la conversation existe déjà entre les mêmes '
+    + 'organisations, elle est **réutilisée** : réponse **200**. Une nouvelle conversation '
+    + 'répond **201**.',
+  ],
+  'post /api/v1/admin/recoveries/:id/approvals': [
+    '**Récupération contrôlée d\'un compte `RECOVERY_PENDING` (D1).** SUPER_ADMIN avec preuve '
+    + 'MFA de session, et `mfaCode` vérifié à la requête. **Double approbation** par deux '
+    + 'administrateurs distincts sur la même proposition : la première répond `etat: '
+    + 'EN_ATTENTE_SECONDE_APPROBATION`, la seconde résout le dossier (`etat: RESOLU`). Toute répétition est '
+    + 'refusée sans rien écrire. R-04 : un code TOTP n\'est accepté qu\'une fois (401 au rejeu).',
+  ],
+  'post /api/v1/auth/mfa/verify': [
+    '**Anti-rejeu TOTP (R-04, D1).** Un code n\'est accepté qu\'**une seule fois**, toutes '
+    + 'opérations confondues (connexion, vérification, désactivation, opérations '
+    + 'privilégiées) : un code déjà consommé, ou d\'un pas antérieur au dernier consommé, '
+    + 'répond 401 ; il faut attendre le code suivant. Un code de secours est à usage unique, '
+    + 'y compris en cas de requêtes simultanées.',
   ],
 };
 
@@ -278,9 +304,11 @@ const ROUTE_NOTES = {
         ...(ROUTE_NOTES[`${method} ${fullPath}`] ?? []),
       ].filter(Boolean).join(' '),
       ...(parameters.length > 0 ? { parameters } : {}),
-      ...(isPublic ? { security: [] } : { security: [{ bearerAuth: [] }] }),
+      ...(fullPath.startsWith('/api/v1/integration')
+        ? { security: [{ serviceAuth: [] }] }
+        : isPublic ? { security: [] } : { security: [{ bearerAuth: [] }] }),
       responses: {
-        ...(method === 'post' ? { 201: { $ref: '#/components/responses/Success' } } : { 200: { $ref: '#/components/responses/Success' } }),
+        ...statutsSucces(method, middle),
         400: { $ref: '#/components/responses/ValidationError' },
         401: { $ref: '#/components/responses/Unauthorized' },
         403: { $ref: '#/components/responses/Forbidden' },
@@ -289,6 +317,7 @@ const ROUTE_NOTES = {
         413: { $ref: '#/components/responses/PayloadTooLarge' },
         422: { $ref: '#/components/responses/ValidationError' },
         429: { $ref: '#/components/responses/RateLimited' },
+        503: { $ref: '#/components/responses/ServiceUnavailable' },
       },
       'x-permission': permission,
     };
@@ -298,11 +327,13 @@ const ROUTE_NOTES = {
 const spec = {
   openapi: '3.0.3',
   info: {
-    title: 'AGRIKONNECT AFRICA — API',
-    version: '5.0.0',
+    title: 'AGRIKONNECT AFRICA — API V1',
+    version: '1.0.0-V1',
     description:
-      'API REST couvrant les cinq niveaux du produit : V1 FARM, V2 MARKET, V3 INTELLIGENCE, ' +
-      'V4 INVEST, V5 GLOBAL. Contrat généré depuis le code (routes + permissions).\n\n' +
+      'Contrat du Backend V1 tel qu\'il est MONTÉ (routes/index.js), généré depuis le code ' +
+      '(routes + permissions). Les opérations des versions V2 à V5, absentes du code monté, ne ' +
+      'figurent pas ici : elles sont archivées, à titre historique et non disponibles, dans ' +
+      '`docs/contrat-historique/OPENAPI_HORS_V1_HISTORIQUE.json`.\n\n' +
       'Toutes les réponses suivent l\'enveloppe du CDC A.5 : ' +
       '`{ success, message?, data, meta }` en succès, `{ success: false, message, errors[], requestId }` en erreur.',
     contact: { name: 'AGRIKONNECT AFRICA', url: 'https://agrikonnect.africa' },
@@ -313,6 +344,7 @@ const spec = {
     securitySchemes: {
       bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'Supabase JWT' },
       apiKeyAuth: { type: 'apiKey', in: 'header', name: 'X-API-Key' },
+      serviceAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'Jeton de service (INTEGRATION_SERVICE_TOKENS)' },
     },
     parameters: {
       OrganizationId: {
@@ -391,6 +423,15 @@ const spec = {
       NotFound: { description: 'Ressource introuvable ou hors tenant (404)', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
       Conflict: { description: 'Conflit d\'état (409)', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
       RateLimited: { description: 'Quota ou débit dépassé (429)', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
+      ServiceUnavailable: {
+        description:
+          'Indisponibilité temporaire de la base (503, D6). `code` : DB_LOCK_TIMEOUT, DB_DEADLOCK, '
+          + 'DB_SERIALIZATION, DB_STATEMENT_TIMEOUT, DB_UNAVAILABLE, DB_POOL_EXHAUSTED, '
+          + 'DB_TRANSACTION_TIMEOUT, DB_CONNECTION_LOST. L\'en-tête `Retry-After` n\'est posé que '
+          + 'lorsqu\'un nouvel essai est sûr (jamais pour DB_CONNECTION_LOST : issue inconnue).',
+        headers: { 'Retry-After': { schema: { type: 'integer' }, description: 'Secondes avant un nouvel essai (si présent)' } },
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } },
+      },
     },
   },
   paths,

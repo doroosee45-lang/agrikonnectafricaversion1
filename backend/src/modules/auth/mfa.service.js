@@ -213,8 +213,8 @@ export const confirm = async ({ code }, req) => {
   if (record.confirmedAt) throw ApiError.conflict('La double authentification est déjà active');
 
   const secret = decryptSecret(record.secretHash);
-  const valid = verifyTotp(secret, code);
-  if (!valid) throw ApiError.badRequest('Code invalide ou expiré');
+  const pas = pasTotp(secret, code);
+  if (pas === null) throw ApiError.badRequest('Code invalide ou expiré');
 
   const backupCodes = generateBackupCodes();
   // Le drapeau `Profile.mfaEnabled` est la seule source lue par la connexion :
@@ -225,7 +225,8 @@ export const confirm = async ({ code }, req) => {
       where: { id: record.id },
       data: {
         confirmedAt: new Date(),
-        lastUsedAt: new Date(),
+        // R-04 : le pas du code de confirmation est consommé (non réutilisable ensuite).
+        lastUsedAt: debutDuPas(pas),
         backupCodesHashes: backupCodes.map(hashCode),
       },
     }),
@@ -252,23 +253,61 @@ export const confirm = async ({ code }, req) => {
  * Vérification d'un code (fenêtre ±1 pas de 30 s).
  * `counter` est renvoyé pour tracer la consommation et empêcher le rejeu.
  */
-export const verifyTotp = (secret, code, date = new Date()) => {
+/**
+ * Pas TOTP (compteur RFC 6238) auquel correspond `code`, dans la fenêtre
+ * ±WINDOW autour de `date` ; `null` si le code ne correspond à aucun pas.
+ */
+export const pasTotp = (secret, code, date = new Date()) => {
   const normalized = String(code ?? '').replace(/\s/g, '');
-  if (!/^\d{6}$/.test(normalized)) return false;
+  if (!/^\d{6}$/.test(normalized)) return null;
   const counter = Math.floor(date.getTime() / 1000 / STEP_SECONDS);
   for (let offset = -WINDOW; offset <= WINDOW; offset += 1) {
-    if (totpAt(secret, counter + offset) === normalized) return true;
+    if (totpAt(secret, counter + offset) === normalized) return counter + offset;
   }
-  return false;
+  return null;
 };
 
-/** Vérification d'un code de secours : usage unique. */
+/** Vrai si le code est valide dans la fenêtre (sans consommation : usage interne et tests). */
+export const verifyTotp = (secret, code, date = new Date()) => pasTotp(secret, code, date) !== null;
+
+/** Début (UTC) du pas TOTP `pas` : valeur stockée dans `mfa_secrets.last_used_at`. */
+export const debutDuPas = (pas) => new Date(pas * STEP_SECONDS * 1000);
+
+/**
+ * R-04 — ANTI-REJEU STRICT, sans migration. `last_used_at` porte désormais le
+ * DÉBUT du dernier pas TOTP consommé (précision : la milliseconde, exacte pour un
+ * multiple de 30 s). Un code n'est accepté que si son pas est STRICTEMENT
+ * postérieur : la consommation est UNE instruction conditionnelle
+ * (`UPDATE … WHERE last_used_at IS NULL OR last_used_at < début`), atomique sous
+ * le verrou de ligne de PostgreSQL. Deux requêtes simultanées avec le même code :
+ * la seconde réévalue la condition après la première et ne modifie rien (refus).
+ * Politique : les pas sont consommés en ordre CROISSANT ; un code d'un pas
+ * antérieur au dernier consommé est refusé, même s'il est encore dans la fenêtre.
+ */
+const consommerPasTotp = async (recordId, pas) => {
+  const debut = debutDuPas(pas);
+  const { count } = await prisma.mfaSecret.updateMany({
+    where: { id: recordId, OR: [{ lastUsedAt: null }, { lastUsedAt: { lt: debut } }] },
+    data: { lastUsedAt: debut },
+  });
+  return count === 1;
+};
+
+/**
+ * Vérification d'un code de secours : usage UNIQUE, même en concurrence.
+ * R-04 — avant : lecture de la liste puis réécriture complète (deux requêtes
+ * simultanées pouvaient consommer le même code). Désormais une instruction
+ * conditionnelle retire le hachage SEULEMENT s'il est encore présent.
+ */
 export const consumeBackupCode = async (record, code) => {
   const hashed = hashCode(String(code).trim());
-  const remaining = (record.backupCodesHashes ?? []).filter((h) => h !== hashed);
-  if (remaining.length === (record.backupCodesHashes ?? []).length) return null;
-  await prisma.mfaSecret.update({ where: { id: record.id }, data: { backupCodesHashes: remaining } });
-  return { remaining: remaining.length };
+  if (!(record.backupCodesHashes ?? []).includes(hashed)) return null;
+  const retire = await prisma.$executeRaw`
+    UPDATE mfa_secrets SET backup_codes_hashes = array_remove(backup_codes_hashes, ${hashed})
+    WHERE id = ${record.id} AND ${hashed} = ANY(backup_codes_hashes)`;
+  if (retire !== 1) return null;
+  const apres = await prisma.mfaSecret.findUnique({ where: { id: record.id }, select: { backupCodesHashes: true } });
+  return { remaining: apres?.backupCodesHashes?.length ?? 0 };
 };
 
 /**
@@ -283,7 +322,12 @@ export const assertMfa = async (userId, code) => {
 
   if (code) {
     const secret = decryptSecret(record.secretHash);
-    if (verifyTotp(secret, code)) return { verified: true, method: 'TOTP' };
+    const pas = pasTotp(secret, code);
+    if (pas !== null) {
+      // R-04 : un même pas n'est accepté qu'UNE fois, toutes opérations confondues.
+      if (await consommerPasTotp(record.id, pas)) return { verified: true, method: 'TOTP' };
+      throw ApiError.unauthorized('Code de double authentification déjà utilisé : attends le code suivant');
+    }
     const backup = await consumeBackupCode(record, code);
     if (backup) return { verified: true, method: 'BACKUP_CODE', remainingBackupCodes: backup.remaining };
     throw ApiError.unauthorized('Code de double authentification invalide');
@@ -295,8 +339,9 @@ export const assertMfa = async (userId, code) => {
 /** Vérification utilisée à la connexion : code obligatoire si la MFA est active. */
 export const verify = async ({ code }, req) => {
   const result = await assertMfa(req.user.id, code);
+  // R-04 : `last_used_at` est posé par la consommation du pas dans `assertMfa` ;
+  // l'écraser ici par « maintenant » ferait refuser à tort le code du pas suivant.
   const record = await prisma.mfaSecret.findUnique({ where: { userId: req.user.id } });
-  await prisma.mfaSecret.update({ where: { id: record.id }, data: { lastUsedAt: new Date() } });
   await audit({
     actorId: req.user.id,
     action: 'mfa.verify',

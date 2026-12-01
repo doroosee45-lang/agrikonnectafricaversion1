@@ -39,6 +39,8 @@ export interface ApiErrorBody {
   requestId?: string | null;
   errors?: ApiFieldError[];
   details?: Record<string, unknown>;
+  /** Code machine du serveur (VALIDATION_ERROR, CONFLICT, IDEMPOTENCY_REQUEST_IN_PROGRESS…), null s'il n'y en a pas. */
+  code?: string | null;
   stack?: string;
 }
 
@@ -48,6 +50,8 @@ export class RequestError extends Error {
   readonly fields: ApiFieldError[];
   readonly details: Record<string, unknown>;
   readonly requestId?: string | null;
+  /** Code machine du serveur (ajout au contrat d'erreur), null s'il est absent. */
+  readonly code: string | null;
   /** true quand le serveur réclame le second facteur (NFR-01). */
   readonly mfaRequired: boolean;
 
@@ -58,6 +62,7 @@ export class RequestError extends Error {
     this.fields = body?.errors ?? [];
     this.details = body?.details ?? {};
     this.requestId = body?.requestId ?? null;
+    this.code = body?.code ?? null;
     this.mfaRequired = Boolean(this.details.mfaRequired);
   }
 
@@ -490,6 +495,10 @@ export type GeometryType = 'POINT' | 'POLYGON' | 'MULTIPOLYGON';
 
 export interface Plot {
   id: string;
+  /** Code traçable stable (PLT-<pays>-…), imprimable en QR (V2/V9). */
+  code?: string;
+  countryCode?: string | null;
+  province?: string | null;
   farmId: string;
   name: string;
   areaHa: number | null;
@@ -506,6 +515,9 @@ export interface Plot {
 
 export interface Production {
   id: string;
+  /** Code de lot stable (LOT-<pays>-<année>-…) : référence de la récolte en V2/V5/V9. */
+  lotCode?: string;
+  countryCode?: string | null;
   farmId: string;
   plotId: string | null;
   cropId: string;
@@ -1100,10 +1112,14 @@ export interface ConversationListResult {
   totalUnread: number;
 }
 
+/**
+ * Réponse RÉELLE de `GET /messaging/conversations/:id/messages` : `data` porte
+ * `{ conversation, messages }` ; `hasMore` / `nextCursor` sont dans `meta`.
+ * (L'ancien type annonçait `items`, absent de la réponse.)
+ */
 export interface ConversationThreadResult {
-  items: MessageItem[];
-  hasMore: boolean;
-  nextCursor: string | null;
+  conversation: { id: string; subjectType: string | null; subjectId: string | null; status: string; participants: string[] };
+  messages: Array<MessageItem & { attachmentUrls?: (string | null)[] }>;
 }
 
 // ─── Coopératives & organisations ─────────────────────────────
@@ -1135,10 +1151,16 @@ export interface CooperativeMember {
   user?: { id: string; firstName: string; lastName: string; email: string | null } | null;
 }
 
+/** Réponse réelle de GET /cooperatives/:id/overview (cooperatives.service.js). */
 export interface CooperativeOverview {
-  cooperative: Cooperative;
-  members: { total: number; active: number; pending: number };
-  [key: string]: unknown;
+  members: { total: number; withPlotsConsent: number; withProductionsConsent: number };
+  plots: { count: number; totalAreaHa: number; scope?: string };
+  productions: {
+    byCrop: Array<{ cropId: string; crop: string; records: number; quantityKg: number }>;
+    scope?: string;
+    source?: string;
+  };
+  crops: Array<{ id: string; name: string }>;
 }
 
 export interface OrganizationSummary {

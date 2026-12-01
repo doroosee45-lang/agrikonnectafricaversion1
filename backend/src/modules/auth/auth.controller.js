@@ -1,5 +1,6 @@
 import * as service from './auth.service.js';
 import { success, created } from '../../shared/http/response.js';
+import { revoquerSessionJeton } from '../../realtime/bus.js';
 
 export const register = async (req, res) => {
   const result = await service.register(req.body, req);
@@ -12,12 +13,14 @@ export const login = async (req, res) => {
 };
 
 export const refresh = async (req, res) => {
-  const result = await service.refresh(req.body);
+  const result = await service.refresh(req.body, req);
   return success(res, result);
 };
 
 export const logout = async (req, res) => {
   await service.logout(req.token);
+  // W13 : la session déconnectée ne garde aucun socket ouvert (autres appareils inchangés).
+  await revoquerSessionJeton(req.user?.id, req.token);
   return success(res, null, { message: 'Déconnecté' });
 };
 

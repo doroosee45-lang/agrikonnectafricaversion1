@@ -7,14 +7,15 @@ import { Button, Card, Section, Text } from '@/components/ui';
 import { Reveal } from '@/components/ui/Reveal';
 import { HeroCarousel } from '@/components/hero/HeroCarousel';
 import { HOME_SLIDES } from './homeSlides';
-import { publicApi } from '@/services/endpoints';
+import { publicApi } from '@/services/endpoints';
+
 import { BlogNewsSection } from './BlogNewsSection';
 import { queryClient } from '@/services/query';
 import { SERVICES } from '@/lib/platform';
 import { COLORS, DURATION, EASE } from '@/theme';
 import { VERT, TERRE, CREME, ENCRE } from '@/theme/agrikonnect';
 import { useI18n } from '@/i18n';
-
+import MapPage from './MapPage';
 const CULTURE_IMAGES = {
   manioc: new URL('../../assets/cultures/manioc.jpg', import.meta.url).href,
   mais: new URL('../../assets/cultures/mais.jpg', import.meta.url).href,
@@ -354,7 +355,7 @@ export default function Home() {
             },
           ].map((f, index) => (
             <Card key={f.titre} tone="white" hover style={{ padding: 0, overflow: 'hidden' }}>
-          <img className="home-card-image" src={[CULTURE_IMAGES.manioc, new URL('../../assets/hero/elevage.jpg', import.meta.url).href, CULTURE_IMAGES.riz, SECTION_IMAGES.training][index]} alt={f.titre} loading="lazy" decoding="async" />
+              <img className="home-card-image" src={[CULTURE_IMAGES.manioc, new URL('../../assets/hero/elevage.jpg', import.meta.url).href, CULTURE_IMAGES.riz, SECTION_IMAGES.training][index]} alt={f.titre} loading="lazy" decoding="async" />
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 20 }}>
                 <Text preset="h4" color={ENCRE[900]}>{f.titre}</Text>
                 <Text preset="bodyMd" color={ENCRE[500]} style={{ flex: 1 }}>{f.description}</Text>
@@ -384,35 +385,21 @@ export default function Home() {
       </Section>
 
       {/* 7 · Carte agricole et découverte géographique (données réelles) */}
-      <Section>
-        <div style={{ textAlign: 'center', marginBottom: 32 }}>
-          <Text preset="overline" color={TERRE[700]} style={{ marginBottom: 12 }}>{t('ui.carte')}</Text>
-          <Text preset="h2" style={{ marginBottom: 16 }}>{t('ui.carteAgricoleEtDecouverteGeographique')}</Text>
-          <Text preset="bodyMd" color={ENCRE[500]} style={{ maxWidth: 600, margin: '0 auto' }}>{t('ui.localisezLesExploitationsEtLesZones')}</Text>
-        </div>
-        <div
-          className="home-map-preview"
-          style={{
-            height: 340,
-            position: 'relative',
-            borderRadius: '16px',
-            overflow: 'hidden',
-            border: `1px solid ${COLORS.lightBorder}`,
-            backgroundColor: CREME[200],
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <img src={SECTION_IMAGES.map} alt={t('ui.agriculturalPlotsAndProductionAreas')} loading="lazy" decoding="async" />
-          <Text preset="bodyMd" color={ENCRE[500]}>{t('ui.carteInteractiveOuvrezLaCarteComplete')}</Text>
-        </div>
-        <div style={{ marginTop: 16, textAlign: 'center' }}>
-          <Link to="/public/map">
-            <Button label={t('ui.ouvrirLaCarteAgricole')} variant="outline" size="lg" />
-          </Link>
-        </div>
-      </Section>
+      <div
+        className="home-map-preview"
+        style={{
+          height: 600,
+          position: 'relative',
+          borderRadius: '16px',
+          overflow: 'hidden',
+          border: `1px solid ${COLORS.lightBorder}`,
+        }}
+      >
+        <MapPage embedded />
+      </div>
+
+
+
 
       {/* 8 · Opportunités de marché et mise en relation */}
       <Section>
@@ -468,9 +455,6 @@ export default function Home() {
         </div>
         <img className="home-banner-image" src={SECTION_IMAGES.project} alt={t('ui.agriculturalProjectForPotentialPartners')} loading="lazy" decoding="async" />
         <div style={{ display: 'flex', gap: 16, justifyContent: 'center', flexWrap: 'wrap' }}>
-          <Link to="/public/projects">
-            <Button label={t('ui.voirLesProjets')} variant="outline" size="lg" />
-          </Link>
           <Link to="/auth/register">
             <Button label={t('ui.deposerUnProjet')} variant="primary" size="lg" />
           </Link>
@@ -538,9 +522,6 @@ export default function Home() {
           <Link to="/auth/register">
             <Button label={t('ui.tracerUnLot')} variant="primary" size="lg" />
           </Link>
-          <Link to="/public/lots/demo">
-            <Button label={t('ui.voirUnExemple')} variant="outline" size="lg" />
-          </Link>
         </div>
       </Section>
 
@@ -560,9 +541,6 @@ export default function Home() {
         <Text preset="h2" style={{ marginBottom: 16 }}>{t('ui.investissezDansLAgricultureAfricaine')}</Text>
         <Text preset="bodyMd" color={ENCRE[500]} style={{ maxWidth: 600, margin: '0 auto 32px' }}>{t('ui.deposezUnProjetSuivezSonAvancement')}</Text>
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-          <Link to="/public/projects">
-            <Button label={t('ui.voirLesProjets')} variant="outline" size="lg" />
-          </Link>
           <Link to="/auth/register">
             <Button label={t('ui.creerUnCompte')} variant="primary" size="lg" />
           </Link>

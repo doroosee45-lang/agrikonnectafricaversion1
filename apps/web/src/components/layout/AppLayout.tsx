@@ -37,6 +37,17 @@ const ADMIN_NAV_PERMISSIONS: Record<string, readonly AdminNavPermission[]> = {
   '/admin/monitoring': ['admin.jobs'],
 };
 
+/**
+ * Action d'en-tête de chaque espace (`cta`) : affichée seulement si le serveur
+ * l'autorisera (un modérateur voyait « Gérer les comptes » sans `admin.users` ;
+ * un membre de coopérative, « Inviter un membre » sans `cooperatives.members`).
+ */
+export const CTA_PERMISSIONS: Record<string, string> = {
+  admin: 'admin.users',
+  farmer: 'plots.write',
+  organization: 'cooperatives.members',
+};
+
 interface AppLayoutProps {
   children: ReactNode;
 }
@@ -394,7 +405,10 @@ export function AppLayout({ children }: AppLayoutProps) {
                   <span className="hidden md:inline">{user?.firstName ?? t('ui.profil')}</span>
                 </Link>
 
-                {espace.cta ? (
+                {espace.cta &&
+                (!CTA_PERMISSIONS[espace.id] ||
+                  permissions.includes('*') ||
+                  permissions.includes(CTA_PERMISSIONS[espace.id])) ? (
                   <Link
                     to={espace.cta.to}
                     className="hidden h-[34px] items-center gap-1.5 rounded-[9px] bg-secondaire px-3.5 text-xs font-semibold text-surface shadow-2xs transition-opacity hover:opacity-95 sm:inline-flex"

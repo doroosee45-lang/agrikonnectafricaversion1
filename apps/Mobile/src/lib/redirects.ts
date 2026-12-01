@@ -26,15 +26,16 @@
  *    de configuration du role.
  *
  * NOTES DE PLATEFORME (mobile) :
- *  - TRANSPORTER : aucun espace transporteur n existe sur mobile (le web
- *    /app/transport : demandes, offres, preuves de livraison, n a pas de
- *    miroir). Atterrissage volontaire sur l ecran sur /profil, decision
- *    validee le 2026-11-05 - documentee au RAPPORT-PARCOURS-AUTHENTIFICATION.
- *  - BUYER/SUPPLIER : espace commandes = /marketplace (web : /market/app).
- *  - SUPPORT_AGENT : espace agent de terrain = /agent/consent (web :
- *    /app/agent).
- *  - PUBLIC_USER : espace membre = /notifications (web : /app).
- *  - ecrans sures = /profil (web : /app/profile et /app/verification).
+ *  - TRANSPORTER, BUYER, SUPPLIER, INVESTOR : en V1, ni le Web ni le Backend
+ *    n ont d espace transport, commandes, annonces ou investissement (aucune
+ *    route /transport, /orders, /listings, /investment). Leur espace V1 est
+ *    l espace membre ci-dessous ; aucun ecran sans API n est propose (V2).
+ *  - espace membre (BUYER, SUPPLIER, TRANSPORTER, AGRONOMIST, LAB_PARTNER,
+ *    INVESTOR, SUPPORT_AGENT, API_CLIENT, PUBLIC_USER) = /espace, tableau de
+ *    bord (web : /app) ; le profil est un écran distinct, /profil (web :
+ *    /app/profile). Audit des rôles 2026-11-26 : /profil servait aux deux.
+ *  - ecran sur = /profil (web : /app/profile) ; espace d attente d un compte
+ *    non actif = /verification (web : /app/verification).
  *  - le contexte actif est porte par activeOrganizationId (parametre ou
  *    stockage) ; sans stockage (React Native), le repli prioritaire s applique.
  */
@@ -90,15 +91,16 @@ const ESPACE_PAR_ROLE: Record<string, string> = {
   COOPERATIVE_ADMIN: '/organization',
   COOPERATIVE_MEMBER: '/organization',
   AGRICULTURAL_COMPANY: '/organization',
-  BUYER: '/profil',
-  SUPPLIER: '/profil',
-  TRANSPORTER: '/profil',
-  AGRONOMIST: '/profil',
-  LAB_PARTNER: '/profil',
-  INVESTOR: '/profil',
-  SUPPORT_AGENT: '/profil',
-  API_CLIENT: '/profil',
-  PUBLIC_USER: '/notifications',
+  // Espace membre : TABLEAU DE BORD dédié (web /app), distinct du profil (/profil).
+  BUYER: '/espace',
+  SUPPLIER: '/espace',
+  TRANSPORTER: '/espace',
+  AGRONOMIST: '/espace',
+  LAB_PARTNER: '/espace',
+  INVESTOR: '/espace',
+  SUPPORT_AGENT: '/espace',
+  API_CLIENT: '/espace',
+  PUBLIC_USER: '/espace',
 };
 
 /** Ecran de configuration initiale par role (ecrans de profil EXISTANTS). */
@@ -111,28 +113,35 @@ const CONFIG_PAR_ROLE: Record<string, string> = {
 };
 
 /** Ecrans sures (aucun espace metier arbitraire) - mobile : /profil. */
-export const ECRAN_ATTENTE = '/profil';
+export const ECRAN_ATTENTE = '/verification';
 export const ECRAN_SUR = '/profil';
 export const ECRAN_CONNEXION = '/auth/login';
 
 const CLE_CONTEXTE = 'agrikonnect.activeOrganizationId';
+/**
+ * Copie en MÉMOIRE du contexte actif : sur Android/iOS, `localStorage` n'existe
+ * pas, le choix était perdu aussitôt (en-tête X-Organization-Id jamais envoyé).
+ * La persistance native est assurée par services/organisationActive.ts.
+ */
+let contexteMemoire: string | null = null;
 
 /** Lecture du contexte actif memorise (organisations multiples). */
 export function getActiveOrganizationId(): string | null {
   try {
-    return globalThis.localStorage?.getItem(CLE_CONTEXTE) ?? null;
+    return globalThis.localStorage?.getItem(CLE_CONTEXTE) ?? contexteMemoire;
   } catch {
-    return null;
+    return contexteMemoire;
   }
 }
 
 /** Memorisation du contexte actif (appelee par les espaces multi-organisations). */
 export function setActiveOrganizationId(id: string | null): void {
+  contexteMemoire = id;
   try {
     if (id === null) globalThis.localStorage?.removeItem(CLE_CONTEXTE);
     else globalThis.localStorage?.setItem(CLE_CONTEXTE, id);
   } catch {
-    /* stockage indisponible : le contexte reste explicite a l appel */
+    /* stockage indisponible : la copie en mémoire suffit pour la session */
   }
 }
 
@@ -179,17 +188,62 @@ export function resolveActiveContext(
 
 /** Destination du profil individuel (distincte du profil de l’organisation). */
 export function getUserProfileRoute(roles: readonly string[]): string {
-  if (roles.includes('INVESTOR')) return '/investment/profile';
+  // INVESTOR : /investment/* n'existe ni sur Mobile ni sur le Web (V2) → profil général,
+  // au lieu d'un écran introuvable (audit de parité 2026-11-26).
   if (roles.includes('FARMER')) return '/farmer/profile';
+  // Comme le Web (getProfileRoute) : coopératives et entreprises → profil de l'organisation.
+  if (roles.some((role) => ['COOPERATIVE_ADMIN', 'COOPERATIVE_MEMBER', 'AGRICULTURAL_COMPANY'].includes(role))) {
+    return '/organization/profile';
+  }
+  // Comme le Web (/app/profile) : tous les autres rôles ont le profil de l'espace
+  // membre. Les métiers professionnels y trouvent l'accès à leur profil professionnel.
   return '/profil';
 }
+
+/** Le rôle a-t-il un profil professionnel complémentaire (écran /professional/profile) ? */
+export const aProfilProfessionnel = (roles: readonly string[]) =>
+  roles.some((role) => ROLES_PROFIL_PROFESSIONNEL.includes(role));
+
+/** Tableau de bord de l'espace membre (miroir de /app sur le Web). */
+export const ESPACE_MEMBRE = '/espace';
+
+/**
+ * Espace métier du rôle (bouton « Espace » de la barre du bas) : la MÊME table
+ * que l'atterrissage, jamais déduite des permissions d'écriture (un producteur
+ * a `organizations.write` sur son organisation individuelle : il n'est pas pour
+ * autant dans l'espace coopérative).
+ *
+ * Rôle sans espace métier (VERIFIER, COUNTRY_ADMIN, DATA_STEWARD, rôles
+ * académiques, admin sans `admin.dashboard`) : il ATTERRIT sur son profil
+ * (écran sûr, comme le Web /app/profile), mais son ESPACE reste l'espace membre,
+ * dont la barre latérale Web commence par le tableau de bord /app. « Espace »
+ * menait à /profil : Espace et Profil ouvraient alors le même écran.
+ */
+export function getEspaceRoute(roles: readonly string[], permissions: readonly string[] = []): string {
+  const rangs = roles.map((r) => ROLE_PRIORITY.indexOf(r)).filter((i) => i !== -1).sort((a, b) => a - b);
+  if (rangs.length === 0) return ESPACE_MEMBRE;
+  const destination = ESPACE_PAR_ROLE[ROLE_PRIORITY[rangs[0]]];
+  if (!destination) return ESPACE_MEMBRE;
+  if (destination === '/admin/dashboard' && !permissions.includes('admin.dashboard') && !permissions.includes('*')) return ESPACE_MEMBRE;
+  return destination;
+}
+
+const ROLES_PROFIL_PROFESSIONNEL: readonly string[] = [
+  'AGRONOMIST',
+  'LAB_PARTNER',
+  'BUYER',
+  'SUPPLIER',
+  'TRANSPORTER',
+  'COOPERATIVE_ADMIN',
+  'COOPERATIVE_MEMBER',
+  'AGRICULTURAL_COMPANY',
+];
 
 /** Paramètres personnels; la configuration plateforme exige sa permission dédiée. */
 export function getUserSettingsRoute(roles: readonly string[], permissions: readonly string[] = []): string {
   if (roles.some((role) => ['SUPER_ADMIN', 'ADMIN'].includes(role)) && permissions.includes('admin.settings')) {
     return '/admin/settings';
   }
-  if (roles.includes('INVESTOR')) return '/investment/settings';
   if (roles.includes('FARMER')) return '/farmer/settings';
   if (roles.some((role) => ['AGRONOMIST', 'LAB_PARTNER', 'BUYER', 'SUPPLIER', 'TRANSPORTER'].includes(role))) {
     return '/professional/settings';

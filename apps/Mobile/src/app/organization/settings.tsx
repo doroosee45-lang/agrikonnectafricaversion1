@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { Alert, StyleSheet, Switch, View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 
@@ -7,6 +7,7 @@ import { AppHeader } from '@/components/app/AppHeader';
 import { AuthGate, Button, Card, ErrorState, Input, LoadingState, Screen, Text } from '@/components/ui';
 import { authApi, organizationApi } from '@/services/api/endpoints';
 import { queryKeys } from '@/services/query';
+import { ecrireOuMettreEnFile, ENREGISTRE_HORS_LIGNE } from '@/services/ecrituresHorsLigne';
 import { useAuthStore } from '@/store/auth';
 import { COLORS } from '@/theme/colors';
 import { SPACING } from '@/theme/space';
@@ -37,12 +38,21 @@ export default function OrganizationSettings() {
     setMemberInvitesAllowed(organization.data.settings?.memberInvitesAllowed ?? false);
   }, [organization.data]);
 
+  // Hors ligne : gardé sur le téléphone, rejoué avec garde de conflit.
   const save = useMutation({
     mutationFn: () =>
-      organizationApi.update(organizationId!, {
-        settings: { defaultLocale, publicProfile, memberInvitesAllowed },
+      ecrireOuMettreEnFile({
+        methode: 'PATCH',
+        url: `/organizations/${organizationId}`,
+        libelle: 'Paramètres de l’organisation',
+        invalider: [queryKeys.organizations.all as unknown as string[]],
+        garde: { url: `/organizations/${organizationId}`, base: organization.data },
+        corps: { settings: { defaultLocale, publicProfile, memberInvitesAllowed } },
       }),
-    onSuccess: () => void organization.refetch(),
+    onSuccess: (resultat) => {
+      if (resultat.enFile) Alert.alert('Paramètres de l’organisation', ENREGISTRE_HORS_LIGNE);
+      else void organization.refetch();
+    },
   });
 
   return (

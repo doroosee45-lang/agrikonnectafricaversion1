@@ -63,7 +63,7 @@ const annonce = (surcharge = {}) => ({
 
 /* ═══════════ 1. Délégation + notification (RG-M4-1/RG-M4-2) ═══════════ */
 
-test('listing.approve : statut PUBLISHED via le service métier, notification du producteur', async () => {
+test('listing.approve : statut PUBLISHED via le service métier, notification du producteur', { skip: 'V2 — modération Marketplace gelée (hors périmètre V1)' }, async () => {
   const { fake, restore } = await monter({ listing: [annonce()] });
   try {
     const sortie = await service.moderate('listing', L_ID, {
@@ -87,7 +87,7 @@ test('listing.approve : statut PUBLISHED via le service métier, notification du
   }
 });
 
-test('listing.reject/suspend : mapping HIDDEN/ARCHIVED', async () => {
+test('listing.reject/suspend : mapping HIDDEN/ARCHIVED', { skip: 'V2 — modération Marketplace gelée (hors périmètre V1)' }, async () => {
   const { fake, restore } = await monter({ listing: [annonce()] });
   try {
     await service.moderate('listing', L_ID, { decision: 'reject', reason: 'Photos non conformes' }, acteur());
@@ -100,7 +100,7 @@ test('listing.reject/suspend : mapping HIDDEN/ARCHIVED', async () => {
   }
 });
 
-test('review : approuver = KEEP (PUBLISHED), refuser = REMOVE (HIDDEN), notif de l auteur', async () => {
+test('review : approuver = KEEP (PUBLISHED), refuser = REMOVE (HIDDEN), notif de l auteur', { skip: 'V2 — modération Marketplace gelée (hors périmètre V1)' }, async () => {
   const { fake, restore } = await monter({
     review: [{ id: R_ID, orderId: 'o1', authorOrgId: 'org-auteur', targetOrgId: 'org-cible', rating: 4, status: 'PUBLISHED', createdAt: new Date() }],
     organization: [{ id: 'org-auteur', createdBy: 'user-auteur' }],

@@ -4,8 +4,8 @@
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "bundle:android": "expo export --platform android",
@@ -13,37 +13,55 @@
     "verify": "npm run typecheck && npm run bundle:web"
   },
   "dependencies": {
+    "@config-plugins/react-native-callkeep": "^14.0.2",
+    "@config-plugins/react-native-webrtc": "^15.0.2",
     "@expo-google-fonts/inter": "^0.4.2",
     "@expo-google-fonts/jetbrains-mono": "^0.4.1",
     "@expo-google-fonts/space-grotesk": "^0.4.1",
     "@expo/vector-icons": "^15.0.2",
+    "@livekit/react-native": "^3.2.0",
+    "@livekit/react-native-expo-plugin": "^1.2.0",
+    "@livekit/react-native-webrtc": "^150.2.0",
     "@react-native-community/netinfo": "12.0.1",
+    "@react-native-firebase/app": "^27.2.0",
+    "@react-native-firebase/messaging": "^27.2.0",
     "@tanstack/react-query": "^5.104.5",
     "axios": "^1.20.0",
     "babel-preset-expo": "~58.0.0",
     "expo": "~58.0.21",
     "expo-asset": "~58.0.21",
+    "expo-audio": "~58.0.12",
     "expo-blur": "~58.0.5",
+    "expo-build-properties": "~58.0.12",
     "expo-constants": "~58.0.16",
+    "expo-dev-client": "~58.0.21",
+    "expo-document-picker": "~58.0.5",
     "expo-file-system": "~58.0.14",
     "expo-font": "~58.0.11",
     "expo-haptics": "~58.0.7",
     "expo-image": "~58.0.18",
+    "expo-image-picker": "~58.0.10",
     "expo-linear-gradient": "~58.0.3",
     "expo-linking": "~58.0.15",
+    "expo-location": "~58.0.22",
+    "expo-notifications": "~58.1.9",
     "expo-router": "~58.0.28",
     "expo-secure-store": "~58.0.2",
     "expo-splash-screen": "~58.0.12",
     "expo-sqlite": "~58.0.18",
     "expo-status-bar": "~58.0.4",
+    "livekit-client": "^2.25.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
+    "react-native-callkeep": "^4.6.1",
     "react-native-gesture-handler": "~3.3.0",
+    "react-native-keyboard-controller": "1.22.7",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.10.1",
     "react-native-screens": "~4.30.0",
     "react-native-svg": "15.16.0",
+    "react-native-voip-push-notification": "^3.4.0",
     "react-native-web": "^0.21.4",
     "react-native-worklets": "^0.13.0",
     "socket.io-client": "^4.8.4",
@@ -54,5 +72,14 @@
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
   },
-  "private": true
+  "private": true,
+  "expo": {
+    "autolinking": {
+      "android": {
+        "buildFromSource": [
+          "expo-sqlite"
+        ]
+      }
+    }
+  }
 }

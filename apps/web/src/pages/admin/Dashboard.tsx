@@ -269,7 +269,7 @@ export default function AdminDashboard() {
                   badgeSubtext: t('ui.kpiSubOpenMascPlural'),
                   tone: num('disputesOpen') > 0 ? 'amber' : 'green',
                   icon: 'truck',
-                  href: '/admin/marketplace',
+                  // Pas de lien : annonces et commandes sont V2 (aucune page ni API en V1).
                 },
                 {
                   id: 'quality',
@@ -374,8 +374,6 @@ export default function AdminDashboard() {
               <span>{t('ui.accesDirectGouvernance')}{' '}<Link to="/admin/audit" className="font-semibold text-marque hover:underline">{t('ui.journalDAudit_d7747')}</Link>{' '}
                 ·{' '}
                 <Link to="/admin/monitoring" className="font-semibold text-marque hover:underline">{t('ui.supervision')}</Link>{' '}
-                ·{' '}
-                <Link to="/admin/jobs" className="font-semibold text-marque hover:underline">{t('ui.tachesPlanifiees_8a786')}</Link>{' '}
                 ·{' '}
                 <Link to="/admin/roles" className="font-semibold text-marque hover:underline">{t('ui.rolesMfa')}</Link>
               </span>

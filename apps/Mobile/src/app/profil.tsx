@@ -1,30 +1,39 @@
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 
-import { PageHeader, PublicShell } from '@/components/public-site/PublicShell';
+import { AppHeader } from '@/components/app/AppHeader';
+import { useDeconnexionSure } from '@/components/settings/useDeconnexionSure';
 import {
   AuthGate,
   Button,
   Card,
   Chip,
   ErrorState,
+  Input,
   LoadingState,
   Progress,
   Reveal,
+  Screen,
   Section,
   Text,
 } from '@/components/ui';
 import { useI18n } from '@/i18n';
+import { aProfilProfessionnel, getUserSettingsRoute, resolveActiveContext } from '@/lib/redirects';
 import { authApi } from '@/services/api/endpoints';
+import { ecrireOuMettreEnFile, ENREGISTRE_HORS_LIGNE } from '@/services/ecrituresHorsLigne';
 import { queryKeys } from '@/services/query';
 import { useAuthStore } from '@/store/auth';
-import { getUserProfileRoute, getUserSettingsRoute, resolveActiveContext } from '@/lib/redirects';
 import { COLORS, DARK, TINTS } from '@/theme/colors';
 import { RADIUS, SPACING } from '@/theme/space';
 
-/** Profil connecté : identité, complétude réelle, organisations, sécurité. */
+/**
+ * PROFIL (/profil) — miroir de /app/profile sur le Web : identité, complétude,
+ * informations personnelles MODIFIABLES, organisations, permissions, accès aux
+ * paramètres. Distinct du tableau de bord de l'espace membre (/espace).
+ */
 export default function Profil() {
   const { t } = useI18n();
   const { width } = useWindowDimensions();
@@ -32,9 +41,10 @@ export default function Profil() {
   const isAuthenticated = useAuthStore((state) => state.status === 'authenticated');
   const authUser = useAuthStore((state) => state.user);
   const permissions = useAuthStore((state) => state.permissions);
+  const refreshProfile = useAuthStore((state) => state.refreshProfile);
   const roles = resolveActiveContext(authUser).roles;
-  const profileRoute = getUserProfileRoute(roles);
   const settingsRoute = getUserSettingsRoute(roles, permissions);
+  const deconnexion = useDeconnexionSure();
 
   const me = useQuery({
     queryKey: queryKeys.me,
@@ -45,26 +55,55 @@ export default function Profil() {
   const user = me.data?.user;
   const completeness = me.data?.completeness;
 
-  return (
-    <PublicShell active="profil" heroCarousel={false}>
-      <PageHeader
-        index={1}
-        eyebrow={t('ui.compte')}
-        title={t('ui.monProfil')}
-        subtitle={t('ui.identiteCompletudeDuDossierOrganisationsEt')}
-      />
+  // Informations personnelles : mêmes champs que le Web (prénom, nom, téléphone, WhatsApp).
+  const [firstName, setFirstName] = useState(authUser?.firstName ?? '');
+  const [lastName, setLastName] = useState(authUser?.lastName ?? '');
+  const [phone, setPhone] = useState(authUser?.phone ?? '');
+  const [whatsapp, setWhatsapp] = useState(authUser?.whatsapp ?? '');
+  useEffect(() => {
+    if (!user) return;
+    setFirstName(user.firstName ?? '');
+    setLastName(user.lastName ?? '');
+    setPhone(user.phone ?? '');
+    setWhatsapp(user.whatsapp ?? '');
+  }, [user]);
 
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+  // Hors ligne : gardé sur le téléphone, rejoué avec garde de conflit (comme les autres profils).
+  const enregistrer = useMutation({
+    mutationFn: () =>
+      ecrireOuMettreEnFile({
+        methode: 'PATCH',
+        url: '/me',
+        libelle: t('ui.informationsPersonnelles'),
+        invalider: [queryKeys.me as unknown as string[]],
+        garde: { url: '/me', extraire: 'user', base: user ?? authUser },
+        corps: {
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          ...(phone.trim() ? { phone: phone.trim() } : {}),
+          ...(whatsapp.trim() ? { whatsapp: whatsapp.trim() } : {}),
+        },
+      }),
+    onSuccess: (resultat) => {
+      if (resultat.enFile) Alert.alert(t('ui.informationsPersonnelles'), ENREGISTRE_HORS_LIGNE);
+      else void refreshProfile();
+    },
+  });
+
+  return (
+    <Screen background={COLORS.naturalWhite}>
+      <AppHeader title={t('ui.monProfil')} subtitle={t('ui.identiteCompletudeDuDossierOrganisationsEt')} />
+
+      <Section bare contentStyle={styles.section}>
         <AuthGate
           isAuthenticated={isAuthenticated}
           title={t('ui.connectezVousPourVoirVotreProfil')}
           description={t('ui.votreProfilRegroupeVotreIdentiteL')}
           icon="person-outline"
         >
-          <View style={{ marginBottom: SPACING.md }}><Button label="Messages & Appels" variant="outline" onPress={() => router.push('/messages' as never)} /></View>
           {me.isLoading ? (
             <LoadingState count={2} height={120} />
-          ) : me.isError ? (
+          ) : me.isError && !user ? (
             <ErrorState error={me.error} onRetry={() => void me.refetch()} />
           ) : user ? (
             <View style={[styles.layout, wide ? styles.layoutWide : null]}>
@@ -101,6 +140,21 @@ export default function Profil() {
                   </View>
                 </Card>
 
+                <Card tone="white" style={styles.form}>
+                  <Text preset="h3" color={COLORS.textPrimary}>{t('ui.informationsPersonnelles')}</Text>
+                  <Input label={t('ui.prenom')} value={firstName} onChangeText={setFirstName} autoComplete="given-name" />
+                  <Input label={t('ui.nom')} value={lastName} onChangeText={setLastName} autoComplete="family-name" />
+                  <Input label={t('ui.telephone_d3b02')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" />
+                  <Input label={t('ui.whatsapp')} value={whatsapp} onChangeText={setWhatsapp} keyboardType="phone-pad" />
+                  {enregistrer.error ? <ErrorState error={enregistrer.error} /> : null}
+                  <Button
+                    label={t('common.save')}
+                    onPress={() => enregistrer.mutate()}
+                    loading={enregistrer.isPending}
+                    disabled={!firstName.trim() || !lastName.trim()}
+                  />
+                </Card>
+
                 {completeness ? (
                   <Card tone="white" style={styles.completeness}>
                     <View style={styles.completenessHeader}>
@@ -109,11 +163,8 @@ export default function Profil() {
                         {completeness.percent} %
                       </Text>
                     </View>
-
                     <Progress value={completeness.percent} />
-
                     <Text preset="caption" color={COLORS.slateGray} style={styles.lineHeight}>{t('ui.criteresSurRemplisCePourcentageEst', { done: completeness.done, total: completeness.total })}</Text>
-
                     <View style={styles.criteria}>
                       {completeness.criteria.map((criterion) => (
                         <View key={criterion.key} style={styles.criterion}>
@@ -178,13 +229,47 @@ export default function Profil() {
                   )}
                 </Card>
 
+                <Card tone="white" style={styles.sideCard}>
+                  <Text preset="overline" color={COLORS.livingGreen}>{t('ui.permissions')}</Text>
+                  {permissions.length === 0 ? (
+                    <Text preset="caption" color={COLORS.slateGray}>{t('ui.aucunePermissionSpecifiqueChargee')}</Text>
+                  ) : (
+                    <View style={styles.orgRoles}>
+                      {permissions.map((permission) => (
+                        <Chip key={permission} label={permission} tone="neutral" size="sm" />
+                      ))}
+                    </View>
+                  )}
+                </Card>
+
+                {/* Sécurité — comme le Web (/app/profile) : mot de passe et déconnexion.
+                    Le changement de mot de passe se fait dans les paramètres (formulaire avec MFA). */}
+                <Card tone="white" style={styles.sideCard}>
+                  <Text preset="overline" color={COLORS.livingGreen}>{t('ui.securite_33e96')}</Text>
+                  <Button
+                    label={t('ui.changerLeMotDePasse')}
+                    onPress={() => router.push(settingsRoute as never)}
+                    variant="outline"
+                    icon="key-outline"
+                    fullWidth
+                  />
+                  <Button
+                    label={t('ui.seDeconnecter')}
+                    onPress={() => void deconnexion.demander()}
+                    loading={deconnexion.enCours}
+                    variant="ghost"
+                    icon="log-out-outline"
+                    fullWidth
+                  />
+                </Card>
+
                 <View style={styles.actions}>
-                  {profileRoute !== '/profil' ? (
+                  {aProfilProfessionnel(roles) ? (
                     <Button
-                      label={t('ui.monProfil')}
-                      onPress={() => router.push(profileRoute as never)}
+                      label="Profil professionnel"
+                      onPress={() => router.push('/professional/profile' as never)}
                       variant="primary"
-                      icon="person-outline"
+                      icon="briefcase-outline"
                       fullWidth
                     />
                   ) : null}
@@ -198,6 +283,13 @@ export default function Profil() {
                     />
                   ) : null}
                   <Button
+                    label={t('ui.mesVerifications')}
+                    onPress={() => router.push('/verification' as never)}
+                    variant="outline"
+                    icon="shield-checkmark-outline"
+                    fullWidth
+                  />
+                  <Button
                     label={t('ui.parametres_ef8f0')}
                     onPress={() => router.push(settingsRoute as never)}
                     variant="outline"
@@ -210,12 +302,12 @@ export default function Profil() {
           ) : null}
         </AuthGate>
       </Section>
-    </PublicShell>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { paddingTop: 40, paddingBottom: 56 },
+  section: { paddingTop: SPACING.sm, paddingBottom: SPACING.xxl },
   lineHeight: { lineHeight: 19 },
   layout: { gap: SPACING.md },
   layoutWide: { flexDirection: 'row', alignItems: 'flex-start' },
@@ -232,11 +324,10 @@ const styles = StyleSheet.create({
   },
   identityBody: { flex: 1, gap: SPACING.xs },
   identityMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
+  form: { gap: SPACING.sm },
   completeness: { gap: SPACING.md },
   completenessHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   percent: { fontSize: 24, lineHeight: 28 },
-  track: { height: 8, borderRadius: RADIUS.pill, backgroundColor: TINTS.forestGreenBg, overflow: 'hidden' },
-  fill: { height: 8, borderRadius: RADIUS.pill, backgroundColor: COLORS.livingGreen },
   criteria: { gap: SPACING.sm },
   criterion: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   counts: { flexDirection: 'row', justifyContent: 'space-between', gap: SPACING.md },

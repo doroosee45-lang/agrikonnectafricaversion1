@@ -76,13 +76,6 @@ export default function Notifications() {
               ))}
             </ChipRow>
             <Button
-              label={t('ui.alertesSms')}
-              onPress={() => router.push('/notifications/sms-consent')}
-              variant="ghost"
-              size="sm"
-              icon="chatbox-ellipses-outline"
-            />
-            <Button
               label={t('ui.preferences')}
               onPress={() => router.push('/notifications/preferences')}
               variant="ghost"

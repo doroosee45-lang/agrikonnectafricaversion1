@@ -40,6 +40,13 @@ const {
   lienVerificationEmail,
 } = await import('../src/shared/links.js');
 
+/**
+ * Liens des modules hors V1 (gel V2+) : construits par `links.js` mais sans
+ * écran monté dans la V1. Ils reviennent dans le contrôle quand leur module
+ * est réintégré.
+ */
+const HORS_V1 = new Set(['lotProfile']); // traçabilité publique des lots — V3
+
 /** Routes déclarées dans le routeur web. */
 const routesWeb = async () => {
   const source = await lire('apps/web/src/App.tsx');
@@ -48,10 +55,12 @@ const routesWeb = async () => {
 
 test('liens web — chaque chemin construit par le backend existe dans le routeur', async () => {
   const routes = await routesWeb();
-  assert.ok(routes.length > 100, `routeur web anormalement petit (${routes.length} routes)`);
+  // Garde-fou de lecture : l'extraction des `<Route path>` a bien fonctionné.
+  assert.ok(routes.length > 20, `routeur web illisible (${routes.length} routes extraites)`);
 
   const manquants = [];
   for (const [cle, chemin] of Object.entries(CHEMINS_WEB)) {
+    if (HORS_V1.has(cle)) continue;
     if (!routes.includes(chemin)) {
       const proche = routes.filter((r) => r.includes(chemin.split('/').pop()));
       manquants.push(`${cle} → « ${chemin} » absent${proche.length ? ` (routes proches : ${proche.join(', ')})` : ''}`);
@@ -64,7 +73,7 @@ test('liens web — chaque chemin construit par le backend existe dans le routeu
   );
 });
 
-test('QR lot — le point d’accès est monté sous le même préfixe public que la fiche', async () => {
+test('QR lot — le point d’accès est monté sous le même préfixe public que la fiche', { skip: 'V3 — traçabilité publique non montée dans la V1' }, async () => {
   const [publicRoutes, routesIndex] = await Promise.all([
     lire('backend/src/modules/traceability/public.routes.js'),
     lire('backend/src/routes/index.js'),

@@ -7,9 +7,11 @@ import * as farmsService from '../src/modules/farms/farms.service.js';
 import { can } from '../src/shared/permissions.js';
 import { empreintesEgales } from '../src/middleware/apiKey.js';
 import { contactLimiter, contactPerFarmLimiter } from '../src/middleware/rateLimit.js';
-import { nomCulture } from '../src/modules/channels/channels.service.js';
 import countriesRouter from '../src/modules/countries/countries.routes.js';
+import { authenticate } from '../src/middleware/auth.js';
 import publicRouter from '../src/modules/public/public.routes.js';
+
+// Périmètre V1 : le test F-05 (canal USSD, module `channels` V5 retiré de la V1) est sorti de la suite.
 
 /**
  * Audit backend — Lot 1 (AUDIT_BACKEND/SUIVI_CORRECTIONS_BACKEND.md §4).
@@ -52,16 +54,16 @@ test('H-01 (partiel) : SUPPORT_AGENT ne publie plus ni taux de change ni prix de
   assert.equal(can(['SUPER_ADMIN'], 'prices.write'), true);
 });
 
-const handlersDe = (router, methode, chemin) => {
-  const couche = router.stack.find((l) => l.route?.path === chemin && l.route.methods[methode]);
-  return couche ? couche.route.stack.map((s) => s.name) : null;
-};
 
 test('F-01 : PUT /countries/fx-rates authentifie la session avant de vérifier la permission', () => {
-  const noms = handlersDe(countriesRouter, 'put', '/fx-rates');
-  assert.ok(noms, 'route PUT /fx-rates introuvable');
-  assert.ok(noms.includes('authenticate'), `authenticate absent (${noms.join(', ')})`);
-  assert.ok(noms.indexOf('authenticate') < noms.length - 1);
+  // Comparaison par identité : `authenticate` est produit par une fabrique
+  // (`authentifier(false)`), son nom de fonction n'est donc pas fiable.
+  const couche = countriesRouter.stack.find((l) => l.route?.path === '/fx-rates' && l.route.methods.put);
+  assert.ok(couche, 'route PUT /fx-rates introuvable');
+  const fonctions = couche.route.stack.map((s) => s.handle);
+  const position = fonctions.indexOf(authenticate);
+  assert.ok(position >= 0, 'authenticate absent');
+  assert.ok(position < fonctions.length - 1, 'authenticate doit précéder le handler');
 });
 
 test('M-06 : le formulaire de contact public est limité (par IP et par ferme)', () => {
@@ -78,11 +80,4 @@ test('M-14 : comparaison des empreintes de clé d’API en temps constant', () =
   assert.equal(empreintesEgales('abc', 'abcd'), false, 'longueurs différentes : refus sans exception');
   assert.equal(empreintesEgales('', ''), false, 'empreinte vide jamais acceptée');
   assert.equal(empreintesEgales(null, undefined), false);
-});
-
-test('F-05 : le canal USSD lit le nom de culture dans `names`', () => {
-  assert.equal(nomCulture({ slug: 'mais', names: { fr: 'Maïs', en: 'Maize' } }), 'Maïs');
-  assert.equal(nomCulture({ slug: 'cafe', names: { en: 'Coffee' } }), 'Coffee');
-  assert.equal(nomCulture({ slug: 'manioc', names: {} }), 'manioc');
-  assert.equal(nomCulture(null), null);
 });

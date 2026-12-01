@@ -30,17 +30,40 @@ const existe = (url: string) => {
   return routes.some((r) => r.length === segs.length && r.every((s, i) => /^\[.*\]$/.test(s) || s === segs[i]));
 };
 
+/**
+ * Lien « mot fixe » capturé par un segment dynamique : `/organization/offers`
+ * n'a pas d'écran `offers`, mais `organization/[id]` l'accepte → l'écran
+ * appelle `GET /organizations/offers` (422). Un identifiant réel n'est jamais
+ * un mot en minuscules : un tel lien est un écran manquant.
+ */
+const captureParUnMot = (url: string) => {
+  const segs = url.replace(/[?#].*$/, '').split('/').filter(Boolean);
+  const statique = routes.some((r) => r.length === segs.length && r.every((s, i) => s === segs[i]));
+  if (statique) return false;
+  return routes.some(
+    (r) =>
+      r.length === segs.length &&
+      r.every((s, i) => /^\[.*\]$/.test(s) || s === segs[i]) &&
+      // Seul le paramètre générique [id] (identifiant de base de données) : un
+      // [slug] ou un [serviceId] de catalogue est un mot par nature.
+      r.some((s, i) => s === '[id]' && /^[a-z]+(-[a-z]+)*$/.test(segs[i])),
+  );
+};
+
 describe('navigation — liens statiques', () => {
   it('sépare le profil personnel du profil et des paramètres de l’organisation', () => {
+    // Parité Web (getProfileRoute) : coopérative → profil de l'organisation.
     const roles = ['COOPERATIVE_ADMIN'];
-    assert.equal(getUserProfileRoute(roles), '/professional/profile');
+    assert.equal(getUserProfileRoute(roles), '/organization/profile');
     assert.equal(getUserSettingsRoute(roles), '/settings');
   });
 
   it('oriente les profils et paramètres individuels selon le métier', () => {
     assert.equal(getUserProfileRoute(['FARMER']), '/farmer/profile');
     assert.equal(getUserSettingsRoute(['FARMER']), '/farmer/settings');
-    assert.equal(getUserProfileRoute(['AGRONOMIST']), '/professional/profile');
+    // Comme le Web (/app/profile) : profil de l'espace membre ; le profil professionnel
+    // (écran Mobile complémentaire) est proposé depuis ce profil et depuis /espace.
+    assert.equal(getUserProfileRoute(['AGRONOMIST']), '/profil');
     assert.equal(getUserSettingsRoute(['AGRONOMIST']), '/professional/settings');
   });
 
@@ -51,11 +74,13 @@ describe('navigation — liens statiques', () => {
 
   it('chaque lien statique mène à un écran existant', () => {
     const casses: string[] = [];
-    const motif = /(?:router\.(?:push|replace|navigate)\(\s*|href[:=]\s*\{?\s*|pathname:\s*)(['"`])(\/[^'"`$]*)\1/g;
+    // Aussi les propriétés de navigation `route:` / `ctaHref:` (menus, carrousels, sections) :
+    // elles ont laissé passer des liens vers des écrans V2-V5 retirés.
+    const motif = /(?:router\.(?:push|replace|navigate)\(\s*|href[:=]\s*\{?\s*|pathname:\s*|\b(?:route|ctaHref):\s*)(['"`])(\/[^'"`$]*)\1/g;
     for (const f of fichiers(SRC)) {
       const s = readFileSync(f, 'utf8');
       for (const m of s.matchAll(motif)) {
-        if (!existe(m[2])) casses.push(`${m[2]} (${relative(SRC, f).split(sep).join('/')})`);
+        if (!existe(m[2]) || captureParUnMot(m[2])) casses.push(`${m[2]} (${relative(SRC, f).split(sep).join('/')})`);
       }
     }
     assert.ok(routes.length > 100, `relevé des écrans incomplet : ${routes.length}`);
@@ -70,10 +95,17 @@ describe('navigation — liens statiques', () => {
   });
 
   it('rend accessibles depuis le menu mobile les routes Farmer de la navigation Web', () => {
+    // Le menu Farmer est désormais le miroir partagé de la barre latérale Web
+    // (space-nav, espace « farmer »), ouvert par FarmerHeader via MenuEspace.
     const header = readFileSync(join(SRC, 'components', 'farmer', 'FarmerHeader.tsx'), 'utf8');
-    const destinations = [...header.matchAll(/route:\s*'(\/farmer(?:\/[^']*)?)'/g)].map((match) => match[1]);
-    assert.ok(destinations.length >= 18, 'entrées du menu Farmer manquantes');
-    assert.ok(destinations.includes('/farmer/sync/conflicts'), 'la route mobile des conflits de synchro manque');
+    assert.match(header, /<MenuEspace espace="farmer"/);
+    const navigation = readFileSync(join(SRC, 'lib', 'space-nav.ts'), 'utf8');
+    const destinations = [...navigation.matchAll(/route:\s*'(\/farmer(?:\/[^']*)?)'/g)].map((match) => match[1]);
+    // Navigation Farmer de la V1 (apps/web/src/lib/space-nav.ts) ; la création de
+    // parcelle est ouverte par les boutons « Nouvelle parcelle ». Lots, export,
+    // projets, capteurs et synchronisation (V2-V5) ont été retirés avec leurs écrans.
+    const V1 = ['/farmer', '/farmer/farms', '/farmer/plots', '/farmer/productions', '/farmer/soil', '/farmer/profile', '/farmer/public-profile', '/farmer/verification', '/farmer/settings'];
+    for (const route of V1) assert.ok(destinations.includes(route), `entrée du menu Farmer manquante : ${route}`);
     for (const destination of destinations) assert.ok(existe(destination), `route Farmer absente : ${destination}`);
   });
 });

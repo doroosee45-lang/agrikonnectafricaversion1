@@ -5,6 +5,11 @@ import { setSessionLostHandler } from '@/services/api/http';
 import { profileStorage, sessionStore } from '@/services/api/session';
 import type { LoginPayload, MeResult, PublicUser, RegisterPayload, Session } from '@/services/api/types';
 import { retirerCetAppareil } from '@/features/calls/pushDevices';
+import { retirerJetonPush } from '@/services/pushNotifications';
+import { rejouerEcritures, viderEcritures } from '@/services/ecrituresHorsLigne';
+import { effacerCacheHorsLigne } from '@/services/cacheHorsLigne';
+import { queryClient } from '@/services/query';
+import { choisirOrganisationActive, restaurerOrganisationActive } from '@/services/organisationActive';
 
 /**
  * Session applicative.
@@ -67,6 +72,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
     completeness: null,
 
     async init() {
+      // Organisation active choisie avant le redémarrage (comptes multi-organisations).
+      await restaurerOrganisationActive();
       const { accessToken, refreshToken } = await sessionStore.restore();
       if (!accessToken && !refreshToken) {
         set({ status: 'anonymous' });
@@ -147,6 +154,13 @@ export const useAuthStore = create<AuthState>((set, get) => {
     async logout() {
       // Appels : retire les jetons push de cette installation tant que la session est valide.
       await retirerCetAppareil();
+      // Notifications push : idem (sans effet hors build avec EXPO_PUBLIC_PUSH=true).
+      await retirerJetonPush();
+      // Écritures hors ligne : dernier envoi tant que la session est valide ; le
+      // reste est effacé (jamais rejoué sous le compte suivant).
+      await rejouerEcritures().catch(() => undefined);
+      await viderEcritures().catch(() => undefined);
+      await effacerCacheHorsLigne(queryClient).catch(() => undefined);
       try {
         await authApi.logout();
       } catch {
@@ -154,6 +168,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
       }
       await sessionStore.clear();
       await profileStorage.clear();
+      // Le contexte d'organisation appartient au compte : jamais repris par le compte suivant.
+      await choisirOrganisationActive(null);
       set({ status: 'anonymous', user: null, permissions: [], pendingMfa: null });
     },
 

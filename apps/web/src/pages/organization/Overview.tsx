@@ -57,7 +57,7 @@ export default function OrganizationOverview() {
     rightLabel: t('ui.consolide'),
     progressPct: totalKg > 0 ? Math.min(100, Math.max(15, Math.round((row.quantityKg / totalKg) * 100))) : 50,
     icon: 'leaf',
-    href: '/organization/collection',
+    href: '/organization/production',
   }));
 
   return (
@@ -126,7 +126,7 @@ export default function OrganizationOverview() {
                   badgeSubtext: t('ui.kpiSubActiveFemPlural'),
                   tone: 'amber',
                   icon: 'box',
-                  href: '/organization/collection',
+                  href: '/organization/production',
                 },
                 {
                   id: 'sales',
@@ -138,7 +138,7 @@ export default function OrganizationOverview() {
                   badgeSubtext: t('ui.groupees'),
                   tone: 'green',
                   icon: 'truck',
-                  href: '/organization/group-sales',
+                  // Ventes groupées : aucune page V1 (lien retiré).
                 },
               ]}
             />
@@ -147,7 +147,7 @@ export default function OrganizationOverview() {
               <HorizonTrackListCard
                 title={t('ui.recoltesConsolideesParFiliere')}
                 items={cropTracks}
-                viewAllHref="/organization/collection"
+                viewAllHref="/organization/production"
                 emptyMessage={t('ui.aucuneRecoltePartageeParLesMembres')}
               />
 

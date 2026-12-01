@@ -14,6 +14,18 @@ import { paginationArgs, orderBy, textFilter } from '../../shared/pagination.js'
 import { pointGeoJson, approximate, isValidCoordinate } from '../../shared/geo.js';
 import { assertOwnership } from '../../middleware/tenant.js';
 import { audit } from '../../shared/audit.js';
+import { DOMAIN_EVENTS, publishDomainEvent } from '../../shared/domainEvents.js';
+
+/** Champs non personnels transmis aux Blocs 2/3 (position publique uniquement). */
+const farmEventPayload = (farm) => ({
+  slug: farm.slug,
+  province: farm.province,
+  totalAreaHa: farm.totalAreaHa,
+  publicLatitude: farm.publicLatitude,
+  publicLongitude: farm.publicLongitude,
+  isPublic: farm.isPublic,
+  version: farm.version,
+});
 
 const PUBLIC_SELECT = {
   id: true,
@@ -114,7 +126,8 @@ const areaWarning = async (farmId, totalAreaHa) => {
   };
 };
 
-export const create = async (payload, req) => {
+/** `db` : client Prisma, transactionnel quand l'opération est idempotente (`middleware/idempotency.js`). */
+export const create = async (payload, req, db = prisma) => {
   const { cropIds = [], visibility = {}, ...data } = payload;
 
   if ((data.latitude && !isValidCoordinate(data.latitude, data.longitude)) ||
@@ -128,7 +141,7 @@ export const create = async (payload, req) => {
 
   const { lat, lng } = publicCoords(data.latitude, data.longitude, visibility);
 
-  const farm = await prisma.farm.create({
+  const farm = await db.farm.create({
     data: {
       id: resolveId(payload.id),
       organizationId: req.tenant.organizationId,
@@ -162,12 +175,24 @@ export const create = async (payload, req) => {
   });
 
   await audit({
+    db,
     actorId: req.user.id,
     action: 'farm.create',
     resource: 'farms',
     resourceId: farm.id,
     req,
-    newValue: { name: data.name, slug },
+    newValue: { name: data.name, slug, countryCode: farm.countryCode, province: farm.province },
+  });
+
+  await publishDomainEvent({
+    db,
+    type: DOMAIN_EVENTS.FARM_CREATED,
+    aggregateType: 'farm',
+    aggregateId: farm.id,
+    organizationId: farm.organizationId,
+    countryCode: farm.countryCode,
+    actorId: req.user.id,
+    payload: farmEventPayload(farm),
   });
 
   return { farm, warnings: await areaWarning(farm.id, farm.totalAreaHa) };
@@ -217,7 +242,7 @@ export const update = async (id, payload, req) => {
     }
   }
 
-  // NFR-03 — mise à jour de l'exploitation et de ses cultures : atomique.
+  // NFR-03 — exploitation, cultures, audit et événement : tout ou rien.
   const farm = await withTransaction(async (tx) => {
     if (cropIds) {
       await tx.farmCrop.deleteMany({ where: { farmId: id } });
@@ -225,21 +250,42 @@ export const update = async (id, payload, req) => {
         await tx.farmCrop.createMany({ data: cropIds.map((cropId) => ({ farmId: id, cropId })) });
       }
     }
-    return tx.farm.update({
+    const updated = await tx.farm.update({
       where: { id },
       data: updateData,
       include: { crops: { select: { crop: true } } },
     });
-  });
 
-  await audit({
-    actorId: req.user.id,
-    action: 'farm.update',
-    resource: 'farms',
-    resourceId: id,
-    req,
-    oldValue: { name: existing.name, totalAreaHa: existing.totalAreaHa },
-    newValue: payload,
+    await audit({
+      db: tx,
+      actorId: req.user.id,
+      action: 'farm.update',
+      resource: 'farms',
+      resourceId: id,
+      req,
+      oldValue: {
+        name: existing.name,
+        totalAreaHa: existing.totalAreaHa,
+        countryCode: existing.countryCode,
+        province: existing.province,
+        latitude: existing.latitude,
+        longitude: existing.longitude,
+      },
+      newValue: payload,
+    });
+
+    await publishDomainEvent({
+      db: tx,
+      type: DOMAIN_EVENTS.FARM_UPDATED,
+      aggregateType: 'farm',
+      aggregateId: id,
+      organizationId: updated.organizationId,
+      countryCode: updated.countryCode,
+      actorId: req.user.id,
+      payload: { ...farmEventPayload(updated), changedFields: Object.keys(payload) },
+    });
+
+    return updated;
   });
 
   return { farm, warnings: await areaWarning(id, farm.totalAreaHa) };
@@ -253,18 +299,32 @@ export const archive = async (id, req) => {
     'Exploitation',
   );
 
-  await prisma.farm.update({
-    where: { id },
-    data: { deletedAt: new Date(), isPublic: false, version: { increment: 1 } },
-  });
+  await withTransaction(async (tx) => {
+    await tx.farm.update({
+      where: { id },
+      data: { deletedAt: new Date(), isPublic: false, version: { increment: 1 } },
+    });
 
-  await audit({
-    actorId: req.user.id,
-    action: 'farm.archive',
-    resource: 'farms',
-    resourceId: id,
-    req,
-    oldValue: { name: farm.name },
+    await audit({
+      db: tx,
+      actorId: req.user.id,
+      action: 'farm.archive',
+      resource: 'farms',
+      resourceId: id,
+      req,
+      oldValue: { name: farm.name },
+    });
+
+    await publishDomainEvent({
+      db: tx,
+      type: DOMAIN_EVENTS.FARM_ARCHIVED,
+      aggregateType: 'farm',
+      aggregateId: id,
+      organizationId: farm.organizationId,
+      countryCode: farm.countryCode,
+      actorId: req.user.id,
+      payload: { slug: farm.slug },
+    });
   });
 
   return { archived: true };
@@ -287,18 +347,34 @@ export const publish = async (id, isPublic, req) => {
     );
   }
 
-  const updated = await prisma.farm.update({
-    where: { id },
-    data: { isPublic, version: { increment: 1 } },
-    select: PUBLIC_SELECT,
-  });
+  const updated = await withTransaction(async (tx) => {
+    const row = await tx.farm.update({
+      where: { id },
+      data: { isPublic, version: { increment: 1 } },
+      select: PUBLIC_SELECT,
+    });
 
-  await audit({
-    actorId: req.user.id,
-    action: isPublic ? 'farm.publish' : 'farm.unpublish',
-    resource: 'farms',
-    resourceId: id,
-    req,
+    await audit({
+      db: tx,
+      actorId: req.user.id,
+      action: isPublic ? 'farm.publish' : 'farm.unpublish',
+      resource: 'farms',
+      resourceId: id,
+      req,
+    });
+
+    await publishDomainEvent({
+      db: tx,
+      type: DOMAIN_EVENTS.FARM_VISIBILITY_CHANGED,
+      aggregateType: 'farm',
+      aggregateId: id,
+      organizationId: farm.organizationId,
+      countryCode: farm.countryCode,
+      actorId: req.user.id,
+      payload: { slug: farm.slug, isPublic },
+    });
+
+    return row;
   });
 
   return { farm: updated, publicUrl: `/farm/${farm.slug}` };

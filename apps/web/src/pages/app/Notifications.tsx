@@ -51,14 +51,7 @@ export default function Notifications() {
             </Text>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {/*
-              Le SMS est le canal d'alerte primaire en RDC, mais il est à sens
-              unique : la désinscription n'existe que dans l'application. On
-              donne donc l'accès ici, à l'endroit où l'on parle déjà des alertes.
-            */}
-            <Link to="/app/sms-consent">
-              <Button label={t('ui.alertesParSms')} variant="outline" size="sm" />
-            </Link>
+            {/* Consentement aux alertes SMS : hors V1 (alertes V3, `/sms` non monté) — accès retiré. */}
             {unreadCount > 0 ? (
               <Button label={t('ui.toutMarquerCommeLu')} onClick={() => readAll.mutate()} variant="outline" size="sm" loading={readAll.isPending} />
             ) : null}

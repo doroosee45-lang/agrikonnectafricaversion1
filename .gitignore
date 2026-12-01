@@ -35,8 +35,14 @@ __pycache__/
 # Journaux de vérification et bases jetables du harnais.
 verify-*.log
 *.log
+# Exception : journaux de preuve de la V1, conservés pour la traçabilité.
+!docs/preuves/**/*.log
+!backend/docs/preuves/**/*.log
 npm-debug.log*
 tmp/
 
 # Archives de livraison.
 *.zip
+
+# Captures d'écran de preuve (parité des rôles) — conservées hors dépôt.
+docs/captures-parite-roles/

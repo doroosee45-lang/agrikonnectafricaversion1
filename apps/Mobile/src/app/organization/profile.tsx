@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useLocalSearchParams } from 'expo-router';
@@ -8,6 +8,7 @@ import { AppHeader } from '@/components/app/AppHeader';
 import { AuthGate, Button, Card, Chip, ChipRow, ErrorState, Input, LoadingState, Screen, Text, TextArea } from '@/components/ui';
 import { authApi, organizationApi } from '@/services/api/endpoints';
 import { queryKeys } from '@/services/query';
+import { ecrireOuMettreEnFile, ENREGISTRE_HORS_LIGNE } from '@/services/ecrituresHorsLigne';
 import { useAuthStore } from '@/store/auth';
 import { COLORS } from '@/theme/colors';
 import { SPACING } from '@/theme/space';
@@ -76,9 +77,17 @@ export default function OrganizationProfile() {
     setPartners((details.partners ?? []).join(', '));
   }, [query.data]);
 
+  // Hors ligne : gardé sur le téléphone ; au rejeu, retenu en conflit si un autre
+  // administrateur a modifié ces champs entre-temps (pas d'écrasement silencieux).
   const save = useMutation({
     mutationFn: () =>
-      organizationApi.update(organizationId!, {
+      ecrireOuMettreEnFile({
+        methode: 'PATCH',
+        url: `/organizations/${organizationId}`,
+        libelle: t('ui.profilOrganisation'),
+        invalider: [queryKeys.organizations.all as unknown as string[]],
+        garde: { url: `/organizations/${organizationId}`, base: query.data },
+        corps: {
         name: name.trim(),
         description: description.trim() || undefined,
         profileDetails: {
@@ -102,8 +111,12 @@ export default function OrganizationProfile() {
           locations: split(locations),
           partners: split(partners),
         },
+        },
       }),
-    onSuccess: () => void query.refetch(),
+    onSuccess: (resultat) => {
+      if (resultat.enFile) Alert.alert(t('ui.profilOrganisation'), ENREGISTRE_HORS_LIGNE);
+      else void query.refetch();
+    },
   });
 
   const org = query.data;

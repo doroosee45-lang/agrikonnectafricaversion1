@@ -12,11 +12,11 @@ import * as productionsService from '../src/modules/productions/productions.serv
 import * as cooperativesService from '../src/modules/cooperatives/cooperatives.service.js';
 import * as publicService from '../src/modules/public/public.service.js';
 import * as verificationService from '../src/modules/verification/verification.service.js';
-import * as transportService from '../src/modules/transport/transport.service.js';
-import * as iotService from '../src/modules/iot/iot.service.js';
-import * as investorsService from '../src/modules/investors/investors.service.js';
 import * as fxService from '../src/modules/countries/fx.service.js';
 import * as usersService from '../src/modules/users/users.service.js';
+
+// Périmètre V1 : les tests TRA-03 (transport V2), IOT-01/02 (IoT V4) et INV-02 (investisseurs V4)
+// visaient des modules retirés de la V1 ; ils sont sortis de la suite.
 
 /**
  * Preuves d'acceptation V1 → V5 — seconde série.
@@ -293,32 +293,6 @@ test('VER-01 : une seconde demande de vérification en attente est refusée', as
 
 // ─── TRA ───────────────────────────────────────────────────────────────────
 
-test('TRA-03 : la preuve de livraison est réservée au transporteur assigné', async () => {
-  const { restore } = await withFakePrisma(
-    prisma,
-    baseStore({
-      transportRequest: [
-        { id: 'trp_1', requesterOrgId: ORG, transporterOrgId: OTHER, status: 'IN_TRANSIT' },
-      ],
-    }),
-  );
-  try {
-    await expectStatus(
-      transportService.proofOfDelivery(
-        'trp_1',
-        { photos: ['https://cdn.example/pod.jpg'], receiverName: 'Awa' },
-        reqAs(),
-      ),
-      403,
-      /transporteur assigné/,
-    );
-  } finally {
-    restore();
-  }
-});
-
-// ─── NOTIF ─────────────────────────────────────────────────────────────────
-
 test('NOTIF-03 : un canal désactivé par l’utilisateur ne reçoit rien', async () => {
   const { fake, restore } = await withFakePrisma(
     prisma,
@@ -361,70 +335,6 @@ test('NOTIF-01 : une notification est créée sur un canal activé, avec sa pré
 });
 
 // ─── IOT ───────────────────────────────────────────────────────────────────
-
-test('IOT-01 : la clé d’appareil est affichée une fois et stockée hachée', async () => {
-  const { fake, restore } = await withFakePrisma(prisma, baseStore({ iotDevice: [], plot: [] }));
-  try {
-    const result = await iotService.register({ label: 'Sonde A', thresholds: { soilMoisture: 20 } }, reqAs());
-
-    assert.match(result.deviceKey, /^iot_/);
-    assert.match(result.warning, /une seule fois/i);
-
-    const stored = fake._store.iotDevice[0];
-    assert.equal(stored.keyHash.length, 64, 'empreinte SHA-256');
-    assert.ok(!JSON.stringify(stored).includes(result.deviceKey), 'la clé en clair n’est pas persistée');
-  } finally {
-    restore();
-  }
-});
-
-test('IOT-02 : un appareil présenté avec une mauvaise clé est rejeté', async () => {
-  const { restore } = await withFakePrisma(
-    prisma,
-    baseStore({ iotDevice: [], sensorReading: [] }),
-  );
-  try {
-    await expectStatus(
-      iotService.ingest({ deviceKey: 'iot_inconnue', readings: [{ metric: 'soilMoisture', value: 20, at: new Date() }] }, { headers: {} }),
-      401,
-      /invalide/,
-    );
-  } finally {
-    restore();
-  }
-});
-
-// ─── INV ───────────────────────────────────────────────────────────────────
-
-test('INV-02 : un investisseur non vérifié n’accède pas aux données d’investissement', async () => {
-  const { restore } = await withFakePrisma(
-    prisma,
-    baseStore({
-      investorProfile: [{ id: 'ip_1', userId: 'user_1', verifiedAt: null, mfaEnabled: false }],
-    }),
-  );
-  try {
-    await expectStatus(investorsService.assertInvestorReady('user_1'), 403, /non vérifié/);
-  } finally {
-    restore();
-  }
-});
-
-test('INV-02 : la MFA est exigée même pour un investisseur vérifié', async () => {
-  const { restore } = await withFakePrisma(
-    prisma,
-    baseStore({
-      investorProfile: [{ id: 'ip_1', userId: 'user_1', verifiedAt: new Date(), mfaEnabled: false }],
-    }),
-  );
-  try {
-    await expectStatus(investorsService.assertInvestorReady('user_1'), 403, /multifacteur/);
-  } finally {
-    restore();
-  }
-});
-
-// ─── FX ────────────────────────────────────────────────────────────────────
 
 test('FX-01 : un taux nul ou négatif est refusé', async () => {
   const { restore } = await withFakePrisma(prisma, baseStore({ fxRate: [] }));

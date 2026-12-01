@@ -8,7 +8,9 @@ import { SUPPORTED_LOCALES, useI18n } from '@/i18n';
 import { authApi, notificationApi } from '@/services/api/endpoints';
 import type { NotificationPreference } from '@/services/api/types';
 import { queryKeys } from '@/services/query';
+import { EtatPush } from '@/components/settings/EtatPush';
 import { useAuthStore } from '@/store/auth';
+import { useDeconnexionSure } from '@/components/settings/useDeconnexionSure';
 import { COLORS } from '@/theme/colors';
 import { SPACING } from '@/theme/space';
 
@@ -75,10 +77,9 @@ export function PersonalSettings({ profileRoute }: { profileRoute: string }) {
     },
   });
 
-  const logoutMutation = useMutation({
-    mutationFn: logout,
-    onSuccess: () => router.replace('/auth/login'),
-  });
+  // Saisies hors ligne pas encore arrivées : la déconnexion les efface (elles
+  // appartiennent au compte) → dernier essai d'envoi, puis avertissement (hook partagé avec le Profil).
+  const deconnexion = useDeconnexionSure();
 
   const exportData = useMutation({
     mutationFn: () => authApi.exportData().then((result) => result.data),
@@ -125,7 +126,7 @@ export function PersonalSettings({ profileRoute }: { profileRoute: string }) {
     password.error ??
     exportData.error ??
     remove.error ??
-    logoutMutation.error ??
+    deconnexion.erreur ??
     permissions.error;
 
   return (
@@ -174,12 +175,6 @@ export function PersonalSettings({ profileRoute }: { profileRoute: string }) {
             }
           />
         </View>
-        <Button
-          label={label(locale, 'Consentement SMS', 'SMS consent')}
-          variant="outline"
-          size="sm"
-          onPress={() => router.push('/notifications/sms-consent')}
-        />
       </Card>
 
       <Card tone="white">
@@ -198,6 +193,7 @@ export function PersonalSettings({ profileRoute }: { profileRoute: string }) {
           variant="outline"
           onPress={() => router.push('/notifications/preferences')}
         />
+        <EtatPush />
       </Card>
 
       <Card tone="white">
@@ -284,8 +280,8 @@ export function PersonalSettings({ profileRoute }: { profileRoute: string }) {
         <Button
           label={t('auth.logout')}
           variant="outline"
-          loading={logoutMutation.isPending}
-          onPress={() => logoutMutation.mutate()}
+          loading={deconnexion.enCours}
+          onPress={() => void deconnexion.demander()}
         />
       </Card>
 

@@ -162,10 +162,30 @@ export function resolveActiveContext(
   return { organizationId: meilleure.id, roles: [...(meilleure.roles ?? [])] };
 }
 
+/**
+ * Rôles dotés d'un PROFIL PROFESSIONNEL (fonction, domaine, expertise, services,
+ * zones, certifications) — même liste que le Mobile (apps/Mobile/src/lib/redirects.ts).
+ * Le Backend l'enregistre (PATCH /me, `professionalProfile`) et l'exige dans la
+ * complétude de l'agronome : sans formulaire Web, ce dossier ne pouvait pas
+ * atteindre 100 % sur le Web.
+ */
+export const ROLES_PROFIL_PROFESSIONNEL: readonly string[] = [
+  'AGRONOMIST',
+  'LAB_PARTNER',
+  'BUYER',
+  'SUPPLIER',
+  'TRANSPORTER',
+  'COOPERATIVE_ADMIN',
+  'COOPERATIVE_MEMBER',
+  'AGRICULTURAL_COMPANY',
+];
+export const aProfilProfessionnel = (roles: readonly string[]) =>
+  roles.some((role) => ROLES_PROFIL_PROFESSIONNEL.includes(role));
+
 /** Destination de profil propre au contexte actif, avec repli compatible. */
 export function getProfileRoute(user: UserLike | null, activeOrganizationId?: string | null): string {
   const roles = resolveActiveContext(user, activeOrganizationId).roles;
-  if (roles.includes('INVESTOR')) return '/investment/profile';
+  // INVESTOR : /investment/* n'existe pas en V1 (aucune page, aucune API) → profil de l'espace membre.
   if (roles.some((role) => ['COOPERATIVE_ADMIN', 'COOPERATIVE_MEMBER', 'AGRICULTURAL_COMPANY'].includes(role))) {
     return '/organization/profile';
   }

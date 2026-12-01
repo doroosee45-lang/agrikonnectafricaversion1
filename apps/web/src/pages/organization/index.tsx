@@ -122,7 +122,7 @@ export default function OrganizationHome() {
           rightLabel: t('ui.offreGroupee'),
           progressPct: status === 'CONFIRMED' ? 100 : 55,
           icon: 'layers',
-          href: '/organization/group-sales',
+          // Ventes groupées : aucune page V1 (lien retiré).
         };
       });
     }
@@ -215,7 +215,7 @@ export default function OrganizationHome() {
                   badgeSubtext: t('ui.groupees'),
                   tone: 'amber',
                   icon: 'box',
-                  href: '/organization/collection',
+                  href: '/organization/production',
                 },
                 {
                   id: 'orgs',
@@ -226,7 +226,7 @@ export default function OrganizationHome() {
                   badgeSubtext: 'active',
                   tone: 'green',
                   icon: 'shield',
-                  href: '/organization/governance',
+                  href: '/organization/profile',
                 },
               ]}
             />
@@ -259,7 +259,7 @@ export default function OrganizationHome() {
               <HorizonTrackListCard
                 title={groupOffers.length > 0 ? t('ui.ventesGroupeesEnCours') : t('ui.structuresRattachees')}
                 items={trackItems}
-                viewAllHref={groupOffers.length > 0 ? '/organization/group-sales' : '/organization/profile'}
+                viewAllHref="/organization/profile"
                 emptyMessage={t('ui.aucuneVenteGroupeeEnregistree')}
               />
 
@@ -288,7 +288,7 @@ export default function OrganizationHome() {
                     label: t('ui.culturesConsolidees'),
                     bars: [28, 48, 66, byCrop.length > 0 ? 82 : 18],
                     tone: 'amber',
-                    href: '/organization/collection',
+                    href: '/organization/production',
                   },
                   {
                     id: 'm-offers',
@@ -296,7 +296,7 @@ export default function OrganizationHome() {
                     label: t('ui.offresGroupees'),
                     bars: [25, 44, 60, groupOffers.length > 0 ? 80 : 18],
                     tone: 'green',
-                    href: '/organization/group-sales',
+                    // Ventes groupées : aucune page V1 (lien retiré).
                   },
                 ]}
               />

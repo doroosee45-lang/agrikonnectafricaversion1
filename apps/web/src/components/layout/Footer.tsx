@@ -15,14 +15,9 @@ const FOOTER_COLUMNS = [
       { get label() { return tr('ui.carteAgricole'); }, href: '/public/map' },
     ],
   },
-  {
-    get title() { return tr('ui.donnees'); },
-    links: [
-      { get label() { return tr('ui.catalogueDeDonnees'); }, href: '/public/data' },
-      { get label() { return tr('ui.tracabiliteDUnLot'); }, href: '/public/lots/demo' },
-      { get label() { return tr('ui.agricultureParPays'); }, href: '/public/agriculture/CD' },
-    ],
-  },
+  // Colonne « Données » retirée (stabilisation V1) : catalogue de données (V4) et traçabilité
+  // d'un lot (V3) n'ont aucune route ; « Agriculture par pays » appelle `/insights` (absent du
+  // Core API V1, 404). Aucun de ces liens n'aboutissait.
   {
     get title() { return tr('ui.reseau'); },
     links: [
@@ -31,7 +26,6 @@ const FOOTER_COLUMNS = [
       { get label() { return tr('ui.cooperatives'); }, href: '/public/cooperatives' },
       { get label() { return tr('ui.choisirUnPaysEtUneLangue'); }, href: '/public/country-language' },
       { get label() { return tr('ui.informationsLegales'); }, href: '/public/legal' },
-      { get label() { return tr('ui.paysEtCultures'); }, href: '/public/agriculture/CD' },
     ],
   },
   {

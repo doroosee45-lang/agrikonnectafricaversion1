@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Stack, useRouter, useSegments } from 'expo-router';
@@ -15,8 +16,10 @@ import { useAppFonts } from '@/theme/typography';
 import { queryClient } from '@/services/query';
 import { realtime } from '@/services/realtime';
 import { offlineSyncEngine } from '@/services/OfflineSyncEngine';
+import { brancherReseau, persisterCache, restaurerCache } from '@/services/cacheHorsLigne';
 import { useAuthStore } from '@/store/auth';
 import { useLocaleSync } from '@/hooks/useLocaleSync';
+import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { CallOverlay } from '@/features/calls/CallOverlay';
 import { RolePersistentNav } from '@/components/app/RolePersistentNav';
 
@@ -50,10 +53,32 @@ export default function RootLayout() {
     void initAuth();
   }, [hydrateLocale, initAuth]);
 
+  // Hors ligne : réseau réel (NetInfo) pour React Query, cache restauré puis
+  // enregistré sur l'appareil (tableaux de bord et listes consultables sans réseau).
+  useEffect(() => {
+    const debrancher = brancherReseau();
+    let arreter: (() => void) | undefined;
+    void restaurerCache(queryClient).finally(() => {
+      arreter = persisterCache(queryClient);
+    });
+    return () => {
+      debrancher();
+      arreter?.();
+    };
+  }, []);
+
   // Le temps réel n'a de sens qu'avec une session (le serveur refuse l'anonyme).
   useEffect(() => {
     if (status === 'authenticated') realtime.connect();
     else realtime.disconnect();
+  }, [status]);
+
+  // Synchronisation hors ligne : le moteur n'était JAMAIS démarré (aucun appel à
+  // start()) → pas d'écoute du réseau, pas de renvoi automatique au retour de
+  // la connexion. Démarré avec la session, arrêté à la déconnexion.
+  useEffect(() => {
+    if (status === 'authenticated') offlineSyncEngine.start();
+    else if (status === 'anonymous') offlineSyncEngine.stop();
   }, [status]);
 
   // La langue est relue avant le premier écran : pas de bascule visible fr → en.
@@ -70,10 +95,13 @@ export default function RootLayout() {
   return (
     <AppErrorBoundary>
       <GestureHandlerRootView style={styles.root}>
+      {/* Clavier : insets réels en mode edge-to-edge (Android 15+/Expo 58), où la fenêtre n'est plus redimensionnée. */}
+      <KeyboardProvider>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <StatusBar style="dark" />
           <SessionGate />
+          <PushNotificationsGate />
           <Stack
             screenOptions={{
               headerShown: false,
@@ -88,6 +116,7 @@ export default function RootLayout() {
           <CallOverlay />
         </QueryClientProvider>
       </SafeAreaProvider>
+      </KeyboardProvider>
       </GestureHandlerRootView>
     </AppErrorBoundary>
   );
@@ -144,6 +173,12 @@ function SessionGate() {
     }
   }, [segments, status, router]);
 
+  return null;
+}
+
+/** Notifications push FCM : monté dans l'arbre du routeur (navigation au clic). */
+function PushNotificationsGate() {
+  usePushNotifications();
   return null;
 }
 

@@ -20,3 +20,4 @@ export * from './HeroBackground';
 export * from './MapPreview';
 export * from './Progress';
 export * from './HorizonMobile';
+export * from './HorizonGeoMobile';

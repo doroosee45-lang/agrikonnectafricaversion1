@@ -546,6 +546,8 @@ test('COOP-05 : la vue d’ensemble n’agrège que les membres consentants', as
       cooperative: [{ id: 'coop_1', organizationId: ORG, deletedAt: null }],
       cooperativeMember: [{ id: 'm1', cooperativeId: 'coop_1', memberUserId: 'user_a', status: 'ACTIVE', consentScopes: ['profile', 'productions'] }],
       membership: [{ id: 'ms1', userId: 'user_a', organizationId: 'org_member', status: 'ACTIVE' }],
+      // Données du membre = son organisation INDIVIDUELLE (CDC D2) — stabilisation V1.
+      organization: [{ id: 'org_member', type: 'INDIVIDUAL', deletedAt: null }],
       farm: [{ id: 'farm_m', organizationId: 'org_member', deletedAt: null }],
       plot: [{ id: 'plot_m', organizationId: 'org_member', farmId: 'farm_m', deletedAt: null }],
     }),
@@ -1165,9 +1167,15 @@ test('SEC-12 : l’idempotence est appliquée par un middleware dédié', async 
   const app = createApp();
   const { base, close } = await listen(app);
   try {
-    // La route de commande est protégée : sans jeton, elle refuse avant tout effet.
+    /*
+     * Stabilisation V1 : ce middleware protège les commandes, le stock et les
+     * analyses IA — tous V2 et au-delà. Aucune route V1 ne le monte ; les
+     * créations hors ligne V1 sont idempotentes par identifiant client
+     * (`resolveId`). Le test vérifiait `POST /orders`, qui n'est pas monté en V1 :
+     * on fige désormais ce fait au lieu de le masquer.
+     */
     const response = await fetch(`${base}/api/v1/orders`, { method: 'POST' });
-    assert.ok([401, 403].includes(response.status));
+    assert.equal(response.status, 404, 'module commandes (V2) non monté en V1');
   } finally {
     await close();
   }
@@ -1236,7 +1244,12 @@ test('NFR-05 : les journaux portent un horodatage et un niveau exploitables', as
 test('NFR-06 : les tâches planifiées exposent leur état de supervision', async () => {
   const before = schedulerStatus();
   assert.ok(Array.isArray(before.jobs));
-  assert.ok(before.jobs.length >= 6, 'toutes les tâches sont décrites');
+  // Périmètre V1 : exactement les tâches des modules V1 (les modules gelés n'en planifient aucune).
+  assert.deepEqual(
+    before.jobs.map((job) => job.name).sort(),
+    ['calls.expireRinging', 'idempotency.purge', 'notifications.purge'],
+    'toutes les tâches V1 sont décrites, aucune tâche hors V1',
+  );
   assert.equal(typeof before.enabled, 'boolean');
   assert.equal(typeof before.scheduled, 'number', 'nombre de tâches planifiées exposé');
   for (const job of before.jobs) {
@@ -1246,7 +1259,8 @@ test('NFR-06 : les tâches planifiées exposent leur état de supervision', asyn
   }
 
   const started = startScheduler({ initialDelayMs: 60_000 });
-  assert.equal(started.jobs.length, before.jobs.length);
+  // `jobs` n'est renvoyé que si le planificateur démarre (JOBS_ENABLED ≠ false).
+  if (started.started) assert.equal(started.jobs.length, before.jobs.length);
   const after = schedulerStatus();
   if (started.started) assert.equal(after.scheduled, before.jobs.length);
   else assert.equal(started.reason, 'JOBS_ENABLED=false');

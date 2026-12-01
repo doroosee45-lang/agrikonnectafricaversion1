@@ -18,6 +18,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { startHarness } from './support/harness.mjs';
+import { codeFrais } from './support/codeMfa.mjs';
 
 let h;
 let currentCode;
@@ -66,14 +67,14 @@ const activerMfa = async (token) => {
   const secret = setup.body.data.secret;
   const confirme = await h.request('POST', '/auth/mfa/confirm', {
     token,
-    body: { code: currentCode(secret) },
+    body: { code: await codeFrais(secret) },
   });
   assert.equal(confirme.status, 200, `confirm : ${JSON.stringify(confirme.body)}`);
   return secret;
 };
 
 const jetonSuper = async () => {
-  const connexion = await login(SUPER_EMAIL, { mfaCode: currentCode(comptes.super.secret) });
+  const connexion = await login(SUPER_EMAIL, { mfaCode: await codeFrais(comptes.super.secret) });
   assert.equal(connexion.status, 200, `connexion super : ${JSON.stringify(connexion.body)}`);
   return connexion.body.data.session.accessToken;
 };
@@ -126,8 +127,12 @@ test('AC-M5 : /admin/monitoring/services reflète le rapport de démarrage', asy
   );
 
   const noms = etat.services.map((f) => f.service);
-  for (const attendu of ['sms', 'email', 'satellite', 'geoai']) {
+  for (const attendu of ['sms', 'email']) {
     assert.ok(noms.includes(attendu), `service « ${attendu} » dans l'écran`);
+  }
+  // Périmètre V1 : aucun service du Bloc 2 n'est annoncé dans la supervision.
+  for (const horsV1 of ['satellite', 'capteurs', 'geospatial', 'geoai']) {
+    assert.ok(!noms.includes(horsV1), `service hors V1 « ${horsV1} » absent de l'écran`);
   }
   assert.equal(etat.summary.total, etat.services.length);
   for (const f of etat.services) {

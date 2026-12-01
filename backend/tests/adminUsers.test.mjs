@@ -29,7 +29,9 @@ import { prisma } from '../src/config/prisma.js';
 import * as service from '../src/modules/admin/admin.service.js';
 import { grantRoleSchema } from '../src/modules/admin/admin.schema.js';
 import { withFakePrisma } from './helpers/fakePrisma.mjs';
-import { setup, confirm, currentCode } from '../src/modules/auth/mfa.service.js';
+import { setup, confirm } from '../src/modules/auth/mfa.service.js';
+// R-04 (D1) : anti-rejeu strict — chaque saisie MFA demande un code d'un pas strictement postérieur.
+import { codeFrais } from './e2e/support/codeMfa.mjs';
 import { PERMISSIONS, GOVERNANCE_ROLES } from '../src/shared/permissions.js';
 
 /** Alias local : le constructeur de filtres est exporté par le service (pur). */
@@ -77,7 +79,7 @@ const requis = (user) => ({ user, headers: { 'user-agent': 'test-m2' }, ip: '127
 const activerMfa = async (userId, email) => {
   const req = requis({ id: userId, email, roles: ['SUPER_ADMIN'], profile: { id: userId, mfaEnabled: false } });
   const enrollement = await setup(req);
-  await confirm({ code: currentCode(enrollement.secret) }, req);
+  await confirm({ code: await codeFrais(enrollement.secret) }, req);
   return enrollement.secret;
 };
 
@@ -322,7 +324,7 @@ test('attribution MODERATOR : MFA réelle vérifiée, adhésion mise à jour, au
       'cible-1',
       {
         role: 'MODERATOR',
-        mfaCode: currentCode(secret),
+        mfaCode: await codeFrais(secret),
         reason: 'nomination test M2',
       },
       requis({ id: 'acteur-1', email: 'acteur-1@agrikonnect.test', roles: ['SUPER_ADMIN'] }),
@@ -364,7 +366,7 @@ test('attribution : rôle déjà porté → 409, et adhésion manquante créée 
     const reqActeur = requis({ id: 'acteur-1', email: 'acteur-1@agrikonnect.test', roles: ['SUPER_ADMIN'] });
 
     await assert.rejects(
-      () => service.grantRole('cible-1', { role: 'MODERATOR', mfaCode: currentCode(secret), reason: 'test' }, reqActeur),
+      async () => service.grantRole('cible-1', { role: 'MODERATOR', mfaCode: await codeFrais(secret), reason: 'test' }, reqActeur),
       /déjà attribué/,
     );
 
@@ -372,7 +374,7 @@ test('attribution : rôle déjà porté → 409, et adhésion manquante créée 
     fake._store.profile.push(profil('nouveau-1'));
     const role = await service.grantRole(
       'nouveau-1',
-      { role: 'VERIFIER', organizationId: ORG.id, mfaCode: currentCode(secret), reason: 'première nomination' },
+      { role: 'VERIFIER', organizationId: ORG.id, mfaCode: await codeFrais(secret), reason: 'première nomination' },
       reqActeur,
     );
     assert.deepEqual(role.roles, ['VERIFIER']);

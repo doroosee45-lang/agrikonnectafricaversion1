@@ -10,6 +10,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { startHarness } from './support/harness.mjs';
+import { codeFrais } from './support/codeMfa.mjs';
 
 const PASSWORD = 'Agrikonnect!2026';
 const SUPER = 'super-lot3@agrikonnect.test';
@@ -56,7 +57,7 @@ before(async () => {
   h.secretSuper = setup.body.data.secret;
   const confirme = await h.request('POST', '/auth/mfa/confirm', {
     token: session.accessToken,
-    body: { code: currentCode(h.secretSuper) },
+    body: { code: await codeFrais(h.secretSuper) },
   });
   assert.equal(confirme.status, 200, JSON.stringify(confirme.body));
 
@@ -68,7 +69,7 @@ after(async () => {
 });
 
 test('C-03 : connexion par l’API avec code → preuve de session → route de gouvernance ouverte', async () => {
-  const session = await connecter(SUPER, { mfaCode: currentCode(h.secretSuper) });
+  const session = await connecter(SUPER, { mfaCode: await codeFrais(h.secretSuper) });
   assert.ok(session.mfaProof, 'la connexion à second facteur délivre une preuve');
   const flags = await h.request('GET', '/admin/flags', { token: session.accessToken });
   assert.equal(flags.status, 200, JSON.stringify(flags.body));
@@ -82,7 +83,7 @@ test('C-03 : jeton obtenu directement auprès de Supabase → refusé, même pou
   assert.equal(refus.body.details?.stepUp, true);
 
   // La preuve d'une AUTRE session ne s'applique pas à ce jeton.
-  const autre = await connecter(SUPER, { mfaCode: currentCode(h.secretSuper) });
+  const autre = await connecter(SUPER, { mfaCode: await codeFrais(h.secretSuper) });
   const emprunt = await h.request('GET', '/admin/flags', { token: jeton, headers: { 'x-mfa-proof': autre.mfaProof } });
   assert.equal(emprunt.status, 403, 'une preuve ne se transfère pas d’une session à l’autre');
 });
@@ -91,7 +92,7 @@ test('C-03 : la session peut franchir le second facteur après coup (step-up)', 
   const jeton = await jetonDirectSupabase(SUPER);
   const verification = await h.request('POST', '/auth/mfa/verify', {
     token: jeton,
-    body: { code: currentCode(h.secretSuper) },
+    body: { code: await codeFrais(h.secretSuper) },
   });
   assert.equal(verification.status, 200, JSON.stringify(verification.body));
   assert.ok(verification.body.data.mfaProof);

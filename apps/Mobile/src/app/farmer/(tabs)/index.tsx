@@ -10,7 +10,9 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  MobileHorizonAreaCard,
   MobileHorizonDonutCard,
+  MobileHorizonGeoCard,
   MobileHorizonOverviewCard,
   MobileHorizonTrackCard,
   Screen,
@@ -20,7 +22,8 @@ import {
 import type { MobileHorizonTrack } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { formatNumber, formatRelative } from '@/lib/format';
-import { alertApi, authApi, dashboardApi, plotApi } from '@/services/api/endpoints';
+import { serieMensuelle, valeurTuile, type MarqueurCarte } from '@/lib/tableau-de-bord';
+import { authApi, dashboardApi, plotApi, productionApi } from '@/services/api/endpoints';
 import { queryKeys } from '@/services/query';
 import { COLORS } from '@/theme/colors';
 import { SPACING } from '@/theme/space';
@@ -31,24 +34,72 @@ export default function FarmerHome() {
 
   const me = useQuery({ queryKey: queryKeys.me, queryFn: () => authApi.me().then((r) => r.data) });
   const plots = useQuery({
-    queryKey: queryKeys.plots.list({ limit: 8 }),
-    queryFn: () => plotApi.list({ limit: 8 }).then((r) => r.data),
+    // Même volume que le Web (20 parcelles chargées, 12 marqueurs au plus sur la carte).
+    queryKey: queryKeys.plots.list({ limit: 20 }),
+    queryFn: () => plotApi.list({ limit: 20 }).then((r) => r.data),
   });
   const dashboard = useQuery({
     queryKey: queryKeys.dashboard.farmer,
     queryFn: () => dashboardApi.farmer().then((r) => r.data as Record<string, unknown>),
   });
-  const alertes = useQuery({
-    queryKey: queryKeys.alerts.list({ open: true, limit: 1, page: 1 }),
-    queryFn: () => alertApi.list({ open: true, limit: 1, page: 1 }).then((r) => r.data),
+  // Récoltes récentes — même source que le tableau de bord Web (productionApi.list).
+  const productions = useQuery({
+    queryKey: queryKeys.productions.list({ limit: 30 }),
+    queryFn: () => productionApi.list({ limit: 30 }).then((r) => r.data ?? []),
   });
+  // Alertes (V3) : aucune route `/alerts` dans le Core API V1 (404) — plus d'appel,
+  // plus de tuile « rien à signaler » fictive ni de lien vers l'écran V3 des alertes (miroir du Web).
 
   const counts = me.data?.counts;
-  const completenessPct = me.data?.completeness.percent ?? 0;
-  const alertesOuvertes = alertes.data?.openCount ?? 0;
   const items = plots.data ?? [];
   const tiles = ((dashboard.data ?? {}).tiles ?? {}) as Record<string, unknown>;
-  const totalAreaHa = Number(tiles.totalAreaHa ?? 0) || 0;
+  // Parité Web (tableau de bord producteur) : mêmes tuiles du même `GET /dashboard`.
+  // Chaque tuile est un objet `{ value, unit, source }` : `Number(tuile)` valait 0.
+  const totalAreaHa = valeurTuile(tiles.totalAreaHa);
+  const culturesEnPlace = valeurTuile(tiles.activeCrops);
+  const productionKg = valeurTuile(tiles.productionKg);
+  const vuesFiche = valeurTuile(tiles.profileViews);
+  // Complétude et exploitations : mêmes règles que l'anneau Web « Complétude & vérification ».
+  const criteres = me.data?.completeness?.criteria ?? [];
+  const criteresRemplis = criteres.filter((c) => c.done).length;
+  const totalCriteres = me.data?.completeness?.total ?? Math.max(1, criteres.length);
+  const fermes = (Array.isArray((dashboard.data ?? {}).farms) ? (dashboard.data as { farms: Array<Record<string, unknown>> }).farms : []) as Array<{
+    id: string;
+    name: string;
+    slug?: string | null;
+    countryCode?: string | null;
+    verificationStatus?: string | null;
+  }>;
+  const fermesVerifiees = fermes.filter((f) => f.verificationStatus === 'VERIFIED').length;
+  // Carte parcellaire : parcelles géolocalisées, sinon exploitations par pays (même calcul que le Web).
+  const marqueurs: MarqueurCarte[] = useMemo(
+    () =>
+      items.length > 0
+        ? items.slice(0, 12).map((p) => ({
+            id: p.id,
+            code: p.name.slice(0, 10).toUpperCase(),
+            label: `${p.name}${p.areaHa ? ` · ${p.areaHa} ha` : ''}`,
+            lat: p.latitude,
+            lng: p.longitude,
+            tone: p.status === 'ACTIVE' ? 'green' : p.status === 'FALLOW' ? 'amber' : 'blue',
+            onPress: () => router.push(`/farmer/plots/${p.id}` as never),
+          }))
+        : fermes.map((f) => ({
+            id: f.id,
+            code: (f.slug || f.name).slice(0, 10).toUpperCase(),
+            label: f.name,
+            countryCode: f.countryCode ?? 'CD',
+            tone: f.verificationStatus === 'VERIFIED' ? 'green' : 'amber',
+            onPress: () => router.push(`/farmer/farms/${f.id}` as never),
+          })),
+    [items, fermes],
+  );
+  // Historique des récoltes par mois : même calcul que le Web (date de récolte, sinon de saisie).
+  const serieRecoltes = useMemo(
+    () => serieMensuelle(productions.data ?? [], (p) => p.harvestedAt || p.createdAt),
+    [productions.data],
+  );
+  const criteresManquants = (me.data?.completeness?.criteria ?? []).filter((c) => !c.done);
 
   const plotTracks: MobileHorizonTrack[] = useMemo(
     () =>
@@ -65,6 +116,23 @@ export default function FarmerHome() {
         onPress: () => router.push(`/farmer/plots/${plot.id}` as never),
       })),
     [items, locale],
+  );
+
+  const recoltes: MobileHorizonTrack[] = useMemo(
+    () =>
+      (productions.data ?? []).slice(0, 4).map((prod) => ({
+        id: prod.id,
+        code: `REC-${prod.id.slice(0, 6).toUpperCase()}`,
+        subtitle: new Date(prod.harvestedAt).toLocaleDateString(locale),
+        statusLabel: prod.source === 'declared' ? t('ui.declaree') : t('ui.verifiee'),
+        tone: prod.source === 'declared' ? 'amber' : 'green',
+        leftCode: prod.season || t('ui.trackCodeSeason'),
+        rightCode: `${prod.quantity} ${prod.unit}`,
+        progressPct: prod.source === 'declared' ? 60 : 100,
+        icon: 'leaf-outline',
+        onPress: () => router.push('/farmer/productions'),
+      })),
+    [productions.data, locale, t],
   );
 
   return (
@@ -105,24 +173,51 @@ export default function FarmerHome() {
                   id: 'productions',
                   label: t('farmer.productions'),
                   value: formatNumber(counts?.productions ?? 0, locale),
-                  subtitle: t('ui.campagnesSaisies'),
-                  badge: t('ui.lotsQr'),
+                  subtitle: productionKg > 0 ? `${formatNumber(productionKg, locale)} kg` : t('ui.campagnesSaisies'),
+                  badge: t('ui.recoltes'),
                   tone: 'amber',
                   icon: 'leaf-outline',
                   onPress: () => router.push('/farmer/productions'),
                 },
                 {
-                  id: 'alerts',
-                  label: t('ui.alertesOuvertes'),
-                  value: formatNumber(alertesOuvertes, locale),
-                  subtitle: t('ui.suiviAgronomiqueSol'),
-                  badge: alertesOuvertes > 0 ? t('ui.aTraiter') : 'RAS',
-                  tone: alertesOuvertes > 0 ? 'red' : 'green',
-                  icon: 'notifications-outline',
-                  onPress: () => router.push('/farmer/alerts'),
+                  id: 'crops',
+                  label: locale === 'en' ? 'Crops in the field' : 'Cultures en place',
+                  value: formatNumber(culturesEnPlace, locale),
+                  subtitle: locale === 'en' ? 'Active rotations' : 'Assolements actifs',
+                  tone: 'green',
+                  icon: 'nutrition-outline',
+                  onPress: () => router.push('/farmer/plots'),
+                },
+                {
+                  id: 'views',
+                  label: locale === 'en' ? 'Public profile' : 'Fiche publique',
+                  value: formatNumber(vuesFiche, locale),
+                  subtitle: locale === 'en' ? 'Views' : 'Consultations',
+                  tone: 'blue',
+                  icon: 'globe-outline',
+                  onPress: () => router.push('/farmer/public-profile'),
                 },
               ]}
             />
+
+            {criteresManquants.length > 0 ? (
+              <Card tone="white" style={styles.actions}>
+                <Text preset="h3" color={COLORS.textPrimary}>{locale === 'en' ? 'Recommended next steps' : 'Prochaines étapes recommandées'}</Text>
+                {criteresManquants.slice(0, 5).map((critere) => (
+                  <View key={critere.key} style={styles.etape}>
+                    <View style={styles.puceEtape} />
+                    <Text preset="bodySm" color={COLORS.textPrimary} style={styles.flexEtape}>{critere.label}</Text>
+                  </View>
+                ))}
+                <Button
+                  label={locale === 'en' ? 'Complete my file' : 'Compléter mon dossier'}
+                  onPress={() => router.push('/farmer/verification')}
+                  variant="outline"
+                  size="sm"
+                  icon="shield-checkmark-outline"
+                />
+              </Card>
+            ) : null}
 
             <Card tone="white" style={styles.actions}>
               <Text preset="h3" color={COLORS.textPrimary}>{t('ui.operationsRapides')}</Text>
@@ -130,7 +225,6 @@ export default function FarmerHome() {
                 <Button label={t('farmer.newPlot')} onPress={() => router.push('/farmer/plots/create')} variant="primary" size="sm" icon="add" />
                 <Button label={t('ui.declarerRecolte')} onPress={() => router.push('/farmer/productions')} variant="outline" size="sm" icon="leaf-outline" />
                 <Button label={t('ui.diagnosticSol')} onPress={() => router.push('/farmer/soil')} variant="outline" size="sm" icon="flask-outline" />
-                <Button label={t('ui.rendementsReels')} onPress={() => router.push('/farmer/season-feedback')} variant="ghost" size="sm" icon="stats-chart-outline" />
               </View>
             </Card>
 
@@ -152,15 +246,40 @@ export default function FarmerHome() {
               />
             )}
 
+            <MobileHorizonTrackCard
+              title={t('ui.recoltes')}
+              items={recoltes}
+              emptyMessage={t('ui.aucuneRecolte')}
+            />
+
+            <MobileHorizonAreaCard
+              title={t('ui.historiqueDesRecoltesParMois')}
+              seriesLabel={t('ui.recoltesSaisies')}
+              points={serieRecoltes}
+              emptyMessage={t('ui.aucuneRecolteHorodateePourLeMoment')}
+            />
+
+            <MobileHorizonGeoCard
+              title={t('ui.carteParcellaireExploitations')}
+              markers={marqueurs}
+              emptyMessage={t('ui.aucuneParcelleEnregistreeCreezUneParcelle')}
+              legend={[
+                { label: t('ui.parcellesActives'), tone: 'green', count: items.filter((p) => p.status === 'ACTIVE').length || items.length },
+                { label: t('ui.exploitations'), tone: 'blue', count: fermes.length },
+                { label: t('ui.jachereAttente'), tone: 'amber', count: items.filter((p) => p.status !== 'ACTIVE').length },
+              ]}
+            />
+
+            {/* Anneau = Web « Complétude & vérification » : il décompose la COMPLÉTUDE (critères),
+                et non plus des compteurs (exploitations, parcelles, récoltes) sous un total en %. */}
             <MobileHorizonDonutCard
-              title={t('ui.completudeDuDossierProducteur')}
-              totalValue={`${Math.round(completenessPct)}%`}
-              totalLabel={t('ui.completude_2d727')}
+              title={t('ui.completudeVerification')}
+              totalValue={`${criteresRemplis}/${totalCriteres}`}
+              totalLabel={t('ui.criteresValides')}
               segments={[
-                { label: t('ui.exploitations'), value: counts?.farms ?? 0, tone: 'green' },
-                { label: t('ui.parcelles'), value: counts?.plots ?? 0, tone: 'blue' },
-                { label: t('ui.recoltes'), value: counts?.productions ?? 0, tone: 'amber' },
-                { label: t('ui.alertesOuvertes'), value: alertesOuvertes, tone: 'red' },
+                { label: t('ui.criteresRemplis'), value: criteresRemplis, tone: 'green' },
+                { label: t('ui.exploitationsVerifiees'), value: fermesVerifiees, tone: 'blue' },
+                { label: t('ui.criteresManquants'), value: Math.max(0, totalCriteres - criteresRemplis), tone: 'amber' },
               ]}
             />
           </>
@@ -174,4 +293,7 @@ const styles = StyleSheet.create({
   section: { paddingTop: SPACING.sm, paddingBottom: SPACING.xxl, gap: SPACING.md },
   actions: { gap: SPACING.sm },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  etape: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  puceEtape: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.warning },
+  flexEtape: { flex: 1 },
 });

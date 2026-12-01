@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { Alert, StyleSheet, Switch, View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 
 import { FarmerHeader } from '@/components/farmer/FarmerHeader';
 import { AuthGate, Button, Card, Chip, ErrorState, Input, Screen, Section, Text, TextArea } from '@/components/ui';
-import { authApi } from '@/services/api/endpoints';
+import { ecrireOuMettreEnFile, ENREGISTRE_HORS_LIGNE } from '@/services/ecrituresHorsLigne';
+import { queryKeys } from '@/services/query';
 import { useAuthStore } from '@/store/auth';
 import { COLORS } from '@/theme/colors';
 import { SPACING } from '@/theme/space';
@@ -39,9 +40,17 @@ export default function FarmerProfile() {
   const [publicProfile, setPublicProfile] = useState(professional.publicProfile ?? false);
   const [error, setError] = useState<unknown>(null);
 
+  // Hors ligne : la modification est gardée sur le téléphone ; au rejeu, elle est
+  // retenue en conflit si ces champs ont été modifiés ailleurs entre-temps.
   const save = useMutation({
     mutationFn: () =>
-      authApi.updateMe({
+      ecrireOuMettreEnFile({
+        methode: 'PATCH',
+        url: '/me',
+        libelle: t('ui.monProfil'),
+        invalider: [queryKeys.me as unknown as string[]],
+        garde: { url: '/me', extraire: 'user', base: me },
+        corps: {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         ...(phone.trim() ? { phone: phone.trim() } : {}),
@@ -62,10 +71,12 @@ export default function FarmerProfile() {
           publicProfile,
           publicFields: ['identity', 'biography', 'services', 'certifications', 'zones', 'portfolio'],
         },
+        },
       }),
-    onSuccess: () => {
+    onSuccess: (resultat) => {
       setError(null);
-      void refreshProfile();
+      if (resultat.enFile) Alert.alert(t('ui.monProfil'), ENREGISTRE_HORS_LIGNE);
+      else void refreshProfile();
     },
     onError: setError,
   });

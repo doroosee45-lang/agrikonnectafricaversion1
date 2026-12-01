@@ -2,6 +2,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { startHarness } from './support/harness.mjs';
+import { codeFrais } from './support/codeMfa.mjs';
 
 /**
  * Recette de bout en bout — **base réelle** — canaux, MFA, QR public, appels
@@ -78,8 +79,7 @@ test('E2E NFR-01 : MFA TOTP réelle — enrôlement, exigence à la connexion, c
   const wrong = await h.request('POST', '/auth/mfa/confirm', { token, body: { code: '000000' } });
   assert.ok([401, 422].includes(wrong.status), `code faux refusé (${wrong.status})`);
 
-  const { currentCode } = await import('../../src/modules/auth/mfa.service.js');
-  const confirmed = await h.request('POST', '/auth/mfa/confirm', { token, body: { code: currentCode(secret) } });
+  const confirmed = await h.request('POST', '/auth/mfa/confirm', { token, body: { code: await codeFrais(secret) } });
   assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
   assert.equal(confirmed.body.data.mfaEnabled, true);
   assert.equal(confirmed.body.data.backupCodes.length, 8, 'huit codes de secours à usage unique');
@@ -95,7 +95,7 @@ test('E2E NFR-01 : MFA TOTP réelle — enrôlement, exigence à la connexion, c
   assert.match(withoutCode.body.message, /double authentification/i, 'MFA exigée signalée');
 
   // Code TOTP courant : session délivrée.
-  const withCode = await connect('mfa@agrikonnect.test', currentCode(secret));
+  const withCode = await connect('mfa@agrikonnect.test', await codeFrais(secret));
   assert.equal(withCode.status, 200, JSON.stringify(withCode.body));
 
   // Un code de secours fonctionne une seule fois.

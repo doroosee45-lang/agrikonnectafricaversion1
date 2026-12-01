@@ -11,6 +11,23 @@ import { centroidOf, isValidCoordinate, polygonAreaHa } from '../../shared/geo.j
 import { paginationArgs, orderBy, textFilter } from '../../shared/pagination.js';
 import { assertOwnership } from '../../middleware/tenant.js';
 import { audit } from '../../shared/audit.js';
+import { withTransaction } from '../../shared/transaction.js';
+import { DOMAIN_EVENTS, publishDomainEvent } from '../../shared/domainEvents.js';
+import { plotCode } from '../../shared/traceCodes.js';
+
+/** Champs non personnels transmis aux Blocs 2/3 dans les événements de parcelle. */
+const plotEventPayload = (plot) => ({
+  code: plot.code,
+  farmId: plot.farmId,
+  geometryType: plot.geometryType,
+  areaHa: plot.areaHa,
+  latitude: plot.latitude,
+  longitude: plot.longitude,
+  status: plot.status,
+  currentCropId: plot.currentCropId,
+  province: plot.province,
+  version: plot.version,
+});
 
 /** Vérifie que l'exploitation parente appartient bien au tenant. */
 const assertFarm = async (farmId, organizationId) => {
@@ -49,6 +66,13 @@ const assertPointInCountry = async (lat, lng, countryCode) => {
   }
 
   return { checked: true, inside: true };
+};
+
+/** Culture courante : doit exister au référentiel (sinon 400 explicite plutôt qu'une 500 de clé étrangère). */
+const assertCrop = async (cropId) => {
+  if (!cropId) return;
+  const crop = await prisma.crop.findFirst({ where: { id: cropId, deletedAt: null }, select: { id: true } });
+  if (!crop) throw ApiError.badRequest('Culture inconnue dans le référentiel');
 };
 
 const geometryBounds = (geometry) => {
@@ -114,8 +138,10 @@ export const getOne = async (id, req) => {
   return assertOwnership(plot, req.tenant.organizationId, 'Parcelle');
 };
 
-export const create = async (payload, req) => {
+/** `db` : client Prisma, transactionnel quand l'opération est idempotente (`middleware/idempotency.js`). */
+export const create = async (payload, req, db = prisma) => {
   const farm = await assertFarm(payload.farmId, req.tenant.organizationId);
+  await assertCrop(payload.currentCropId);
 
   const bounds = geometryBounds(payload.geometry);
   if (!bounds.valid) throw ApiError.badRequest('Géométrie invalide ou coordonnées hors bornes');
@@ -130,11 +156,15 @@ export const create = async (payload, req) => {
   // PLOT-02 : superficie calculée depuis le polygone si non fournie
   const areaHa = payload.areaHa ?? bounds.areaHa ?? null;
 
-  const plot = await prisma.plot.create({
+  const plot = await db.plot.create({
     data: {
       id: resolveId(payload.id),
+      code: plotCode(farm.countryCode),
       organizationId: req.tenant.organizationId,
       farmId: payload.farmId,
+      // V10 — copie territoriale de l'exploitation (filtrage multi-pays sans jointure)
+      countryCode: farm.countryCode,
+      province: farm.province ?? null,
       name: payload.name,
       areaHa,
       geometryType: payload.geometry.type === 'Polygon' ? 'POLYGON' : 'POINT',
@@ -150,12 +180,24 @@ export const create = async (payload, req) => {
   });
 
   await audit({
+    db,
     actorId: req.user.id,
     action: 'plot.create',
     resource: 'plots',
     resourceId: plot.id,
     req,
-    newValue: { name: plot.name, farmId: plot.farmId, areaHa, countryCheck },
+    newValue: { name: plot.name, code: plot.code, farmId: plot.farmId, areaHa, countryCheck },
+  });
+
+  await publishDomainEvent({
+    db,
+    type: DOMAIN_EVENTS.PLOT_CREATED,
+    aggregateType: 'plot',
+    aggregateId: plot.id,
+    organizationId: plot.organizationId,
+    countryCode: plot.countryCode,
+    actorId: req.user.id,
+    payload: plotEventPayload(plot),
   });
 
   return {
@@ -175,8 +217,14 @@ export const update = async (id, payload, req) => {
   if (payload.farmId && payload.farmId !== existing.farmId) {
     await assertFarm(payload.farmId, req.tenant.organizationId);
   }
+  if (payload.currentCropId) await assertCrop(payload.currentCropId);
 
   const farm = await prisma.farm.findUnique({ where: { id: payload.farmId ?? existing.farmId } });
+  // Changement d'exploitation : la copie territoriale suit l'exploitation de rattachement.
+  const territory =
+    payload.farmId && payload.farmId !== existing.farmId
+      ? { countryCode: farm?.countryCode ?? null, province: farm?.province ?? null }
+      : {};
 
   let geo = {};
   if (payload.geometry) {
@@ -207,43 +255,87 @@ export const update = async (id, payload, req) => {
     );
   }
 
-  const plot = await prisma.plot.update({
-    where: { id },
-    data: { ...rest, ...geo, version: { increment: 1 } },
-  });
+  // NFR-03 — parcelle, audit(s) et événement : tout ou rien. Un bornage ne peut
+  // jamais être enregistré sans sa trace (ancienne géométrie) ni son événement.
+  return withTransaction(async (tx) => {
+    const plot = await tx.plot.update({
+      where: { id },
+      data: { ...rest, ...geo, ...territory, version: { increment: 1 } },
+    });
 
-  await audit({
-    actorId: req.user.id,
-    action: 'plot.update',
-    resource: 'plots',
-    resourceId: id,
-    req,
-    oldValue: { name: existing.name, status: existing.status },
-    newValue: payload,
-  });
+    await audit({
+      db: tx,
+      actorId: req.user.id,
+      action: 'plot.update',
+      resource: 'plots',
+      resourceId: id,
+      req,
+      oldValue: { name: existing.name, status: existing.status },
+      newValue: payload,
+    });
 
-  return plot;
+    // Bornage modifié (V9 : exigence d'audit du tracé) : ancienne géométrie conservée.
+    if (payload.geometry) {
+      await audit({
+        db: tx,
+        actorId: req.user.id,
+        action: 'plot.boundary.update',
+        resource: 'plots',
+        resourceId: id,
+        req,
+        oldValue: { geometry: existing.geometry, areaHa: existing.areaHa },
+        newValue: { geometry: plot.geometry, areaHa: plot.areaHa },
+      });
+    }
+
+    await publishDomainEvent({
+      db: tx,
+      type: payload.geometry ? DOMAIN_EVENTS.PLOT_BOUNDARY_CHANGED : DOMAIN_EVENTS.PLOT_UPDATED,
+      aggregateType: 'plot',
+      aggregateId: plot.id,
+      organizationId: plot.organizationId,
+      countryCode: plot.countryCode,
+      actorId: req.user.id,
+      payload: { ...plotEventPayload(plot), changedFields: Object.keys(payload).filter((k) => k !== 'version') },
+    });
+
+    return plot;
+  });
 };
 
 /** PLOT-04 : archivage logique, l'historique est conservé. */
 export const archive = async (id, req) => {
-  assertOwnership(
+  const existing = assertOwnership(
     await prisma.plot.findUnique({ where: { id } }),
     req.tenant.organizationId,
     'Parcelle',
   );
 
-  await prisma.plot.update({
-    where: { id },
-    data: { deletedAt: new Date(), version: { increment: 1 } },
-  });
+  await withTransaction(async (tx) => {
+    await tx.plot.update({
+      where: { id },
+      data: { deletedAt: new Date(), version: { increment: 1 } },
+    });
 
-  await audit({
-    actorId: req.user.id,
-    action: 'plot.archive',
-    resource: 'plots',
-    resourceId: id,
-    req,
+    await audit({
+      db: tx,
+      actorId: req.user.id,
+      action: 'plot.archive',
+      resource: 'plots',
+      resourceId: id,
+      req,
+    });
+
+    await publishDomainEvent({
+      db: tx,
+      type: DOMAIN_EVENTS.PLOT_ARCHIVED,
+      aggregateType: 'plot',
+      aggregateId: id,
+      organizationId: existing.organizationId,
+      countryCode: existing.countryCode,
+      actorId: req.user.id,
+      payload: { code: existing.code, farmId: existing.farmId },
+    });
   });
 
   return { archived: true };
@@ -286,7 +378,8 @@ export const listHistory = async (plotId, req) => {
   return { items, timeline };
 };
 
-export const addHistory = async (plotId, payload, req) => {
+/** `db` : client Prisma, transactionnel quand l'opération est idempotente (`middleware/idempotency.js`). */
+export const addHistory = async (plotId, payload, req, db = prisma) => {
   assertOwnership(
     await prisma.plot.findUnique({ where: { id: plotId } }),
     req.tenant.organizationId,
@@ -296,7 +389,7 @@ export const addHistory = async (plotId, payload, req) => {
   const crop = await prisma.crop.findFirst({ where: { id: payload.cropId, deletedAt: null } });
   if (!crop) throw ApiError.badRequest('Culture inconnue dans le référentiel');
 
-  const entry = await prisma.plotCropHistory.create({
+  const entry = await db.plotCropHistory.create({
     data: {
       id: resolveId(payload.id),
       organizationId: req.tenant.organizationId,
@@ -315,6 +408,7 @@ export const addHistory = async (plotId, payload, req) => {
   });
 
   await audit({
+    db,
     actorId: req.user.id,
     action: 'plot.history.create',
     resource: 'plot_crop_history',
@@ -338,20 +432,23 @@ export const updateHistory = async (plotId, historyId, payload, req) => {
     throw ApiError.notFound('Entrée d\'historique introuvable');
   }
 
-  const updated = await prisma.plotCropHistory.update({
-    where: { id: historyId },
-    data: { ...payload, version: { increment: 1 } },
-  });
+  return withTransaction(async (tx) => {
+    const updated = await tx.plotCropHistory.update({
+      where: { id: historyId },
+      data: { ...payload, version: { increment: 1 } },
+    });
 
-  await audit({
-    actorId: req.user.id,
-    action: 'plot.history.update',
-    resource: 'plot_crop_history',
-    resourceId: historyId,
-    req,
-    oldValue: { declaredYield: entry.declaredYield, notes: entry.notes },
-    newValue: payload,
-  });
+    await audit({
+      db: tx,
+      actorId: req.user.id,
+      action: 'plot.history.update',
+      resource: 'plot_crop_history',
+      resourceId: historyId,
+      req,
+      oldValue: { declaredYield: entry.declaredYield, notes: entry.notes },
+      newValue: payload,
+    });
 
-  return updated;
+    return updated;
+  });
 };

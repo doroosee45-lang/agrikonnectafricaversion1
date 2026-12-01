@@ -23,14 +23,23 @@ export const audit = async ({
   req = null,
   oldValue = null,
   newValue = null,
+  /** Client Prisma : transactionnel pour un audit atomique avec l'opération (idempotence). */
+  db = prisma,
 }) => {
+  /*
+   * TX1-RC4 — dans une transaction, l'échec de l'audit DOIT remonter : un
+   * INSERT en échec annule la transaction PostgreSQL, et l'avaler laisserait
+   * Prisma « valider » une transaction déjà annulée sans rien signaler.
+   * Hors transaction (`db === prisma`), l'audit reste non bloquant.
+   */
+  const strict = db !== prisma;
   try {
     const ip =
       req?.headers?.['x-forwarded-for']?.split(',')[0]?.trim() ??
       req?.ip ??
       null;
 
-    await prisma.auditLog.create({
+    await db.auditLog.create({
       data: {
         actorId,
         actingFor,
@@ -44,9 +53,10 @@ export const audit = async ({
       },
     });
   } catch (error) {
-    // L'audit ne doit jamais faire échouer l'action métier, mais l'échec
-    // doit être visible dans les logs d'exploitation.
+    // Hors transaction, l'audit ne doit jamais faire échouer l'action métier,
+    // mais l'échec doit être visible dans les logs d'exploitation.
     logger.error('Échec de l\'écriture du journal d\'audit :', error);
+    if (strict) throw error;
   }
 };
 

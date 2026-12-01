@@ -1,18 +1,21 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 
 import { AppHeader } from '@/components/app/AppHeader';
 import {
   AuthGate,
+  Button,
   ChipRow,
   ErrorState,
   FilterChip,
   LoadingState,
   MobileHorizonAreaCard,
   MobileHorizonDonutCard,
+  MobileHorizonGeoCard,
   MobileHorizonOverviewCard,
+  MobileHorizonTrackCard,
   Screen,
   Section,
   StatCard,
@@ -20,7 +23,8 @@ import {
 } from '@/components/ui';
 import { useI18n, tr } from '@/i18n';
 import { formatNumber } from '@/lib/format';
-import { adminApi, referenceApi } from '@/services/api/endpoints';
+import type { MarqueurCarte } from '@/lib/tableau-de-bord';
+import { adminApi, farmApi, referenceApi, verificationApi } from '@/services/api/endpoints';
 import { queryKeys } from '@/services/query';
 import { useAuthStore } from '@/store/auth';
 import { COLORS } from '@/theme/colors';
@@ -76,6 +80,39 @@ export default function AdminDashboard() {
     retry: false,
   });
 
+  // Parité Web (tableau de bord Admin) : file de vérification, exploitations récentes, export CSV.
+  const fileVerification = useQuery({
+    queryKey: ['admin', 'horizon', 'verifications'],
+    queryFn: () =>
+      verificationApi.adminQueue({ limit: 4 }).then((r) => {
+        const d = r.data as unknown;
+        return (Array.isArray(d) ? d : ((d as { items?: unknown[] })?.items ?? [])) as Array<{ id: string; subjectType: string; level: string; status: string }>;
+      }),
+    enabled: isAuthenticated,
+    retry: false,
+  });
+  const exploitations = useQuery({
+    queryKey: ['admin', 'horizon', 'farms', pays ?? 'ALL'],
+    queryFn: () => farmApi.list({ limit: 12 }).then((r) => r.data ?? []),
+    enabled: isAuthenticated,
+    retry: false,
+  });
+  const [exportEnCours, setExportEnCours] = useState(false);
+  const [exportErreur, setExportErreur] = useState<unknown>(null);
+  const exporter = async () => {
+    setExportEnCours(true);
+    setExportErreur(null);
+    try {
+      const r = await adminApi.dashboardExport(filtres);
+      // Sur téléphone : feuille de partage native (enregistrer, envoyer…), au lieu d'un téléchargement navigateur.
+      await Share.share({ title: r.data.filename, message: r.data.csv });
+    } catch (erreur) {
+      setExportErreur(erreur);
+    } finally {
+      setExportEnCours(false);
+    }
+  };
+
   const data = query.data ?? {};
   const num = (cle: string) => Number(data[cle] ?? 0) || 0;
   const seriePoints = useMemo(
@@ -86,6 +123,30 @@ export default function AdminDashboard() {
       })),
     [data.series?.signups],
   );
+
+  // Couverture géographique : mêmes marqueurs que le Web (exploitations, sinon pays).
+  const marqueurs: MarqueurCarte[] = useMemo(() => {
+    const fermes = exploitations.data ?? [];
+    if (fermes.length > 0) {
+      return fermes.map((f) => ({
+        id: f.id,
+        code: (f.slug ?? f.name).slice(0, 9).toUpperCase(),
+        label: f.name,
+        countryCode: f.countryCode,
+        tone: f.verificationStatus === 'VERIFIED' ? 'green' : f.verificationStatus === 'PENDING' ? 'amber' : 'blue',
+        onPress: () => router.push('/admin/farms'),
+      }));
+    }
+    return (paysQuery.data ?? []).slice(0, 10).map((c) => ({
+      id: c.code,
+      code: `PAYS-${c.code}`,
+      label: c.name,
+      countryCode: c.code,
+      tone: c.status === 'ACTIVE' ? 'green' : 'neutral',
+      isHub: c.code === 'CD' || c.code === 'CI',
+      onPress: () => router.push('/admin/countries' as never),
+    }));
+  }, [exploitations.data, paysQuery.data]);
 
   const totalOrgs =
     num('organizationsIndividual') + num('organizationsCooperative') + num('organizationsCompany');
@@ -163,7 +224,7 @@ export default function AdminDashboard() {
                     badge: t('ui.litigeS', { value: formatNumber(num('disputesOpen'), locale) }),
                     tone: num('disputesOpen') > 0 ? 'amber' : 'green',
                     icon: 'cart-outline',
-                    onPress: () => router.push('/admin/marketplace'),
+                    // Pas de lien : le module annonces / commandes est V2 (aucune API /listings, /orders en V1).
                   },
                   {
                     id: 'verif',
@@ -185,6 +246,18 @@ export default function AdminDashboard() {
                 emptyMessage={t('ui.aucuneInscriptionEnregistreeSurCettePeriode')}
               />
 
+              <MobileHorizonGeoCard
+                title={t('ui.couvertureGeographiqueExploitations')}
+                markers={marqueurs}
+                emptyMessage={t('ui.aucuneExploitationOuJuridictionActiveTrouvee')}
+                legend={[
+                  { label: t('ui.exploitations'), tone: 'green', count: num('farms') },
+                  { label: t('ui.parcelles'), tone: 'blue', count: num('plots') },
+                  { label: t('ui.aVerifier'), tone: 'amber', count: num('pendingVerifications') },
+                  { label: t('ui.signalements'), tone: 'red', count: num('openReports') },
+                ]}
+              />
+
               <MobileHorizonDonutCard
                 title={t('ui.repartitionDesOrganisations')}
                 totalValue={formatNumber(totalOrgs, locale)}
@@ -200,19 +273,57 @@ export default function AdminDashboard() {
               <View style={styles.grid}>
                 {[
                   { label: t('ui.analysesDeSol'), val: num('soilAssessments'), vers: '/admin/farms' },
-                  { label: t('ui.commandesPeriode'), val: num('ordersInPeriod'), vers: '/admin/orders' },
+                  // Commandes : module V2, aucune API /orders en V1 → indicateur sans lien.
+                  { label: t('ui.commandesPeriode'), val: num('ordersInPeriod'), vers: null },
                   { label: t('ui.eMailsNonVerifies'), val: num('usersUnverifiedEmail'), vers: '/admin/users' },
                   { label: t('ui.moderation'), val: num('disputesOpen'), vers: '/admin/moderation' },
+                  // Ajouts de parité : les deux indicateurs « métier & sécurité » du Web absents sur Mobile.
+                  { label: t('ui.recoltesEnregistrees'), val: num('productions'), vers: '/admin/productions' },
+                  { label: t('ui.comptesSuspendus'), val: num('usersSuspended'), vers: '/admin/security' },
                 ].map((extra) => (
                   <View key={extra.label} style={styles.kpiWrap}>
                     <StatCard
                       label={extra.label}
                       valeur={formatNumber(extra.val, locale)}
-                      onPress={() => router.push(extra.vers)}
+                      onPress={extra.vers ? () => router.push(extra.vers as never) : undefined}
                     />
                   </View>
                 ))}
               </View>
+
+              {/* Ajouts de parité Web (le reste du tableau de bord est inchangé). */}
+              <MobileHorizonTrackCard
+                title={t('ui.fileDeVerification')}
+                items={(fileVerification.data ?? []).map((v) => ({
+                  id: v.id,
+                  code: v.subjectType,
+                  subtitle: v.level,
+                  statusLabel: v.status,
+                  tone: v.status === 'APPROVED' ? 'green' : v.status === 'REJECTED' ? 'red' : 'amber',
+                  leftCode: v.subjectType.slice(0, 6),
+                  rightCode: v.level,
+                  progressPct: v.status === 'PENDING' ? 40 : 100,
+                  icon: 'shield-checkmark-outline',
+                  onPress: () => router.push('/admin/verifications'),
+                }))}
+              />
+              <MobileHorizonTrackCard
+                title={t('ui.exploitations')}
+                items={(exploitations.data ?? []).slice(0, 6).map((f) => ({
+                  id: f.id,
+                  code: f.name,
+                  subtitle: f.countryCode ?? '—',
+                  statusLabel: f.verificationStatus ?? '—',
+                  tone: f.verificationStatus === 'VERIFIED' ? 'green' : 'amber',
+                  leftCode: f.countryCode ?? '—',
+                  rightCode: f.province ?? '—',
+                  progressPct: f.verificationStatus === 'VERIFIED' ? 100 : 60,
+                  icon: 'leaf-outline',
+                  onPress: () => router.push('/admin/farms'),
+                }))}
+              />
+              {exportErreur ? <ErrorState error={exportErreur} /> : null}
+              <Button label={t('ui.exporterCsv')} icon="download-outline" variant="outline" loading={exportEnCours} onPress={() => void exporter()} />
             </View>
           )}
         </AuthGate>
