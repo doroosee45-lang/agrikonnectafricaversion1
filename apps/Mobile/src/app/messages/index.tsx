@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -27,14 +27,15 @@ interface EnrichedConversation {
   lastMessage?: { body?: string; createdAt?: string } | null;
 }
 
-export default function MessagesScreen() {
+export function MessagesScreen({ initialTab = 'DIRECT' }: { initialTab?: TabKey }) {
   const { t, locale } = useI18n();
   const qc = useQueryClient();
   const isAuthenticated = useAuthStore((s) => s.status === 'authenticated');
   const permissions = useAuthStore((s) => s.permissions);
   const canWrite = permissions.includes('messages.write') || permissions.includes('*');
 
-  const [tab, setTab] = useState<TabKey>('DIRECT');
+  const [tab, setTab] = useState<TabKey>(initialTab);
+  useEffect(() => setTab(initialTab), [initialTab]);
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<'DIRECT' | 'GROUP'>('DIRECT');
   const [search, setSearch] = useState('');
@@ -98,6 +99,7 @@ export default function MessagesScreen() {
   const toggleOrg = (id: string) => setSelectedOrgs((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   const fr = locale !== 'en';
+  const title = tab === 'CALLS' ? (fr ? 'Appels' : 'Calls') : t('ui.messagerie');
   const unreadTotal = directItems.reduce((n, c) => n + (c.unread ?? 0), 0);
   const unreadGroups = groupItems.reduce((n, c) => n + (c.unread ?? 0), 0);
   const q = listSearch.trim().toLowerCase();
@@ -113,9 +115,9 @@ export default function MessagesScreen() {
 
   return (
     <Screen background={COLORS.naturalWhite}>
-      <AppHeader title={t('ui.messagerie')} subtitle={fr ? 'Discussions · Groupes · Appels' : 'Chats · Groups · Calls'} />
+      <AppHeader title={title} subtitle={fr ? 'Discussions · Groupes · Appels' : 'Chats · Groups · Calls'} />
       <Section bare contentStyle={styles.section}>
-        <AuthGate isAuthenticated={isAuthenticated} title={t('ui.messagerie')} icon="chatbubbles-outline">
+        <AuthGate isAuthenticated={isAuthenticated} title={title} icon="chatbubbles-outline">
           <View style={styles.topRow}>
             <View style={styles.flex}>
               <BarreRecherche
@@ -124,7 +126,7 @@ export default function MessagesScreen() {
                 placeholder={tab === 'CALLS' ? (fr ? 'Rechercher un appel' : 'Search calls') : fr ? 'Rechercher une discussion' : 'Search conversations'}
               />
             </View>
-            {canWrite ? (
+            {canWrite && tab !== 'CALLS' ? (
               <PressableScale
                 onPress={() => router.push(('/messages/new?mode=' + (tab === 'GROUP' ? 'GROUP' : 'DIRECT')) as never)}
                 accessibilityRole="button"
@@ -149,6 +151,8 @@ export default function MessagesScreen() {
           {tab === 'CALLS' ? (
             callsQuery.isLoading ? (
               <LoadingState count={3} height={68} />
+            ) : callsQuery.isError ? (
+              <ErrorState error={callsQuery.error} onRetry={() => void callsQuery.refetch()} />
             ) : calls.length === 0 ? (
               <EmptyState title="Aucun appel enregistré" description="Vos appels entrants, sortants et manqués apparaîtront ici." icon="call-outline" />
             ) : (
@@ -304,6 +308,10 @@ export default function MessagesScreen() {
       </Modal>
     </Screen>
   );
+}
+
+export default function MessagesRoute() {
+  return <MessagesScreen />;
 }
 
 const styles = StyleSheet.create({

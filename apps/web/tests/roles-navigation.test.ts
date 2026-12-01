@@ -77,6 +77,20 @@ describe('espaces Web — aucun lien mort', () => {
     expect(resolveEspace('/admin/users', 'super-admin')?.id).toBe('super-admin');
   });
 
+  it('Messages et Appels sont présents dans les huit espaces V1', () => {
+    const espacesCommunication = ['admin', 'super-admin', 'support', 'farmer', 'cooperative', 'cooperative-member', 'company', 'agronomist'];
+    for (const id of espacesCommunication) {
+      const espace = ESPACES.find((item) => item.id === id)!;
+      const routes = espace.groupes.flatMap((groupe) => groupe.items.flatMap((item) => [item.to, ...(item.children ?? []).map((child) => child.to)]));
+      expect(routes, `${id}: Messages`).toContain('/app/messages');
+      expect(routes, `${id}: Appels`).toContain('/app/calls');
+    }
+  });
+
+  it('la route Web Appels ouvre directement l’onglet Appels', () => {
+    expect(app).toContain('<Route path="/app/calls" element={<AppMessages initialTab="CALLS" />} />');
+  });
+
   it('espace membre : tableau de bord et profil sont deux entrées distinctes', () => {
     const app = ESPACES.find((e) => e.id === 'app')!;
     const routes = app.groupes.flatMap((g) => g.items.map((i) => i.to));

@@ -5,6 +5,7 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { ESPACES_MOBILE, EQUIVALENTS_WEB, espaceCourant, routesEspace } from '../src/lib/space-nav.ts';
+import { can } from '../../../backend/src/shared/permissions.js';
 
 /**
  * PARITÉ DE NAVIGATION Web ↔ Mobile : chaque entrée de la barre latérale Web
@@ -49,6 +50,16 @@ function ctaWeb(): Record<string, string | undefined> {
 describe('parité de navigation Web ↔ Mobile', () => {
   const web = liensWeb();
   const cockpitsMobiles = new Set(['admin', 'super-admin']);
+  const espacesCommunication = [
+    ['SUPER_ADMIN', 'super-admin'],
+    ['ADMIN', 'admin'],
+    ['SUPPORT_AGENT', 'support'],
+    ['FARMER', 'farmer'],
+    ['COOPERATIVE_ADMIN', 'cooperative'],
+    ['COOPERATIVE_MEMBER', 'cooperative-member'],
+    ['AGRICULTURAL_COMPANY', 'company'],
+    ['AGRONOMIST', 'agronomist'],
+  ] as const;
 
   it('tous les espaces Web existent sur Mobile', () => {
     assert.deepEqual(Object.keys(web).sort(), ESPACES_MOBILE.map((e) => e.id).sort());
@@ -83,6 +94,26 @@ describe('parité de navigation Web ↔ Mobile', () => {
       if (espace.cta) assert.ok(existe(espace.cta.route), espace.cta.route);
     });
   }
+
+  it('Messages et Appels sont accessibles depuis les huit espaces V1 avec les permissions backend requises', () => {
+    for (const [role, espaceId] of espacesCommunication) {
+      const espace = ESPACES_MOBILE.find((item) => item.id === espaceId)!;
+      const mobile = new Set(routesEspace(espace));
+      const webRoutes = web[espaceId] ?? [];
+      assert.ok(webRoutes.includes('/app/messages'), `${role}: lien Messages Web absent`);
+      assert.ok(webRoutes.includes('/app/calls'), `${role}: lien Appels Web absent`);
+      assert.ok(mobile.has('/messages'), `${role}: lien Messages Mobile absent`);
+      assert.ok(mobile.has('/calls'), `${role}: lien Appels Mobile absent`);
+      for (const permission of ['messages.read', 'messages.write', 'calls.start', 'calls.join']) {
+        assert.equal(can([role], permission), true, `${role}: permission ${permission} absente`);
+      }
+    }
+  });
+
+  it('la route Mobile Appels ouvre directement l’historique des appels', () => {
+    const source = readFileSync(join(APP, 'calls.tsx'), 'utf8');
+    assert.match(source, /MessagesScreen initialTab="CALLS"/);
+  });
 
   it('espace affiché : d’après l’écran courant, sinon d’après le rôle', () => {
     assert.equal(espaceCourant('/admin/users', 'app'), 'admin');

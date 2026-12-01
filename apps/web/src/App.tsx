@@ -201,6 +201,7 @@ function App() {
             <Route path="/app/productions" element={<AppProductions />} />
             <Route path="/app/soil" element={<AppSoil />} />
             <Route path="/app/messages" element={<AppMessages />} />
+            <Route path="/app/calls" element={<AppMessages initialTab="CALLS" />} />
               <Route path="/app/messages/:id" element={<AppConversation />} />
               <Route path="/app/notifications" element={<AppNotifications />} />
             {/* Consentement SMS : alertes SMS reportées en V3 — anciennes URL redirigées. */}

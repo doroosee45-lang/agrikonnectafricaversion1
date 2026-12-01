@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -27,7 +27,7 @@ interface EnrichedConv {
   lastMessage?: { body?: string } | null;
 }
 
-export default function AppMessages() {
+export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: TabKey }) {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const { id: routeConvId } = useParams<{ id?: string }>();
@@ -38,7 +38,8 @@ export default function AppMessages() {
   const permissions = useAuthStore((s) => s.permissions);
   const canWrite = permissions.includes('messages.write') || permissions.includes('*');
 
-  const [tab, setTab] = useState<TabKey>('DIRECT');
+  const [tab, setTab] = useState<TabKey>(initialTab);
+  useEffect(() => setTab(initialTab), [initialTab]);
   const [selectedId, setSelectedId] = useState<string>(routeConvId ?? '');
   const activeId = routeConvId || selectedId;
 
@@ -58,6 +59,7 @@ export default function AppMessages() {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const titre = tab === 'CALLS' ? (locale === 'en' ? 'Calls' : 'Appels') : t('ui.messagerie');
 
   const convsQuery = useQuery({
     queryKey: queryKeys.messaging.conversations,
@@ -209,13 +211,13 @@ export default function AppMessages() {
 
   return (
     <Section>
-      <AuthGate isAuthenticated={isAuthenticated} title={t('ui.messagerie')} description={t('ui.filDeDiscussion')} icon="💬">
+      <AuthGate isAuthenticated={isAuthenticated} title={titre} description={t('ui.filDeDiscussion')} icon="💬">
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 360px) 1fr', gap: 16, minHeight: 580, alignItems: 'stretch' }}>
           {/* Panneau Gauche : Discussions · Groupes · Appels + Bouton + */}
           <Card tone="white" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <Text preset="h3" color={COLORS.forestGreen}>{t('ui.messagerie')}</Text>
-              {canWrite ? (
+              <Text preset="h3" color={COLORS.forestGreen}>{titre}</Text>
+              {canWrite && tab !== 'CALLS' ? (
                 <Button label="+ Nouveau" onClick={() => { setComposerMode(tab === 'GROUP' ? 'GROUP' : 'DIRECT'); setShowComposer((v) => !v); }} />
               ) : null}
             </div>
@@ -284,7 +286,9 @@ export default function AppMessages() {
 
             <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
               {tab === 'CALLS' ? (
-                callsQuery.isLoading ? <LoadingState count={3} height={54} /> : calls.length === 0 ? (
+                callsQuery.isLoading ? <LoadingState count={3} height={54} /> : callsQuery.isError ? (
+                  <ErrorState error={callsQuery.error} onRetry={() => void callsQuery.refetch()} />
+                ) : calls.length === 0 ? (
                   <EmptyState title="Aucun appel" description="Vos appels entrants, sortants et manqués apparaîtront ici." icon="📞" />
                 ) : (
                   calls.map((c) => {

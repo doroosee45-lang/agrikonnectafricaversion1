@@ -47,6 +47,7 @@ export const EQUIVALENTS_WEB: Readonly<Record<string, string>> = {
   '/app/profile': '/profil',
   '/app/verification': '/verification',
   '/app/messages': '/messages',
+  '/app/calls': '/calls',
   '/app/notifications': '/notifications',
   '/organization/import': '/organization/member-import',
   '/organization/production': '/organization/production-summary',
@@ -72,6 +73,8 @@ export const ESPACES_MOBILE: EspaceMobile[] = [
           { route: '/admin/cooperatives', libelle: l('Organisations en attente', 'Organizations pending'), icone: 'business-outline' },
           { route: '/admin/audit', libelle: l('Journaux autorisés', 'Authorized logs'), icone: 'document-text-outline' },
           { route: '/profil', libelle: l('Mon profil', 'My profile'), icone: 'person-outline' },
+          { route: '/messages', libelle: l('Messages', 'Messages'), icone: 'chatbubbles-outline' },
+          { route: '/calls', libelle: l('Appels', 'Calls'), icone: 'call-outline' },
           { route: '/notifications', libelle: l('Notifications', 'Notifications'), icone: 'notifications-outline' },
         ],
       },
@@ -91,8 +94,9 @@ export const ESPACES_MOBILE: EspaceMobile[] = [
           { route: '/organization', libelle: l('Ma coopérative', 'My cooperative'), icone: 'people-outline' },
           { route: '/farmer/soil', libelle: l('Observations & sols', 'Observations & soils'), icone: 'flask-outline' },
           { route: '/farmer/profile', libelle: l('Mon profil', 'My profile'), icone: 'person-outline' },
+          { route: '/messages', libelle: l('Messages', 'Messages'), icone: 'chatbubbles-outline' },
+          { route: '/calls', libelle: l('Appels', 'Calls'), icone: 'call-outline' },
           { route: '/notifications', libelle: l('Notifications', 'Notifications'), icone: 'notifications-outline' },
-          { route: '/messages', libelle: l('Assistance / Support', 'Help / Support'), icone: 'chatbubbles-outline' },
         ],
       },
     ],
@@ -125,6 +129,7 @@ export const ESPACES_MOBILE: EspaceMobile[] = [
         titre: l('Compte et conformité', 'Account & compliance'),
         items: [
           { route: '/messages', libelle: l('Messages', 'Messages'), icone: 'chatbubbles-outline' },
+          { route: '/calls', libelle: l('Appels', 'Calls'), icone: 'call-outline' },
           { route: '/organization/profile', libelle: l('Mon profil', 'My profile'), icone: 'person-outline' },
           { route: '/organization/verification', libelle: l('Vérification KYC', 'KYC verification'), icone: 'shield-checkmark-outline' },
           { route: '/organization/settings', libelle: l('Paramètres', 'Settings'), icone: 'settings-outline' },
@@ -142,6 +147,7 @@ export const ESPACES_MOBILE: EspaceMobile[] = [
           { route: '/espace', libelle: l('Tableau de bord', 'Dashboard'), icone: 'grid-outline' },
           { route: '/profil', libelle: l('Mon profil', 'My profile'), icone: 'person-outline' },
           { route: '/messages', libelle: l('Messages', 'Messages'), icone: 'chatbubbles-outline' },
+          { route: '/calls', libelle: l('Appels', 'Calls'), icone: 'call-outline' },
           { route: '/notifications', libelle: l('Notifications', 'Notifications'), icone: 'notifications-outline' },
         ],
       },
@@ -160,6 +166,8 @@ export const ESPACES_MOBILE: EspaceMobile[] = [
         { route: '/admin/audit', libelle: l('Journaux d’audit', 'Audit logs'), icone: 'document-text-outline' },
         { route: '/admin/security', libelle: l('Sécurité et sessions', 'Security and sessions'), icone: 'shield-checkmark-outline' },
         { route: '/profil', libelle: l('Mon profil', 'My profile'), icone: 'person-outline' },
+        { route: '/messages', libelle: l('Messages', 'Messages'), icone: 'chatbubbles-outline' },
+        { route: '/calls', libelle: l('Appels', 'Calls'), icone: 'call-outline' },
         { route: '/notifications', libelle: l('Notifications', 'Notifications'), icone: 'notifications-outline' },
       ],
     }],
@@ -172,6 +180,8 @@ export const ESPACES_MOBILE: EspaceMobile[] = [
       items: [
         { route: '/support/dashboard', libelle: l('Tableau de bord tickets', 'Ticket dashboard'), icone: 'grid-outline' },
         { route: '/profil', libelle: l('Mon profil', 'My profile'), icone: 'person-outline' },
+        { route: '/messages', libelle: l('Messages', 'Messages'), icone: 'chatbubbles-outline' },
+        { route: '/calls', libelle: l('Appels', 'Calls'), icone: 'call-outline' },
         { route: '/notifications', libelle: l('Notifications', 'Notifications'), icone: 'notifications-outline' },
       ],
     }],
@@ -190,6 +200,8 @@ export const ESPACES_MOBILE: EspaceMobile[] = [
         { route: '/organization/profile', libelle: l('Profil et documents coopérative', 'Cooperative profile and documents'), icone: 'business-outline' },
         { route: '/organization/production-summary', libelle: l('Rapports V1', 'V1 reports'), icone: 'stats-chart-outline' },
         { route: '/profil', libelle: l('Mon profil', 'My profile'), icone: 'person-outline' },
+        { route: '/messages', libelle: l('Messages', 'Messages'), icone: 'chatbubbles-outline' },
+        { route: '/calls', libelle: l('Appels', 'Calls'), icone: 'call-outline' },
         { route: '/notifications', libelle: l('Notifications', 'Notifications'), icone: 'notifications-outline' },
       ],
     }],
@@ -206,6 +218,8 @@ export const ESPACES_MOBILE: EspaceMobile[] = [
         { route: '/farmer/productions', libelle: l('Mes récoltes déclarées', 'Declared harvests'), icone: 'stats-chart-outline' },
         { route: '/organization', libelle: l('Informations collectives et membres', 'Collective information and members'), icone: 'people-outline' },
         { route: '/profil', libelle: l('Mon profil', 'My profile'), icone: 'person-outline' },
+        { route: '/messages', libelle: l('Messages', 'Messages'), icone: 'chatbubbles-outline' },
+        { route: '/calls', libelle: l('Appels', 'Calls'), icone: 'call-outline' },
         { route: '/notifications', libelle: l('Notifications', 'Notifications'), icone: 'notifications-outline' },
       ],
     }],
@@ -224,6 +238,8 @@ export const ESPACES_MOBILE: EspaceMobile[] = [
         { route: '/organization/members', libelle: l('Collaborateurs autorisés', 'Authorized collaborators'), icone: 'people-outline' },
         { route: '/organization/production-summary', libelle: l('Rapports V1', 'V1 reports'), icone: 'stats-chart-outline' },
         { route: '/organization/profile', libelle: l('Mon profil', 'My profile'), icone: 'person-outline' },
+        { route: '/messages', libelle: l('Messages', 'Messages'), icone: 'chatbubbles-outline' },
+        { route: '/calls', libelle: l('Appels', 'Calls'), icone: 'call-outline' },
         { route: '/notifications', libelle: l('Notifications', 'Notifications'), icone: 'notifications-outline' },
       ],
     }],
@@ -240,6 +256,8 @@ export const ESPACES_MOBILE: EspaceMobile[] = [
         { route: '/farmer/soil', libelle: l('Observations et sols V1', 'Observations and soils V1'), icone: 'flask-outline' },
         { route: '/farmer/soil', libelle: l('Diagnostics techniques', 'Technical diagnostics'), icone: 'shield-checkmark-outline' },
         { route: '/profil', libelle: l('Mon profil', 'My profile'), icone: 'person-outline' },
+        { route: '/messages', libelle: l('Messages', 'Messages'), icone: 'chatbubbles-outline' },
+        { route: '/calls', libelle: l('Appels', 'Calls'), icone: 'call-outline' },
         { route: '/notifications', libelle: l('Notifications', 'Notifications'), icone: 'notifications-outline' },
       ],
     }],
@@ -261,6 +279,7 @@ export function espaceCourant(chemin: string, espaceDuRole: IdEspace): IdEspace 
     chemin.startsWith('/app')
     || chemin.startsWith('/notifications')
     || chemin.startsWith('/messages')
+    || chemin.startsWith('/calls')
     || chemin.startsWith('/profil')
     || chemin.startsWith('/verification')
   ) return roleSpecific ? espaceDuRole : espaceDuRole === 'organization' ? 'organization' : 'app';
@@ -278,6 +297,7 @@ export function espaceDeRoute(route: string): IdEspace {
   if (route.startsWith('/company')) return 'company';
   if (route.startsWith('/agronomist')) return 'agronomist';
   if (route.startsWith('/support')) return 'support';
+  if (route.startsWith('/messages') || route.startsWith('/calls')) return 'app';
   return 'app';
 }
 
