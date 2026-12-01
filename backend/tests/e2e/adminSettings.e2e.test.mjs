@@ -18,6 +18,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { startHarness } from './support/harness.mjs';
+import { codeFrais } from './support/codeMfa.mjs';
 
 let h;
 let currentCode;
@@ -68,7 +69,7 @@ const activerMfa = async (token) => {
   const secret = setup.body.data.secret;
   const confirme = await h.request('POST', '/auth/mfa/confirm', {
     token,
-    body: { code: currentCode(secret) },
+    body: { code: await codeFrais(secret) },
   });
   assert.equal(confirme.status, 200, `confirm : ${JSON.stringify(confirme.body)}`);
   return secret;
@@ -76,7 +77,7 @@ const activerMfa = async (token) => {
 
 /** Jeton du super admin : connexion **avec** second facteur (RG-G1). */
 const jetonSuper = async () => {
-  const connexion = await login(SUPER_EMAIL, { mfaCode: currentCode(comptes.super.secret) });
+  const connexion = await login(SUPER_EMAIL, { mfaCode: await codeFrais(comptes.super.secret) });
   assert.equal(connexion.status, 200, `connexion super : ${JSON.stringify(connexion.body)}`);
   return connexion.body.data.session.accessToken;
 };

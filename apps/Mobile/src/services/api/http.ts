@@ -29,7 +29,7 @@ import { RequestError, type ApiEnvelope, type ApiMeta } from './types';
 export type ExtraConfig = {
   /** Pose un `Idempotency-Key` généré côté client (POST sensibles). */
   idempotent?: boolean;
-  /** Force un timeout différent (geoai 20 s, upload 60 s). */
+  /** Force un timeout différent (upload 60 s). */
   timeoutMs?: number;
   /** N'attache pas le jeton (endpoints publics). */
   anonymous?: boolean;
@@ -91,6 +91,7 @@ function toRequestError(error: AxiosError): RequestError {
     errors: body.errors as never,
     details: body.details as never,
     requestId: (body.requestId as string) ?? null,
+    code: typeof body.code === 'string' ? body.code : null,
   });
 }
 

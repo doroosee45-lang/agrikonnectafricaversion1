@@ -31,7 +31,6 @@ const AdminMonitoring = lazy(() => import('@/pages/admin/Monitoring'));
 const AdminSecurity = lazy(() => import('@/pages/admin/Security'));
 const AdminNotifications = lazy(() => import('@/pages/admin/Notifications'));
 const AdminProducers = lazy(() => import('@/pages/admin/Producers'));
-const AdminCompliance = lazy(() => import('@/pages/admin/Compliance'));
 const AdminBlogPosts = lazy(() => import('@/pages/admin/BlogPosts'));
 
 
@@ -46,7 +45,6 @@ const AppSoil = lazy(() => import('@/pages/app/Soil'));
 const AppMessages = lazy(() => import("@/pages/app/Messages"));
 const AppConversation = lazy(() => import("@/pages/app/Conversation"));
 const AppNotifications = lazy(() => import("@/pages/app/Notifications"));
-const AppSmsConsent = lazy(() => import('@/pages/app/SmsConsent'));
 const AppNotificationPreferences = lazy(() => import('@/pages/app/NotificationPreferences'));
 const AppProfile = lazy(() => import('@/pages/app/Profile'));
 const AppVerification = lazy(() => import('@/pages/app/Verification'));
@@ -102,9 +100,9 @@ const PublicFarmers = lazy(() => import('@/pages/public/Farmers'));
 const PublicFarmProfile = lazy(() => import('@/pages/public/FarmProfile'));
 const PublicCooperatives = lazy(() => import('@/pages/public/Cooperatives'));
 const PublicCooperativeProfile = lazy(() => import('@/pages/public/CooperativeProfile'));
-const PublicAgricultureCountry = lazy(() => import('@/pages/public/AgricultureCountry'));
 const PublicCountryLanguageSelector = lazy(() => import('@/pages/public/CountryLanguageSelector'));
 const PublicLegal = lazy(() => import('@/pages/public/Legal'));
+const MapPage = lazy(() => import ('@/pages/public/MapPage')); 
 
 
 
@@ -140,12 +138,16 @@ function App() {
             <Route path="/a-propos" element={<PublicAbout />} />
             <Route path="/services/:serviceId" element={<PublicServiceDetail />} />
             <Route path="/public/farmers" element={<PublicFarmers />} />
-            <Route path="/public/farms/:slug" element={<PublicFarmProfile />} />            <Route path="/public/cooperatives" element={<PublicCooperatives />} />
-            <Route path="/public/cooperatives/:slug" element={<PublicCooperativeProfile />} />            <Route path="/public/agriculture/:countryCode" element={<PublicAgricultureCountry />} />
+            <Route path="/public/farms/:slug" element={<PublicFarmProfile />} />
+            <Route path="/public/cooperatives" element={<PublicCooperatives />} />
+            <Route path="/public/cooperatives/:slug" element={<PublicCooperativeProfile />} />
             <Route path="/public/country-language" element={<PublicCountryLanguageSelector />} />
             <Route path="/public/legal" element={<PublicLegal />} />
             <Route path="/public/blog" element={<PublicBlog />} />
             <Route path="/public/blog/:slug" element={<PublicBlogPost />} />
+            <Route path="/public/map" element={<MapPage />} />
+            {/* Alias de l'URL de développement de la carte. */}
+            <Route path="/MapPage" element={<Navigate to="/public/map" replace />} />
 
             {/* Auth routes */}
             <Route path="/auth/login" element={<AuthLogin />} />
@@ -165,14 +167,20 @@ function App() {
             <Route path="/admin/productions" element={<AdminProductions />} />
             <Route path="/admin/users" element={<AdminUsers />} />
             <Route path="/admin/users/:id" element={<AdminUserDetail />} />
-            <Route path="/admin/roles" element={<AdminRoles />} />            <Route path="/admin/countries" element={<AdminCountries />} />
+            <Route path="/admin/roles" element={<AdminRoles />} />
+            <Route path="/admin/countries" element={<AdminCountries />} />
             <Route path="/admin/countries/:code" element={<AdminCountryDetail />} />
             <Route path="/admin/crops" element={<AdminCrops />} />
-            <Route path="/admin/cooperatives" element={<AdminCooperatives />} />            <Route path="/admin/verifications" element={<AdminVerifications />} />
+            <Route path="/admin/cooperatives" element={<AdminCooperatives />} />
+            <Route path="/admin/verifications" element={<AdminVerifications />} />
             <Route path="/admin/reports" element={<AdminReports />} />
             <Route path="/admin/audit" element={<AdminAuditLog />} />
             <Route path="/admin/settings" element={<AdminSettings />} />
-            <Route path="/admin/monitoring" element={<AdminMonitoring />} />            <Route path="/admin/security" element={<AdminSecurity />} />            <Route path="/admin/notifications" element={<AdminNotifications />} />            <Route path="/admin/producers" element={<AdminProducers />} />            <Route path="/admin/compliance" element={<AdminCompliance />} />            <Route path="/admin/blog-posts" element={<AdminBlogPosts />} />
+            <Route path="/admin/monitoring" element={<AdminMonitoring />} />
+            <Route path="/admin/security" element={<AdminSecurity />} />
+            <Route path="/admin/notifications" element={<AdminNotifications />} />
+            <Route path="/admin/producers" element={<AdminProducers />} />
+            <Route path="/admin/blog-posts" element={<AdminBlogPosts />} />
 
             {/* Agent routes */}
             {/* AI routes */}
@@ -183,26 +191,33 @@ function App() {
             <Route path="/app/plots" element={<AppPlots />} />
             <Route path="/app/plots/:id" element={<AppPlotDetail />} />
             <Route path="/app/productions" element={<AppProductions />} />
-            <Route path="/app/soil" element={<AppSoil />} />            <Route path="/app/messages" element={<AppMessages />} />
+            <Route path="/app/soil" element={<AppSoil />} />
+            <Route path="/app/messages" element={<AppMessages />} />
               <Route path="/app/messages/:id" element={<AppConversation />} />
               <Route path="/app/notifications" element={<AppNotifications />} />
-            <Route path="/app/sms-consent" element={<AppSmsConsent />} />
+            {/* Consentement SMS : alertes SMS reportées en V3 — anciennes URL redirigées. */}
+            <Route path="/app/sms-consent" element={<Navigate to="/app/notifications" replace />} />
             <Route path="/notifications/preferences" element={<AppNotificationPreferences />} />
-            <Route path="/notifications/sms-consent" element={<Navigate to="/app/sms-consent" replace />} />            <Route path="/app/profile" element={<AppProfile />} />
-            <Route path="/app/verification" element={<AppVerification />} />            <Route path="/app/cooperative" element={<AppCooperative />} />
+            <Route path="/notifications/sms-consent" element={<Navigate to="/app/notifications" replace />} />
+            <Route path="/app/profile" element={<AppProfile />} />
+            <Route path="/app/verification" element={<AppVerification />} />
+            <Route path="/app/cooperative" element={<AppCooperative />} />
             {/* Developer routes */}
             {/* Farmer routes */}
             <Route path="/farmer" element={<FarmerHome />} />
             <Route path="/farmer/profile" element={<FarmerProfile />} />
             <Route path="/farmer/public-profile" element={<FarmerPublicProfile />} />
-            <Route path="/farmer/settings" element={<FarmerSettings />} />            <Route path="/farmer/farms" element={<FarmerFarms />} />
+            <Route path="/farmer/settings" element={<FarmerSettings />} />
+            <Route path="/farmer/farms" element={<FarmerFarms />} />
             <Route path="/farmer/farms/create" element={<FarmerFarmCreate />} />
             <Route path="/farmer/farms/:id" element={<FarmerFarmDetail />} />
             <Route path="/farmer/plots" element={<FarmerPlots />} />
             <Route path="/farmer/plots/create" element={<FarmerPlotCreate />} />
             <Route path="/farmer/plots/:id" element={<FarmerPlotDetail />} />
-            <Route path="/farmer/plots/:id/soil" element={<FarmerPlotSoil />} />            <Route path="/farmer/productions" element={<FarmerProductions />} />
-            <Route path="/farmer/soil" element={<FarmerSoil />} />            <Route path="/farmer/verification" element={<FarmerVerification />} />
+            <Route path="/farmer/plots/:id/soil" element={<FarmerPlotSoil />} />
+            <Route path="/farmer/productions" element={<FarmerProductions />} />
+            <Route path="/farmer/soil" element={<FarmerSoil />} />
+            <Route path="/farmer/verification" element={<FarmerVerification />} />
             {/* Insights routes */}
             {/* International routes */}
             {/* Market routes */}

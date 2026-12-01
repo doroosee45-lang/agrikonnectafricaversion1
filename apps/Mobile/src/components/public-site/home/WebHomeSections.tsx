@@ -367,12 +367,6 @@ export function InvestmentSection() {
       <Reveal index={1} variant="up">
         <View style={styles.ctaRow}>
           <Button
-            label={t('ui.voirLesProjets')}
-            variant="outline"
-            size="lg"
-            onPress={() => router.push('/projets' as never)}
-          />
-          <Button
             label={t('ui.deposerUnProjet')}
             variant="primary"
             size="lg"
@@ -620,12 +614,6 @@ export function PartnerCtaSection() {
     >
       <Reveal variant="up">
         <View style={styles.ctaRow}>
-          <Button
-            label={t('ui.voirLesProjets')}
-            variant="outline"
-            size="lg"
-            onPress={() => router.push('/projets' as never)}
-          />
           <Button
             label={t('ui.creerUnCompte')}
             variant="primary"

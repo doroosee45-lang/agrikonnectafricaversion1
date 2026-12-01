@@ -7,6 +7,7 @@ import { Text } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import {
   abonnerEcritures,
+  forcerEcritures,
   rejouerEcritures,
   resumeFile,
   supprimerEcriture,
@@ -26,7 +27,7 @@ export function BandeauSynchro() {
   const enLigne = useOnlineManager();
   const [file, setFile] = useState<EcritureEnAttente[]>([]);
   useEffect(() => abonnerEcritures(setFile), []);
-  const { enAttente, refusees } = resumeFile(file);
+  const { enAttente, refusees, conflits } = resumeFile(file);
 
   if (enLigne && file.length === 0) return null;
 
@@ -37,9 +38,15 @@ export function BandeauSynchro() {
         .map((e) => `• ${e.libelle}${e.refusDefinitif ? (fr ? ` — refusé : ${e.erreur ?? ''}` : ` — rejected: ${e.erreur ?? ''}`) : ''}`)
         .join('\n') || (fr ? 'Rien en attente.' : 'Nothing pending.'),
       [
+        ...(conflits > 0
+          ? [{
+              text: fr ? 'Écraser (conflits)' : 'Overwrite (conflicts)',
+              onPress: () => void forcerEcritures(file.filter((e) => e.conflit).map((e) => e.id)),
+            }]
+          : []),
         ...(refusees > 0
           ? [{
-              text: fr ? 'Retirer les refusés' : 'Remove rejected',
+              text: conflits > 0 ? (fr ? 'Abandonner' : 'Discard') : fr ? 'Retirer les refusés' : 'Remove rejected',
               style: 'destructive' as const,
               onPress: () => file.filter((e) => e.refusDefinitif).forEach((e) => void supprimerEcriture(e.id)),
             }]
@@ -54,7 +61,8 @@ export function BandeauSynchro() {
       <Text preset="caption" color={COLORS.textPrimary} style={styles.flex} numberOfLines={2}>
         {!enLigne ? (fr ? 'Hors ligne — vos saisies sont gardées sur le téléphone. ' : 'Offline — your entries are kept on the phone. ') : ''}
         {enAttente > 0 ? (fr ? `${enAttente} envoi(s) en attente.` : `${enAttente} pending.`) : ''}
-        {refusees > 0 ? (fr ? ` ${refusees} refusé(s) par le serveur.` : ` ${refusees} rejected.`) : ''}
+        {conflits > 0 ? (fr ? ` ${conflits} modification(s) en conflit — toucher pour choisir.` : ` ${conflits} conflicting edit(s) — tap to choose.`) : ''}
+        {refusees - conflits > 0 ? (fr ? ` ${refusees - conflits} refusé(s) par le serveur.` : ` ${refusees - conflits} rejected.`) : ''}
       </Text>
       {enLigne && enAttente > 0 ? (
         <Pressable onPress={() => void rejouerEcritures()} hitSlop={8} accessibilityRole="button" accessibilityLabel={fr ? 'Synchroniser' : 'Sync'}>

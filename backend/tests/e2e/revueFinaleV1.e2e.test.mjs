@@ -43,7 +43,8 @@ const inscrire = async (cle, accountType = 'FARMER') => {
 const as = (cle, method, p, opts = {}) => h.request(method, p, { token: comptes[cle].token, ...opts });
 const groupe = async (createur, nom, autres) => {
   const g = await as(createur, 'POST', '/messaging/groups', { body: { name: nom, participantOrgIds: autres.map((k) => comptes[k].organizationId) } });
-  assert.equal(g.status, 201, JSON.stringify(g.body));
+  // D3 : 201 si créé, 200 si réutilisé (même identité) — `reused` le précise.
+  assert.ok((g.status === 201 && g.body.data.reused === false) || (g.status === 200 && g.body.data.reused === true), JSON.stringify(g.body));
   return g.body.data;
 };
 const reqAdmin = () => ({ user: { id: comptes.awa.id, roles: ['SUPER_ADMIN'] }, headers: {}, ip: '127.0.0.1' });
@@ -131,6 +132,9 @@ test('TX3-2 — même administrateur, même nom, membres différents : deux grou
   const c = await groupe('awa', 'Projet', ['ben']);
   assert.notEqual(a.id, b.id);
   assert.equal(c.id, a.id, 'identique (nom, administrateur, membres) : rejeu');
+  assert.equal(a.reused, false);
+  assert.equal(b.reused, false);
+  assert.equal(c.reused, true, 'D3 : réutilisation explicite');
 });
 
 // ═══ W : autorisation effective dans les handlers ═══════════════════════

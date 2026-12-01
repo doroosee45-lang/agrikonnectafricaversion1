@@ -2,7 +2,7 @@
  * Rapport d'état des services externes au démarrage.
  *
  * Le démarrage local sans service externe est **voulu**, mais silencieux : SMS
- * et e-mail tombent sur `console`, le satellite sur `simulated`. Un opérateur
+ * et e-mail tombent sur `console`. Un opérateur
  * qui ne lit pas les journaux découvre des semaines plus tard qu'aucune alerte
  * n'a jamais été délivrée.
  *
@@ -23,13 +23,7 @@ const CONFIG_LOCAL = {
   NODE_ENV: 'development',
   SMS_PROVIDER: 'console',
   EMAIL_PROVIDER: 'console',
-  SATELLITE_PROVIDER: 'simulated',
-  GEOAI_URL: 'http://127.0.0.1:8100',
-  GEOSPATIAL_STORAGE_DRIVER: 'local',
-  GEOSPATIAL_STORAGE_DIR: 'storage/',
   SUPABASE_SERVICE_ROLE_KEY: 'cle-de-service',
-  simulationAllowed: true,
-  hardwareMode: 'SIMULATION',
   mfaKeyFournie: false,
 };
 
@@ -40,12 +34,7 @@ const CONFIG_PRODUCTION = {
   TWILIO_AUTH_TOKEN: 'secret',
   EMAIL_PROVIDER: 'resend',
   EMAIL_API_KEY: 're_…',
-  SATELLITE_PROVIDER: 'sentinelhub',
-  SATELLITE_API_KEY: 'sh_…',
-  GEOSPATIAL_STORAGE_DRIVER: 'object',
   SUPABASE_SERVICE_ROLE_KEY: 'cle-de-service',
-  simulationAllowed: false,
-  hardwareMode: 'REAL',
   mfaKeyFournie: true,
 };
 
@@ -56,7 +45,7 @@ test('démarrage — la configuration locale par défaut signale chaque service 
   const findings = evaluerServicesExternes(CONFIG_LOCAL);
   const par = parService(findings);
 
-  for (const service of ['sms', 'email', 'satellite', 'capteurs', 'geospatial', 'mfa']) {
+  for (const service of ['sms', 'email', 'mfa']) {
     assert.ok(par[service], `le service « ${service} » doit être signalé`);
     assert.notEqual(par[service].niveau, 'ok', `« ${service} » ne doit pas être annoncé opérationnel`);
   }
@@ -115,25 +104,17 @@ test('démarrage — sans clé de service Supabase, l’inscription est annoncé
   assert.match(par.auth.consequence, /démonstration/);
 });
 
-test('démarrage — le stockage local est « incomplet » en production, « dégradé » ailleurs', () => {
-  const prod = parService(
-    evaluerServicesExternes({ ...CONFIG_PRODUCTION, GEOSPATIAL_STORAGE_DRIVER: 'local' }),
-  );
-  assert.equal(prod.geospatial.niveau, 'incomplet');
-
-  const dev = parService(evaluerServicesExternes(CONFIG_LOCAL));
-  assert.equal(dev.geospatial.niveau, 'degrade');
-});
-
-test('démarrage — geoai est annoncé configuré mais sa joignabilité n’est pas testée', () => {
-  const par = parService(evaluerServicesExternes(CONFIG_LOCAL));
-  assert.equal(par.geoai.niveau, 'ok');
+test('démarrage — périmètre V1 : aucun service des blocs 2/3 n’est annoncé', () => {
   /*
-   * Le module ne peut pas ouvrir de socket sans rendre le démarrage asynchrone
-   * et fragile. Il doit donc le **dire**, plutôt que de laisser croire que le
-   * service Python a été vérifié.
+   * Satellite, capteurs, dépôt géospatial et moteur Python (geoai) relèvent du
+   * Bloc 2 (V3/V4) : ils ne sont pas déployés dans la V1, le rapport ne doit
+   * donc ni les déclarer opérationnels ni les signaler dégradés.
    */
-  assert.match(par.geoai.consequence, /joignabilité n’est pas testée/);
+  const V1 = new Set(['sms', 'email', 'auth', 'mfa']);
+  for (const cfg of [CONFIG_LOCAL, CONFIG_PRODUCTION, { ...CONFIG_LOCAL, SUPABASE_SERVICE_ROLE_KEY: undefined }]) {
+    const hors = evaluerServicesExternes(cfg).map((f) => f.service).filter((service) => !V1.has(service));
+    assert.deepEqual(hors, [], `services hors V1 annoncés : ${hors.join(', ')}`);
+  }
 });
 
 /* ─────────────────────────── formatage ─────────────────────────── */
@@ -141,7 +122,7 @@ test('démarrage — geoai est annoncé configuré mais sa joignabilité n’est
 test('formatage — liste les services à signaler et renvoie null si tout va bien', () => {
   const texte = formaterRapport(evaluerServicesExternes(CONFIG_LOCAL));
   assert.ok(texte, 'un rapport doit être produit en configuration locale');
-  for (const service of ['sms', 'email', 'satellite', 'geospatial']) {
+  for (const service of ['sms', 'email', 'mfa']) {
     assert.ok(texte.includes(service), `« ${service} » doit apparaître dans le rapport`);
   }
   assert.match(texte, /service\(s\) en mode dégradé ou incomplet/);

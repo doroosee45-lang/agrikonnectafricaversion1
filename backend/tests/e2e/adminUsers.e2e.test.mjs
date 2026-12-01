@@ -22,6 +22,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { startHarness } from './support/harness.mjs';
+import { codeFrais } from './support/codeMfa.mjs';
 
 let h;
 let currentCode;
@@ -76,7 +77,7 @@ const activerMfa = async (token) => {
   const secret = setup.body.data.secret;
   const confirme = await h.request('POST', '/auth/mfa/confirm', {
     token,
-    body: { code: currentCode(secret) },
+    body: { code: await codeFrais(secret) },
   });
   assert.equal(confirme.status, 200, `confirm : ${JSON.stringify(confirme.body)}`);
   return secret;
@@ -93,7 +94,7 @@ before(async () => {
   comptes.super.token = superData.session.accessToken;
   comptes.super.secret = await activerMfa(comptes.super.token);
   // Connexion avec second facteur : le jeton de la recette est celui-ci.
-  const superLogin = await login(SUPER_EMAIL, { mfaCode: currentCode(comptes.super.secret) });
+  const superLogin = await login(SUPER_EMAIL, { mfaCode: await codeFrais(comptes.super.secret) });
   assert.equal(superLogin.status, 200, JSON.stringify(superLogin.body));
   comptes.super.token = superLogin.body.data.session.accessToken;
 
@@ -304,7 +305,7 @@ test('AC-M2 : attribution MODERATOR (MFA exigée) → visible dans la fiche, pui
     token: comptes.super.token,
     body: {
       role: 'MODERATOR',
-      mfaCode: currentCode(comptes.super.secret),
+      mfaCode: await codeFrais(comptes.super.secret),
       reason: 'nomination recette AC-M2',
     },
   });
@@ -335,7 +336,7 @@ test('AC-M2 : attribution MODERATOR (MFA exigée) → visible dans la fiche, pui
 test('RG-G3 : nomination d\'un SUPER_ADMIN — mot de passe courant exigé puis vérifié', async () => {
   const sansMotDePasse = await h.request('POST', `/admin/users/${comptes.victime.id}/roles`, {
     token: comptes.super.token,
-    body: { role: 'SUPER_ADMIN', mfaCode: currentCode(comptes.super.secret), reason: 'transfert de couronne' },
+    body: { role: 'SUPER_ADMIN', mfaCode: await codeFrais(comptes.super.secret), reason: 'transfert de couronne' },
   });
   assert.equal(sansMotDePasse.status, 422, JSON.stringify(sansMotDePasse.body));
 
@@ -343,7 +344,7 @@ test('RG-G3 : nomination d\'un SUPER_ADMIN — mot de passe courant exigé puis 
     token: comptes.super.token,
     body: {
       role: 'SUPER_ADMIN',
-      mfaCode: currentCode(comptes.super.secret),
+      mfaCode: await codeFrais(comptes.super.secret),
       password: 'MauvaisMotDePasse!2026',
       reason: 'transfert de couronne',
     },
@@ -354,7 +355,7 @@ test('RG-G3 : nomination d\'un SUPER_ADMIN — mot de passe courant exigé puis 
     token: comptes.super.token,
     body: {
       role: 'SUPER_ADMIN',
-      mfaCode: currentCode(comptes.super.secret),
+      mfaCode: await codeFrais(comptes.super.secret),
       password: PASSWORD,
       reason: 'transfert de couronne recette',
     },

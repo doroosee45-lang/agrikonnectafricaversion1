@@ -39,20 +39,58 @@ export const ADMIN_ASSIGNED_ACCOUNT_TYPES = ['AGRONOMIST', 'SUPPORT_AGENT'];
 
 const accountType = z.enum(SELF_SERVICE_ACCOUNT_TYPES);
 
+/**
+ * Règles d'identité PARTAGÉES par l'inscription et par la récupération d'un
+ * compte orphelin (TX-1) : une seule définition, aucune validation divergente.
+ * `countryCode` : 2 lettres A-Z après mise en majuscules (avant : 2 caractères
+ * quelconques ; un « C1 » était accepté).
+ */
+export const CHAMPS_IDENTITE = {
+  firstName: z.string().trim().min(2, 'Prénom requis').max(60),
+  lastName: z.string().trim().min(2, 'Nom requis').max(60),
+  email: z.string().trim().toLowerCase().email('Email invalide'),
+  phone,
+  locale: z.enum(['fr', 'en']).default('fr'),
+  countryCode: z
+    .string()
+    .trim()
+    .length(2, 'Code pays à 2 lettres requis')
+    .toUpperCase()
+    .regex(/^[A-Z]{2}$/, 'Code pays à 2 lettres requis'),
+  /** Uniquement pour accountType = COOPERATIVE_ADMIN */
+  cooperativeName: z.string().trim().min(2).max(120),
+};
+
+/**
+ * TX-1 — identité d'un compte orphelin à recréer : MÊMES règles qu'à
+ * l'inscription. `user_metadata` (saisie client) et l'utilisateur Supabase
+ * (e-mail, téléphone) sont contrôlés ; aucun champ de rôle n'y est accepté.
+ */
+export const identiteRecuperationSchema = z
+  .object({
+    firstName: CHAMPS_IDENTITE.firstName,
+    lastName: CHAMPS_IDENTITE.lastName,
+    email: CHAMPS_IDENTITE.email.optional(),
+    phone: CHAMPS_IDENTITE.phone.optional(),
+    locale: CHAMPS_IDENTITE.locale,
+    countryCode: CHAMPS_IDENTITE.countryCode,
+  })
+  .refine((data) => data.email || data.phone, { message: 'Un email ou un téléphone est requis', path: ['email'] });
+
 /** AUTH-01 : inscription en étapes (type de compte → identité → pro → localisation). */
 export const registerSchema = z
   .object({
     accountType,
-    firstName: z.string().trim().min(2, 'Prénom requis').max(60),
-    lastName: z.string().trim().min(2, 'Nom requis').max(60),
-    email: z.string().trim().toLowerCase().email('Email invalide').optional(),
-    phone: phone.optional(),
+    firstName: CHAMPS_IDENTITE.firstName,
+    lastName: CHAMPS_IDENTITE.lastName,
+    email: CHAMPS_IDENTITE.email.optional(),
+    phone: CHAMPS_IDENTITE.phone.optional(),
     password,
-    locale: z.enum(['fr', 'en']).default('fr'),
-    countryCode: z.string().trim().length(2, 'Code pays à 2 lettres requis').toUpperCase(),
+    locale: CHAMPS_IDENTITE.locale,
+    countryCode: CHAMPS_IDENTITE.countryCode,
     whatsapp: phone.optional(),
     /** Uniquement pour accountType = COOPERATIVE_ADMIN */
-    cooperativeName: z.string().trim().min(2).max(120).optional(),
+    cooperativeName: CHAMPS_IDENTITE.cooperativeName.optional(),
     /** AUTH-07 : inscription assistée par un agent terrain */
     consentReference: z.string().trim().max(120).optional(),
   })

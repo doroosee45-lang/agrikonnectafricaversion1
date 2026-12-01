@@ -1,4 +1,4 @@
-import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -11,22 +11,22 @@ import { COLORS, TINTS } from '@/theme/colors';
 import { DURATION, EASE } from '@/theme/motion';
 import { LAYOUT, RADIUS, SPACING } from '@/theme/space';
 import { useAuthStore } from '@/store/auth';
-import { resolveActiveContext } from '@/lib/redirects';
-import { canShowFarmerNavigation } from '@/lib/farmer-navigation';
 import { BandeauSynchro } from '@/components/app/BandeauSynchro';
+import { MenuEspace } from '@/components/app/MenuEspace';
 
 /**
  * En-tête de l'espace producteur : identité, complétude du dossier et accès
  * rapides au profil et aux notifications.
+ *
+ * Navigation : comme sur le Web, le bouton ☰ est TOUJOURS en haut à gauche et
+ * ouvre le tiroir de l'espace depuis la gauche (MenuEspace = barre latérale
+ * Web « Mon exploitation », mêmes entrées et mêmes droits d'affichage).
  */
 export function FarmerHeader({ title, subtitle }: { title: string; subtitle?: string }) {
   const { t } = useI18n();
   const user = useAuthStore((state) => state.user);
-  const permissions = useAuthStore((state) => state.permissions);
   const completeness = useAuthStore((state) => state.completeness);
-  const roles = resolveActiveContext(user).roles;
   const [menuVisible, setMenuVisible] = useState(false);
-  const { width } = useWindowDimensions();
   const progress = useSharedValue(0);
 
   useEffect(() => {
@@ -37,41 +37,16 @@ export function FarmerHeader({ title, subtitle }: { title: string; subtitle?: st
   }, [completeness?.percent, progress]);
 
   const bar = useAnimatedStyle(() => ({ width: `${progress.value * 100}%` }));
-  const navigationGroups = ([
-    {
-      title: t('ui.menuPrincipal'),
-      items: [
-        { label: t('ui.tableauDeBord'), route: '/farmer' },
-        { label: t('ui.mesExploitations'), route: '/farmer/farms' },
-        { label: t('ui.mesParcelles'), route: '/farmer/plots' },
-        { label: t('ui.productionsDeclarees'), route: '/farmer/productions' },
-        { label: t('ui.analysesDeSol'), route: '/farmer/soil' },
-        { label: 'Messages', route: '/messages' },
-      ],
-    },
-    {
-      title: t('ui.commerceProjets'),
-      items: [
-      ],
-    },
-    {
-      title: t('ui.compteConformite'),
-      items: [
-        { label: t('ui.monProfil'), route: '/farmer/profile' },
-        { label: t('ui.fichePublique'), route: '/farmer/public-profile' },
-        { label: t('ui.verificationKyc'), route: '/farmer/verification' },
-        { label: t('ui.parametres_ef8f0'), route: '/farmer/settings' },
-      ],
-    },
-  ] as const).map((group) => ({
-    ...group,
-    items: group.items.filter((item) => canShowFarmerNavigation(item.route, roles, permissions)),
-  })).filter((group) => group.items.length > 0);
 
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
       <View style={styles.header}>
         <View style={styles.row}>
+          <IconButton
+            icon="menu-outline"
+            onPress={() => setMenuVisible(true)}
+            accessibilityLabel={t('ui.menuPrincipal')}
+          />
           <PressableScale onPress={() => router.push('/farmer/profile')} style={styles.identity}>
             <View style={styles.avatar}>
               <Text preset="caption" color={COLORS.forestGreen}>
@@ -89,11 +64,6 @@ export function FarmerHeader({ title, subtitle }: { title: string; subtitle?: st
           </PressableScale>
 
           <View style={styles.actions}>
-            <IconButton
-              icon="menu-outline"
-              onPress={() => setMenuVisible(true)}
-              accessibilityLabel={t('ui.menuPrincipal')}
-            />
             <IconButton icon="globe-outline" onPress={() => router.push('/accueil')} accessibilityLabel={t('ui.visiterLeSitePublic')} />
             <IconButton icon="notifications-outline" onPress={() => router.push('/notifications')} accessibilityLabel={t('nav.notifications')} />
             <IconButton icon="settings-outline" onPress={() => router.push('/farmer/settings')} accessibilityLabel={t('ui.parametres_ef8f0')} />
@@ -126,46 +96,7 @@ export function FarmerHeader({ title, subtitle }: { title: string; subtitle?: st
           </PressableScale>
         ) : null}
       </View>
-      <Modal
-        visible={menuVisible}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setMenuVisible(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setMenuVisible(false)} accessibilityLabel={t('common.close')} accessibilityRole="button" />
-          <SafeAreaView edges={['top', 'bottom']} style={[styles.menuSheet, { width: Math.min(width * 0.86, 320) }]}>
-            <View style={styles.menuHeader}>
-              <Text preset="h2" color={COLORS.textPrimary}>{t('ui.monExploitation')}</Text>
-              <IconButton
-                icon="close-outline"
-                onPress={() => setMenuVisible(false)}
-                accessibilityLabel={t('ui.fermerLeDetail')}
-              />
-            </View>
-            <ScrollView contentContainerStyle={styles.menuContent}>
-              {navigationGroups.map((group) => (
-                <View key={group.title} style={styles.menuGroup}>
-                  <Text preset="overline" color={COLORS.slateGray}>{group.title}</Text>
-                  {group.items.map((item) => (
-                    <PressableScale
-                      key={item.route}
-                      onPress={() => {
-                        setMenuVisible(false);
-                        router.push(item.route);
-                      }}
-                      style={styles.menuItem}
-                    >
-                      <Text preset="bodyMedium" color={COLORS.textPrimary}>{item.label}</Text>
-                      <Ionicons name="chevron-forward" size={18} color={COLORS.slateGray} />
-                    </PressableScale>
-                  ))}
-                </View>
-              ))}
-            </ScrollView>
-          </SafeAreaView>
-        </View>
-      </Modal>
+      <MenuEspace espace="farmer" visible={menuVisible} onFermer={() => setMenuVisible(false)} />
       <View style={styles.bandeauSynchro}>
         <BandeauSynchro />
       </View>
@@ -182,8 +113,9 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.sm,
     gap: SPACING.md,
   },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  // ☰ à gauche, identité au centre (prend la place libre), actions à droite.
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  identity: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   avatar: {
     width: 38,
     height: 38,
@@ -199,24 +131,4 @@ const styles = StyleSheet.create({
   completenessRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   track: { height: 6, borderRadius: RADIUS.pill, backgroundColor: TINTS.forestGreenBg, overflow: 'hidden' },
   fill: { height: 6, borderRadius: RADIUS.pill, backgroundColor: COLORS.livingGreen },
-  modalBackdrop: { flex: 1, flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.35)' },
-  menuSheet: {
-    height: '100%',
-    backgroundColor: COLORS.naturalWhite,
-    borderTopRightRadius: RADIUS.lg,
-    borderBottomRightRadius: RADIUS.lg,
-    paddingHorizontal: LAYOUT.screenPadding,
-    paddingTop: SPACING.md,
-  },
-  menuHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: SPACING.sm },
-  menuContent: { paddingBottom: SPACING.xl, gap: SPACING.lg },
-  menuGroup: { gap: SPACING.xs },
-  menuItem: {
-    minHeight: 46,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: COLORS.lightBorder,
-  },
 });

@@ -32,6 +32,12 @@ export default function FarmerPlotDetail() {
           {query.isLoading ? <LoadingState count={1} height={140} /> : query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : !plot ? <Text preset="body">{t('ui.parcelleIntrouvable')}</Text> : (
             <>
               <Card tone="white" style={styles.card}>
+                {plot.code ? (
+                  <View style={styles.field}>
+                    <Text preset="caption" color={COLORS.slateGray}>{t('ui.codeTracable')}</Text>
+                    <Text preset="bodyMedium" selectable>{plot.code}</Text>
+                  </View>
+                ) : null}
                 <View style={styles.field}>
                   <Text preset="caption" color={COLORS.slateGray}>{t('ui.surface')}</Text>
                   <Text preset="bodyMedium">{plot.areaHa !== null ? `${plot.areaHa} ha` : t('ui.nonRenseignee')}</Text>
@@ -49,14 +55,10 @@ export default function FarmerPlotDetail() {
                   <Text preset="bodySm">{formatDate(plot.updatedAt, locale)}</Text>
                 </View>
               </Card>
+              {/* V1 : seul le module Sol (SOIL-01 à 03), miroir du Web. Zones, plan, rotation, satellite,
+                  capteurs, précision et recommandations sont V3 (CDC V1 §3.7 et §15) ; plusieurs
+                  appelaient des routes absentes du Core API V1 (404). Écrans conservés, accès retirés. */}
               <Button label={t('ui.analysesDeSol')} variant="outline" onPress={() => router.push(`/farmer/plots/${id}/soil`)} />
-              <Button label={t('ui.zonesDeGestion')} variant="outline" onPress={() => router.push(`/farmer/plots/${id}/zones`)} />
-              <Button label={t('ui.planDeCulture')} variant="outline" onPress={() => router.push(`/farmer/plots/${id}/plan`)} />
-              <Button label={t('ui.rotation')} variant="outline" onPress={() => router.push(`/farmer/plots/${id}/rotation`)} />
-              <Button label={t('ui.satellite_d1ffe')} variant="outline" onPress={() => router.push(`/farmer/plots/${id}/satellite`)} />
-              <Button label={t('ui.capteurs')} variant="outline" onPress={() => router.push(`/farmer/plots/${id}/sensors`)} />
-              <Button label={t('ui.rapportDePrecision')} variant="outline" onPress={() => router.push(`/farmer/plots/${id}/precision-report`)} />
-              <Button label={t('ui.recommandations')} variant="ghost" onPress={() => router.push(`/farmer/plots/${id}/recommendations`)} />
             </>
           )}
         </AuthGate>

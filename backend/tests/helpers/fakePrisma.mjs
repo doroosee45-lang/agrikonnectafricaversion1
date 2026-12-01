@@ -266,6 +266,12 @@ export const createFakePrisma = (initial = {}) => {
     notification: [],
     notificationPreference: [],
     auditLog: [],
+    // Outbox des événements de domaine : toujours simulée, pour qu'un service
+    // qui publie un événement n'atteigne jamais la vraie base pendant un test.
+    domainEvent: [],
+    farm: [],
+    plot: [],
+    production: [],
     membership: [],
     dispute: [],
     media: [],

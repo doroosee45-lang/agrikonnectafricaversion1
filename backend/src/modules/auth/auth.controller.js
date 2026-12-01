@@ -13,7 +13,7 @@ export const login = async (req, res) => {
 };
 
 export const refresh = async (req, res) => {
-  const result = await service.refresh(req.body);
+  const result = await service.refresh(req.body, req);
   return success(res, result);
 };
 

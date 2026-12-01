@@ -34,7 +34,6 @@ export const PUBLIC_NAV: NavItem[] = [
   { key: 'a-propos', href: '/a-propos', labelKey: 'nav.about' },
   { key: 'services', href: '/services', labelKey: 'nav.services' },
   { key: 'farmers', href: '/farmers', labelKey: 'nav.farmers' },
-  { key: 'projets', href: '/projets', labelKey: 'nav.projects' },
   { key: 'actualites', href: '/actualites', labelKey: 'nav.news' },
   { key: 'contact', href: '/contact', labelKey: 'nav.contact' },
 ];

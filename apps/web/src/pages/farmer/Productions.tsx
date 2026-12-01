@@ -19,6 +19,7 @@ export default function FarmerProductions() {
       fetch={() => productionApi.list({ limit: 100 }).then((result) => result.data)}
       rowKey={(production) => production.id}
       columns={[
+        { key: 'lotCode', label: t('ui.codeDeLot'), render: (production) => production.lotCode ?? '—' },
         { key: 'cropId', label: t('ui.culture'), render: (production) => production.cropId },
         { key: 'season', label: t('ui.campagne'), render: (production) => production.season },
         { key: 'quantity', label: t('ui.quantite'), render: (production) => `${production.quantity} ${production.unit}` },

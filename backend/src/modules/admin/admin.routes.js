@@ -11,6 +11,8 @@ import { jobsRouter, monitoringRouter } from './admin.monitoring.routes.js';
 import { auditExportRouter, securityRouter } from './admin.security.routes.js';
 import { operationsRouter } from './admin.operations.routes.js';
 import { adminNotificationsRouter } from './admin.notifications.routes.js';
+import * as recuperation from './recuperation.service.js';
+import { success } from '../../shared/http/response.js';
 
 const router = Router();
 
@@ -118,6 +120,38 @@ router.get(
   requireSuperAdmin,
   validate(schema.userIdParam, 'params'),
   asyncHandler(controller.exportUser),
+);
+
+/**
+ * D1 — récupération contrôlée des comptes RECOVERY_PENDING (TX-1) :
+ * SUPER_ADMIN + preuve MFA de session (`requireSuperAdmin`) + code MFA vérifié
+ * à la requête par le service ; double approbation par deux administrateurs
+ * distincts ; refus et lecture du dossier. Voir recuperation.service.js.
+ */
+router.get(
+  '/recoveries/:id',
+  requireSuperAdmin,
+  validate(schema.userIdParam, 'params'),
+  asyncHandler(async (req, res) => success(res, await recuperation.lireRecuperation(req.params.id))),
+);
+router.post(
+  '/recoveries/:id/approvals',
+  requireSuperAdmin,
+  validate(schema.userIdParam, 'params'),
+  validate(recuperation.approbationSchema),
+  asyncHandler(async (req, res) => {
+    const resultat = await recuperation.approuverRecuperation(req.params.id, req.body, req);
+    return success(res, resultat, {
+      message: resultat.etat === 'RESOLU' ? 'Compte récupéré (double approbation)' : 'Première approbation enregistrée : une seconde, d’un autre administrateur, est requise',
+    });
+  }),
+);
+router.post(
+  '/recoveries/:id/refusal',
+  requireSuperAdmin,
+  validate(schema.userIdParam, 'params'),
+  validate(recuperation.refusSchema),
+  asyncHandler(async (req, res) => success(res, await recuperation.refuserRecuperation(req.params.id, req.body, req), { message: 'Récupération refusée' })),
 );
 
 router.get(

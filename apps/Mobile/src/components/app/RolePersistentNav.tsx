@@ -7,7 +7,8 @@ import { useQuery } from '@tanstack/react-query';
 
 import { MenuEspace } from '@/components/app/MenuEspace';
 import { PressableScale, Text } from '@/components/ui';
-import { espaceCourant, type IdEspace } from '@/lib/space-nav';
+import { getEspaceRoute, getUserProfileRoute, resolveActiveContext } from '@/lib/redirects';
+import { espaceCourant, espaceDeRoute } from '@/lib/space-nav';
 import { messagingApi } from '@/services/api/endpoints';
 import { queryKeys } from '@/services/query';
 import { useAuthStore } from '@/store/auth';
@@ -37,16 +38,15 @@ export function RolePersistentNav() {
   // Dans une discussion, la barre de saisie occupe le bas de l'écran (comme une messagerie).
   if (pathname.startsWith('/messages/')) return null;
 
-  const has = (p: string) => permissions.includes(p) || permissions.includes("*");
-  const homeRoute = has("admin.dashboard")
-    ? "/admin"
-    : has("cooperatives.write") || has("organizations.write")
-      ? "/organization"
-      : "/profil";
-
-  // Espace du rôle (même partage que le Web : admin / organisation / espace membre).
-  const espaceDuRole: IdEspace = homeRoute === '/admin' ? 'admin' : homeRoute === '/organization' ? 'organization' : 'app';
-  const espace = espaceCourant(pathname, espaceDuRole);
+  // « Espace » = l'espace métier du RÔLE (même table que l'atterrissage, comme le Web).
+  // Auparavant déduit des permissions d'écriture : un producteur (organizations.write)
+  // était envoyé dans l'espace coopérative, un membre de coopérative vers /profil.
+  const roles = resolveActiveContext(user).roles;
+  // SuperAdmin inchangé : « Espace » ouvre toujours l'index d'administration (/admin).
+  const espaceRole = getEspaceRoute(roles, permissions);
+  const homeRoute = espaceRole === '/admin/dashboard' ? '/admin' : espaceRole;
+  const profileRoute = getUserProfileRoute(roles);
+  const espace = espaceCourant(pathname, espaceDeRoute(homeRoute));
 
   const unread = (convQuery.data as { totalUnread?: number } | undefined)?.totalUnread ?? 0;
 
@@ -56,7 +56,7 @@ export function RolePersistentNav() {
       ? [{ key: 'messages', label: 'Messages', icon: 'chatbubbles-outline' as const, route: '/messages', active: pathname.startsWith('/messages'), badge: unread }]
       : []),
     { key: 'notifs', label: 'Alertes', icon: 'notifications-outline' as const, route: '/notifications', active: pathname.startsWith('/notifications'), badge: 0 },
-    { key: 'profil', label: 'Profil', icon: 'person-outline' as const, route: '/profil', active: pathname.startsWith('/profil'), badge: 0 },
+    { key: 'profil', label: 'Profil', icon: 'person-outline' as const, route: profileRoute, active: pathname === profileRoute, badge: 0 },
     // Menu = barre latérale Web de l'espace (toutes ses rubriques).
     { key: 'menu', label: 'Menu', icon: 'menu-outline' as const, route: '', active: menuOuvert, badge: 0 },
   ];

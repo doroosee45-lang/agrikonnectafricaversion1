@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { FarmerHeader } from '@/components/farmer/FarmerHeader';
+import { EnAttenteDEnvoi } from '@/components/app/EnAttenteDEnvoi';
 import { AuthGate, Button, Card, Chip, EmptyState, ErrorState, LoadingState, PressableCard, Reveal, Screen, Section, Text } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { plotApi } from '@/services/api/endpoints';
@@ -31,6 +32,7 @@ export default function FarmerPlots() {
       <Section bare contentStyle={styles.section}>
         <AuthGate isAuthenticated={isAuthenticated} title={t('ui.parcelles')} icon="map-outline">
           <Button label={t('ui.nouvelleParcelle')} icon="add-outline" onPress={() => router.push('/farmer/plots/create')} style={styles.mb} />
+          <EnAttenteDEnvoi url="/plots" />
           {query.isLoading ? <LoadingState count={3} height={90} /> : query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : items.length === 0 ? <EmptyState title={t('ui.aucuneParcelle')} description={t('ui.creezVotrePremiereParcelle')} icon="map-outline" /> : (
             <View style={styles.list}>
               {items.map((plot, index) => (

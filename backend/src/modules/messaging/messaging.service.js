@@ -15,6 +15,7 @@ import { logger } from '../../shared/http/logger.js';
 import { audit } from '../../shared/audit.js';
 import { notifyMany } from '../../shared/events.js';
 import { ensureBusinessConversationDetaille, cleVerrouSujet, SUBJECT_TYPES } from '../../shared/conversations.js';
+import { borneAttenteVerrou } from '../../shared/verrous.js';
 import {
   emitToConversation,
   emitToOrganizations,
@@ -320,10 +321,55 @@ export const contactAboutListing = async (listingId, { message }, req) => {
 };
 
 
+/**
+ * TX-3 — identité d'un groupe, comparée de façon déterministe.
+ *
+ * Attributs qui déterminent l'identité (règle EXISTANTE, inchangée) :
+ *  - le type `GROUP` et le statut `OPEN` ;
+ *  - le nom, sans les espaces de début et de fin (`subjectId = GRP:<nom>`),
+ *    sensible à la casse et aux espaces internes ;
+ *  - l'organisation administratrice (`participantOrgIds[0]`) ;
+ *  - l'ENSEMBLE des organisations membres, comparé comme un ensemble
+ *    mathématique : ordre indifférent, identifiants normalisés (`trim`), et
+ *    doublons TOLÉRÉS. Un tableau stocké `[A, B, B]` désigne les membres
+ *    {A, B} : il est identique à une demande {A, B}. Une organisation ne peut
+ *    pas être membre « deux fois » (aucun rôle ni droit n'est attaché à la
+ *    répétition) ; `addGroupMember` déduplique déjà. Les données ne sont ni
+ *    corrigées ni nettoyées. À ARBITRER si les doublons stockés devaient au
+ *    contraire rendre le groupe invalide.
+ * La description n'en fait pas partie. Les membres comparés sont ceux
+ * AUTORISÉS par `validateAllowedOrgs` (les autres sont écartés en amont,
+ * comportement préexistant). Toute autre règle (casse, espaces internes,
+ * unicité en base) relève d'une décision métier non prise : aucune contrainte
+ * d'unicité n'est ajoutée.
+ */
+const normaliserIdsOrg = (ids) => [...new Set(ids.map((id) => String(id ?? '').trim()).filter(Boolean))];
+const memesMembres = (a, b) => {
+  const x = normaliserIdsOrg(a).sort();
+  const y = normaliserIdsOrg(b).sort();
+  return x.length === y.length && x.every((id, i) => id === y[i]);
+};
+/** Clé du verrou : l'administrateur en fait partie (deux locataires ne s'attendent plus). */
+export const cleVerrouGroupe = (adminOrgId, nom) => cleVerrouSujet('GROUP', `${String(adminOrgId).trim()}:${nom}`);
+
 export const createGroup = async ({ name, description, participantOrgIds = [] }, req) => {
-  const allowed = await validateAllowedOrgs(participantOrgIds, req);
+  const admin = String(req.tenant.organizationId).trim();
+  /*
+   * D2 — création PARTIELLE autorisée : les participants non retenus sont
+   * renvoyés au client (`rejectedParticipantOrgIds`, identifiants qu'IL a
+   * envoyés, normalisés et dédupliqués), SANS motif : la réponse ne permet pas
+   * de savoir si une organisation existe, est supprimée, ni son pays.
+   * L'administrateur lui-même n'est jamais compté comme participant demandé.
+   * Aucun participant retenu → aucun groupe (un groupe réduit au créateur est
+   * inutilisable) : refus, comme avant.
+   */
+  const demandes = normaliserIdsOrg(participantOrgIds).filter((id) => id !== admin);
+  const allowed = demandes.length ? await validateAllowedOrgs(demandes, req) : [];
+  const retenus = new Set(allowed.map((o) => o.id));
+  const rejectedParticipantOrgIds = demandes.filter((id) => !retenus.has(id));
   if (allowed.length === 0) throw ApiError.forbidden("Aucun membre autorisé sélectionné");
-  const participants = [...new Set([req.tenant.organizationId, ...allowed.map((o) => o.id)])];
+  // L'administrateur reste en tête (`participantOrgIds[0]` = administrateur).
+  const participants = normaliserIdsOrg([admin, ...allowed.map((o) => o.id)]);
   const intro = description?.trim() ? `Groupe « ${name.trim()} » créé — ${description.trim()}` : `Groupe « ${name.trim()} » créé`;
   const subjectId = `GRP:${name.trim()}`;
 
@@ -336,15 +382,26 @@ export const createGroup = async ({ name, description, participantOrgIds = [] },
    * un membre que le créateur n'avait pas choisi.
    */
   // TX-2 (étude createGroup) : recherche du groupe identique et création dans
-  // UNE transaction, sérialisée par le verrou du sujet `GROUP:<nom>`. Sans cela,
-  // deux envois simultanés créaient deux groupes identiques.
+  // UNE transaction, sérialisée par un verrou. Sans cela, deux envois
+  // simultanés créaient deux groupes identiques.
+  // TX-3 : la clé du verrou inclut l'organisation administratrice
+  // (`conversation:GROUP:<admin>:GRP:<nom>`). Deux groupes identiques ont
+  // forcément le même administrateur : l'exclusion est conservée, et deux
+  // locataires distincts ne se sérialisent plus entre eux.
   const { conversation, created } = await prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${cleVerrouSujet("GROUP", subjectId)}, 0))`;
+    // Attente bornée (shared/verrous.js) : au-delà, 503 DB_LOCK_TIMEOUT réessayable, la connexion est rendue.
+    await borneAttenteVerrou(tx);
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${cleVerrouGroupe(admin, subjectId)}, 0))`;
     const candidats = await tx.conversation.findMany({
       where: { subjectType: "GROUP", subjectId, status: "OPEN", participantOrgIds: { hasEvery: participants } },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     });
+    // Comparaison d'ENSEMBLES normalisés et triés (et plus seulement du nombre
+    // de membres) : un membre en plus ou en moins → groupe différent ; un
+    // doublon stocké ou un identifiant non normalisé ne change pas l'ensemble
+    // (doublons tolérés, voir la règle ci-dessus). Premier créé = déterministe.
     const identique = candidats.find(
-      (c) => c.participantOrgIds[0] === req.tenant.organizationId && c.participantOrgIds.length === participants.length,
+      (c) => String(c.participantOrgIds[0] ?? '').trim() === admin && memesMembres(c.participantOrgIds, participants),
     );
     if (identique) return { conversation: identique, created: false };
 
@@ -364,7 +421,13 @@ export const createGroup = async ({ name, description, participantOrgIds = [] },
     });
     return { conversation: cree, created: true };
   });
-  if (!created) return conversation;
+  /*
+   * D3 — création et réutilisation distinguées : `reused` (la route répond
+   * 200 si réutilisé, 201 si créé). D2 — `partial` et la liste des non-retenus.
+   * `participantOrgIds` est celui ENREGISTRÉ (réponse fidèle à la base).
+   */
+  const resultat = { ...conversation, reused: !created, partial: rejectedParticipantOrgIds.length > 0, rejectedParticipantOrgIds };
+  if (!created) return resultat;
 
   await audit({
     actorId: req.user.id,
@@ -375,34 +438,81 @@ export const createGroup = async ({ name, description, participantOrgIds = [] },
     newValue: { subjectType: "GROUP", subjectId, participants },
   });
   emitToOrganizations(participants.filter((id) => id !== req.tenant.organizationId), "conversation:new", { conversationId: conversation.id, subjectType: "GROUP", title: name.trim() });
+  return resultat;
+};
+
+/**
+ * TX-3 §7.4 — modification des membres SÉRIALISÉE avec la création : même
+ * verrou d'identité que `createGroup` (administrateur + nom), attente bornée,
+ * puis relecture du groupe DANS la transaction. Avant : lecture puis écriture
+ * du tableau entier hors transaction — 6 ajouts simultanés confirmés (200)
+ * n'en gardaient que 2 (perte de mise à jour), et une création identique
+ * pouvait réutiliser un groupe en cours de modification.
+ * `transformer(membres)` renvoie la nouvelle liste, ou `null` si rien ne change.
+ */
+const modifierMembresGroupe = async (conversationId, req, controler, transformer) => {
+  const conv = await prisma.conversation.findUnique({ where: { id: conversationId } });
+  if (!conv || conv.subjectType !== "GROUP" || !conv.participantOrgIds.includes(req.tenant.organizationId)) throw ApiError.notFound("Groupe introuvable");
+  return prisma.$transaction(async (tx) => {
+    await borneAttenteVerrou(tx);
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${cleVerrouGroupe(conv.participantOrgIds[0], conv.subjectId)}, 0))`;
+    const actuel = await tx.conversation.findUnique({ where: { id: conversationId } });
+    if (!actuel || actuel.subjectType !== "GROUP" || !actuel.participantOrgIds.includes(req.tenant.organizationId)) throw ApiError.notFound("Groupe introuvable");
+    controler(actuel);
+    const membres = transformer(actuel.participantOrgIds);
+    if (!membres) return { conversation: actuel, modifie: false };
+    const conversation = await tx.conversation.update({ where: { id: conversationId }, data: { participantOrgIds: membres } });
+    return { conversation, modifie: true };
+  });
+};
+
+const estAdministrateurGroupe = (conv, req) =>
+  conv.participantOrgIds[0] === req.tenant.organizationId || (req.tenant.effectiveRoles ?? []).some((r) => ["SUPER_ADMIN", "ADMIN", "MODERATOR"].includes(r));
+
+export const addGroupMember = async (conversationId, orgId, req) => {
+  // Ordre des contrôles inchangé : groupe (404) et administrateur (403) AVANT
+  // l'organisation ajoutée, pour qu'un non-membre ne puisse rien sonder.
+  const prealable = await prisma.conversation.findUnique({ where: { id: conversationId } });
+  if (!prealable || prealable.subjectType !== "GROUP" || !prealable.participantOrgIds.includes(req.tenant.organizationId)) throw ApiError.notFound("Groupe introuvable");
+  if (!estAdministrateurGroupe(prealable, req)) throw ApiError.forbidden("Seul l'administrateur du groupe peut ajouter des membres");
+  const allowed = await validateAllowedOrgs([orgId], req);
+  if (allowed.length === 0) throw ApiError.forbidden("Organisation non autorisée");
+  const { conversation, modifie } = await modifierMembresGroupe(
+    conversationId,
+    req,
+    (conv) => { if (!estAdministrateurGroupe(conv, req)) throw ApiError.forbidden("Seul l'administrateur du groupe peut ajouter des membres"); },
+    (membres) => (membres.includes(orgId) ? null : [...new Set([...membres, orgId])]),
+  );
+  // Membre déjà présent : aucun effet, aucun message système répété.
+  if (!modifie) return conversation;
+  await postMessage(conversationId, { body: `+ ${allowed[0].name} a rejoint le groupe`, attachments: [] }, req);
+  await audit({
+    actorId: req.user.id,
+    action: 'conversation.member.add',
+    resource: 'conversations',
+    resourceId: conversationId,
+    req,
+    newValue: { addedOrganizationId: orgId },
+  });
+  // Le nouveau membre n'est dans aucune room de ce fil : on le prévient pour
+  // qu'il la rejoigne (`conversation:join`, qui revérifie l'appartenance).
+  emitToOrganizations([orgId], 'conversation:new', { conversationId, subjectType: 'GROUP', title: conversation.subjectId?.startsWith('GRP:') ? conversation.subjectId.slice(4) : null });
   return conversation;
 };
 
-export const addGroupMember = async (conversationId, orgId, req) => {
-  const conv = await prisma.conversation.findUnique({ where: { id: conversationId } });
-  if (!conv || conv.subjectType !== "GROUP" || !conv.participantOrgIds.includes(req.tenant.organizationId)) throw ApiError.notFound("Groupe introuvable");
-  const isAdmin = conv.participantOrgIds[0] === req.tenant.organizationId || (req.tenant.effectiveRoles ?? []).some((r) => ["SUPER_ADMIN", "ADMIN", "MODERATOR"].includes(r));
-  if (!isAdmin) throw ApiError.forbidden("Seul l'administrateur du groupe peut ajouter des membres");
-  const allowed = await validateAllowedOrgs([orgId], req);
-  if (allowed.length === 0) throw ApiError.forbidden("Organisation non autorisée");
-  const updated = await prisma.conversation.update({ where: { id: conversationId }, data: { participantOrgIds: [...new Set([...conv.participantOrgIds, orgId])] } });
-  await postMessage(conversationId, { body: `+ ${allowed[0].name} a rejoint le groupe`, attachments: [] }, req);
-  // Le nouveau membre n'est dans aucune room de ce fil : on le prévient pour
-  // qu'il la rejoigne (`conversation:join`, qui revérifie l'appartenance).
-  if (!conv.participantOrgIds.includes(orgId)) {
-    emitToOrganizations([orgId], 'conversation:new', { conversationId, subjectType: 'GROUP', title: conv.subjectId?.startsWith('GRP:') ? conv.subjectId.slice(4) : null });
-  }
-  return updated;
-};
-
 export const removeGroupMember = async (conversationId, orgId, req) => {
-  const conv = await prisma.conversation.findUnique({ where: { id: conversationId } });
-  if (!conv || conv.subjectType !== "GROUP" || !conv.participantOrgIds.includes(req.tenant.organizationId)) throw ApiError.notFound("Groupe introuvable");
-  const isAdmin = conv.participantOrgIds[0] === req.tenant.organizationId || (req.tenant.effectiveRoles ?? []).some((r) => ["SUPER_ADMIN", "ADMIN", "MODERATOR"].includes(r));
-  if (!isAdmin && orgId !== req.tenant.organizationId) throw ApiError.forbidden("Seul l'administrateur du groupe peut retirer un membre");
-  if (orgId === conv.participantOrgIds[0]) throw ApiError.badRequest("L'administrateur principal ne peut pas être retiré");
-  const restants = conv.participantOrgIds.filter((id) => id !== orgId);
-  const updated = await prisma.conversation.update({ where: { id: conversationId }, data: { participantOrgIds: restants } });
+  const { conversation: updated, modifie } = await modifierMembresGroupe(
+    conversationId,
+    req,
+    (conv) => {
+      if (!estAdministrateurGroupe(conv, req) && orgId !== req.tenant.organizationId) throw ApiError.forbidden("Seul l'administrateur du groupe peut retirer un membre");
+      if (orgId === conv.participantOrgIds[0]) throw ApiError.badRequest("L'administrateur principal ne peut pas être retiré");
+    },
+    (membres) => (membres.includes(orgId) ? membres.filter((id) => id !== orgId) : null),
+  );
+  // Organisation déjà absente : aucun effet, aucune trace répétée.
+  if (!modifie) return updated;
+  const restants = updated.participantOrgIds;
   /*
    * Le retrait doit aussi valoir en temps réel : sans cela, les sockets de
    * l'organisation retirée restaient dans la room et continuaient de recevoir

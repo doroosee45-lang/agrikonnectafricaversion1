@@ -14,7 +14,6 @@ import {
   HARDWARE_CONFIG_REVISED_AT,
   HARDWARE_CONFIG_VERSION,
   assertHardwareConfigReady,
-  hardware,
   pendingConfirmations,
 } from './config/hardware.js';
 
@@ -59,14 +58,7 @@ const rapportServices = evaluerServicesExternes({
   TWILIO_AUTH_TOKEN: env.TWILIO_AUTH_TOKEN,
   EMAIL_PROVIDER: env.EMAIL_PROVIDER,
   EMAIL_API_KEY: env.EMAIL_API_KEY,
-  SATELLITE_PROVIDER: env.SATELLITE_PROVIDER,
-  SATELLITE_API_KEY: env.SATELLITE_API_KEY,
-  GEOAI_URL: env.GEOAI_URL,
-  GEOSPATIAL_STORAGE_DRIVER: env.GEOSPATIAL_STORAGE_DRIVER,
-  GEOSPATIAL_STORAGE_DIR: env.GEOSPATIAL_STORAGE_DIR,
   SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY,
-  simulationAllowed: hardware.simulationAllowed,
-  hardwareMode: hardware.mode,
   /*
    * Même normalisation que `resolveEncryptionMaterial` : `.env.example` livre
    * `MFA_ENCRYPTION_KEY=` **vide**, et une chaîne vide n'est pas `null`.

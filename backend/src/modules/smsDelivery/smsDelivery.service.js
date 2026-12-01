@@ -369,8 +369,6 @@ const isPhoneVerified = async ({ userId, phone }) => {
  *
  * `env` est validé et figé à l'import du module : sans cette indirection, un
  * test ne pourrait pas déplacer la fenêtre sans recharger toute l'application.
- * C'est le même motif que `src/integrations/satellite.js` pour
- * `SATELLITE_PROVIDER` et que `src/integrations/geospatial.js` pour `GEOAI_URL`.
  */
 const reglagesSilence = () => ({
   enabled: (process.env.SMS_QUIET_HOURS_ENABLED ?? env.SMS_QUIET_HOURS_ENABLED) === 'true',

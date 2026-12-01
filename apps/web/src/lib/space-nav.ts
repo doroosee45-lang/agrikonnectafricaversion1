@@ -72,7 +72,6 @@ export const ESPACES: EspaceDef[] = [
             children: [
               { to: '/admin/security', get label() { return tr('ui.politiqueDeSecurite'); } },
               { to: '/admin/audit', get label() { return tr('ui.journalDAudit_52309'); } },
-              { to: '/admin/compliance', get label() { return tr('ui.conformitePays'); } },
             ],
           },
           { to: '/admin/notifications', get label() { return tr('ui.diffusionsAlertes'); }, icone: 'cloche' },
@@ -152,7 +151,8 @@ export const ESPACES: EspaceDef[] = [
   },
   {
     id: 'app',
-    get titre() { return tr('ui.monProfil'); },
+    // Espace membre : son titre est l'ESPACE (« Mon espace »), pas le profil (entrée « Mon profil »).
+    get titre() { return tr('ui.monEspace'); },
     groupes: [
       {
         get titre() { return tr('ui.menuPrincipal'); },

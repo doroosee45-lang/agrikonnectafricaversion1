@@ -1,0 +1,36 @@
+# Registre des risques : Backend V1, TX-1, TX-3 et D1 à D7 (version 2, mission finale du 27/11/2026)
+
+**Version 1** (mandat D1 à D7) remplacée par celle-ci. Les motifs d'origine sont conservés dans la colonne « État avant mission ».
+
+**Environnement des vérifications :** PostgreSQL 18.4 embarqué isolé, faux GoTrue, Express réel, 2 processus Backend pour les tests de concurrence. **Aucune vérification sur Supabase, GoTrue ou PgBouncer réels.**
+
+**États finaux possibles :** Résolu, Réduit, Accepté, Bloqué, Non résolu, Hors périmètre.
+
+| ID | Risque | Gravité | Probabilité | État avant mission | Vérification réalisée (preuve) | Modification | Test | État final | Décision nécessaire | Prochaine action | Limite |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| R-01 | Le registre de récupération D1 vit dans `audit_logs` (pas de table dédiée) | Élevée | Faible | Risque accepté temporaire | **Oui.** Aucune écriture autre que `create` sur `auditLog` dans `src/` ; `admin.security.service.js` confirme l'insertion seule. **Aucune** protection en base (ni politique, ni déclencheur, ni révocation dans les migrations). Relation de l'auteur : `SetNull`, donc la suppression d'un administrateur rend ses approbations anonymes **mais toujours comptées**. Le script `purger-comptes.mjs` met les auteurs d'audit à `NULL`. | Aucune (migration interdite) | — | **Accepté** (temporaire) | Oui : table dédiée par migration | Responsable | Immuabilité en base non garantie |
+| R-02 | Preuve d'identité D1 (mot de passe et canal confirmé) | Moyenne | Moyenne | TESTÉ E2E (faux) | **Oui** (analyse et tests D1-5) | Aucune | D1-5 | **Accepté** localement | Non | Préproduction : réglage « Confirm email » | Réglage réel inconnu (R-19) |
+| R-03 | Comptes rejetés ou en conflit, sans profil, non couverts par D1 | Moyenne | Inconnue | Bloqué | **Oui** : scénarios au rapport final §F.3 | Aucune (décision métier) | — | **Bloqué** | **Oui** | Responsable | Volumes inconnus (D7) |
+| R-04 | Rejeu TOTP dans la fenêtre de ±1 pas (environ 90 s) | Moyenne | Faible | Analysé | **Oui, reproduit** : le même code est accepté pour `grantRole` ×2, puis pour la connexion (R04). `WINDOW = 1`, aucun dernier pas mémorisé ; 7 appelants d'`assertMfa`. | Aucune : un anti-rejeu change l'ergonomie (une attente entre deux saisies MFA) | `missionFinaleRisquesV1` R04 (constat) | **Non résolu** | **Oui** (ergonomie contre sécurité) | Responsable, puis agent | Correctif possible sans migration (§F.2 du rapport) |
+| R-05 | D2 non affiché sur le Web et le Mobile | Moyenne | Moyenne | Bloqué (client) | Contrat vérifié (D2-a à D2-d) | Aucune | D2-* | **Hors périmètre** | Non | Mission Web et Mobile | Spécification au rapport §11 |
+| R-06 | D3 : 200 pour une réutilisation | Faible | Faible | Analysé | Web et Mobile lisent `data.id` sur tout 2xx (relu) | Aucune | D3-* | **Accepté** | Non | — | — |
+| R-07 | D5 : statut non divulgué avant le mot de passe | Faible | Moyenne | TESTÉ | **Oui** (D5-3 ; `adminUsers` 14/14) | Aucune | D5-* | **Accepté** (voulu) | Non | — | — |
+| R-08 | P2010 au SQLSTATE inconnu → 500 | Faible | Faible | Testé en isolation | **Oui** : le 5xx est journalisé avec son code ; aucun détail SQL en production (R-10) | Aucune | `errorClassificationD6V1`, `errorNonDivulgationProductionV1` | **Accepté** | Non | — | — |
+| R-09 | Rejeu après réponse perdue (503 sans issue connue) | Moyenne | Faible | Analysé | **Oui**, matrice au rapport §F.4 : clé d'idempotence côté serveur sur **4** créations seulement ; autres mécanismes listés | Aucune | — | **Non résolu** (partiel) | Oui (contrat de l'en-tête `Idempotency-Key` élargi ?) | Mission retries et idempotence | Écritures non couvertes listées |
+| R-10 | Pile d'appel exposée si `NODE_ENV=development` | Élevée si déployé | Inconnue | Analysé | **Oui** : test en mode production → ni pile, ni SQL, ni secret | Aucune | `errorNonDivulgationProductionV1` 3/3 | **Réduit** (preuve du code) | Non | Contrôle au déploiement | Configuration réelle non vérifiée |
+| R-11 | TX-3 : attente de verrou de 1 s puis 503 | Faible | Faible | Testé multi-processus | **Oui** (TX3-C4c, DB-RC2a) | Aucune | voir les preuves | **Accepté** | Non | — | — |
+| R-12 | Saturation du pool par d'autres verrous bloquants | Moyenne | Faible | Analysé | **Oui, reproduit** : seul verrou bloquant non borné, TX-2 (`ensureBusinessConversationDetaille`) ; attente **6 988 ms**, 10 attentes → 8 × `DB_TRANSACTION_TIMEOUT` et 1 × pool épuisé. Tâches et idempotence : verrous non bloquants (`pg_try_advisory_xact_lock`). | `shared/conversations.js` : attente bornée ; `shared/verrous.js` : `$executeRaw` sans interpolation | R12-1 et R12-2 : 1 140 ms, 10 × 503 `DB_LOCK_TIMEOUT`, `/me` 200, 0 attente résiduelle ; `transactionsV1` TX-2 | **Résolu** localement | Non | — | PgBouncer non mesuré |
+| R-13 | Contrat OpenAPI (`check:mounts` = 1) | Faible | Certaine | Analysé | **Oui** : 10 implémentations sans contrat, dont les 3 routes D1 ; 260 opérations V2 à V5 sans implémentation | Aucune (autorisation requise) | `check:mounts` = 1 | **Bloqué** (autorisation) | **Oui** | Responsable | Diff proposé au rapport §I |
+| R-14 | Audit D7 bloqué | Élevée | — | Bloqué | **Oui** : seuls `postgres` et la clé de service existent ; plan d'accès révisé (**sans** `pg_read_all_data`, vues agrégées ciblées) | Documentation seulement | — | **Bloqué** | Oui (rôle d'audit) | Responsable | — |
+| R-15 | PgBouncer, plusieurs machines, charge | Moyenne | — | Non réalisé | Liste des tests de préproduction (rapport §N) | Aucune | — | **Bloqué** (environnement) | Oui | Mission de préproduction | — |
+| R-16 | Groupe réduit au créateur → 403 | Faible | Faible | Testé | **Oui** : 403, aucune conversation, aucun message, aucun audit | Aucune | R16, D2-c | **Accepté** (D2) | Non | — | — |
+| R-17 | Toute organisation du même pays est éligible (D4) | Faible | — | Accepté | **Oui** : 404 sur une ressource privée d'un membre (D4) | Aucune | D4 | **Accepté** (D4) | Non | — | — |
+| R-18 | Métadonnées des comptes historiques inconnues | Moyenne | Inconnue | Bloqué (D7) | Analyse : la récupération automatique refuse une identité invalide (sans profil) ; aucun compte n'est récupéré automatiquement sans type fiable | Aucune | TX1-C3a | **Bloqué** (D7) | Non (accès D7) | Responsable | Volumes inconnus |
+| R-19 | Le faux GoTrue confirme l'adresse à la connexion par défaut | Faible | — | Non vérifié | **Oui** : comparaison au rapport §K.2 | Aucune | D1-5 désactive l'option | **Non résolu** (validation réelle requise) | Non | Mission de préproduction | — |
+
+**Nouveaux risques constatés pendant la mission finale :**
+
+| ID | Risque | État |
+|---|---|---|
+| R-20 | Le faux client Prisma des tests unitaires ne connaissait pas `$executeRawUnsafe` : `messaging.integration` est tombé à 2/11 après le correctif R-12 | **Résolu** : `borneAttenteVerrou` utilise `$executeRaw` sans interpolation ; test de non-dérive de la valeur littérale |
+| R-21 | Prototype S2 : la borne `xmin` est retenue par **toute** transaction d'écriture ouverte du cluster. Les lignes sont retenues, pas perdues (S2-X5), mais un client qui s'arrête sans attendre la borne les « manque ». | **Non résolu** (implémentation S2 interdite) ; mécanisme isolé et documenté |

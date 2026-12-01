@@ -128,7 +128,6 @@ export function AccountSettingsPanel({ profileRoute }: { profileRoute: string })
           />
           Autoriser les communications SMS
         </label>
-        <Link to="/app/sms-consent"><Button label="Gérer le consentement SMS" variant="outline" size="sm" /></Link>
       </Card>
 
       <Card tone="white">

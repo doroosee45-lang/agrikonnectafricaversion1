@@ -4,6 +4,7 @@ import { supabase } from '../../config/supabase.js';
 import { ApiError } from '../../shared/errors/ApiError.js';
 import { paginationArgs, orderBy, textFilter } from '../../shared/pagination.js';
 import { audit } from '../../shared/audit.js';
+import { DOMAIN_EVENTS, publishDomainEvent } from '../../shared/domainEvents.js';
 import { PERMISSIONS, GOVERNANCE_ROLES } from '../../shared/permissions.js';
 import { auditSeverity, severityWhere } from './admin.security.schema.js';
 import { assertMfa } from '../auth/mfa.service.js';
@@ -307,6 +308,7 @@ export const updateUserStatus = async (id, { status, reason }, req) => {
 
   const target = await prisma.profile.findUnique({ where: { id } });
   if (!target) throw ApiError.notFound('Utilisateur introuvable');
+  assertPasEnRecuperation(target);
 
   // Un ADMIN ne peut pas suspendre un SUPER_ADMIN
   await assertActorMayTouch(req, target);
@@ -537,6 +539,22 @@ const mustFindProfile = async (id) => {
 };
 
 /**
+ * TX-1 — un compte `RECOVERY_PENDING` (orphelin recréé sans type de compte
+ * fiable) ne peut être ni activé, ni suspendu (une suspension puis une
+ * réactivation contourneraient la règle), ni doté d'un rôle ou d'une adhésion
+ * tant que son identité et son type de compte ne sont pas résolus par une
+ * procédure dédiée, qui reste à définir (décision métier). Contre-preuve
+ * (TX1-C1a, avant correctif) : activation 200, puis connexion sans rôle.
+ */
+const assertPasEnRecuperation = (target) => {
+  if (target?.status === 'RECOVERY_PENDING') {
+    throw ApiError.conflict(
+      'Compte en cours de récupération : son type de compte doit être résolu avant toute activation, suspension ou attribution de rôle.',
+    );
+  }
+};
+
+/**
  * U-M2-4 — déverrouillage après blocage anti brute-force (compteur remis à
  * zéro, verrou levé) — motif requis, action auditée (RG-M2-2).
  */
@@ -728,6 +746,7 @@ const verifyCurrentPassword = async (email, password) => {
  */
 export const grantRole = async (id, { role, organizationId, mfaCode, password, reason }, req) => {
   const target = await mustFindProfile(id);
+  assertPasEnRecuperation(target);
   await assertActorMayTouch(req, target);
 
   // RG-G1 — second facteur réellement vérifié, jamais seulement déclaré.
@@ -753,6 +772,15 @@ export const grantRole = async (id, { role, organizationId, mfaCode, password, r
     req,
     oldValue: { roles: avant },
     newValue: { roles: apres, reason },
+  });
+
+  await publishDomainEvent({
+    type: DOMAIN_EVENTS.MEMBERSHIP_ROLES_CHANGED,
+    aggregateType: 'membership',
+    aggregateId: membership.id,
+    organizationId: membership.organizationId,
+    actorId: req.user.id,
+    payload: { userId: id, rolesBefore: avant, rolesAfter: apres },
   });
 
   return { userId: id, organizationId: membership.organizationId, roles: apres };
@@ -794,6 +822,15 @@ export const revokeRole = async (id, role, req) => {
       req,
       oldValue: { roles: avant },
       newValue: { roles: apres },
+    });
+    // eslint-disable-next-line no-await-in-loop
+    await publishDomainEvent({
+      type: DOMAIN_EVENTS.MEMBERSHIP_ROLES_CHANGED,
+      aggregateType: 'membership',
+      aggregateId: membership.id,
+      organizationId: membership.organizationId,
+      actorId: req.user.id,
+      payload: { userId: id, rolesBefore: avant, rolesAfter: apres },
     });
   }
 

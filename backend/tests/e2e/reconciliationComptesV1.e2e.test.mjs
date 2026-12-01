@@ -73,8 +73,10 @@ test('RC-2 — ÉCHEC DE LA COMPENSATION (Supabase renvoie une erreur) : journal
   assert.ok(profil, 'profil recréé à la connexion');
   assert.equal(recupere, 1, 'récupération auditée');
   assert.equal(apres.orphelinsAuth.some((u) => u.email === email), false, 'plus orphelin');
-  // Limite documentée : le type de compte demandé n'est pas restauré (FARMER par défaut).
-  assert.deepEqual(profil.memberships.map((m) => m.roles), [['FARMER']]);
+  // Arbitrage TX-1 (stabilisation V1) : plus d'attribution arbitraire de FARMER.
+  // Le type demandé à l'inscription (BUYER) est restauré depuis une source écrite
+  // par le serveur (app_metadata). Avant ce correctif, cette ligne attendait FARMER.
+  assert.deepEqual(profil.memberships.map((m) => m.roles), [['BUYER']]);
 });
 
 test('RC-3 — arrêt du serveur entre la création Auth et la transaction (simulé : utilisateur Auth seul) : identifié par la réconciliation', async () => {

@@ -1,6 +1,7 @@
 import { prisma } from '../config/prisma.js';
 import { resolveId } from './ids.js';
 import { logger } from './http/logger.js';
+import { borneAttenteVerrou } from './verrous.js';
 
 /**
  * Conversations rattachées à un objet métier (MSG-01).
@@ -41,6 +42,10 @@ export const ensureBusinessConversationDetaille = async ({
   if (participants.length < 2) return { conversation: null, created: false };
 
   return prisma.$transaction(async (tx) => {
+    // R-12 — attente BORNÉE (shared/verrous.js), comme TX-1 et TX-3. Avant : une
+    // ouverture concurrente gardait sa connexion jusqu'à la libération du verrou
+    // (mesure : 6 988 ms), puis échouait ; dix attentes épuisaient le pool.
+    await borneAttenteVerrou(tx);
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${cleVerrouSujet(subjectType, subjectId)}, 0))`;
 
     const existing = await tx.conversation.findFirst({

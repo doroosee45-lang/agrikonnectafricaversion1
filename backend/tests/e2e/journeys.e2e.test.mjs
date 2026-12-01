@@ -1,6 +1,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness } from './support/harness.mjs';
+import { codeFrais } from './support/codeMfa.mjs';
 
 /**
  * Recette de bout en bout — **base réelle**.
@@ -505,12 +506,11 @@ test('E2E DR-01/02 : accès fermé par défaut, ouvert après décision du porte
    * preuve de session, mémorisée par le harnais) ; vérification administrative
    * simulée en base (le circuit `PATCH /investors/:userId/verify` a ses tests).
    */
-  const { currentCode } = await import('../../src/modules/auth/mfa.service.js');
   const enrolement = await h.request('POST', '/auth/mfa/setup', { token: investorToken, body: {} });
   assert.equal(enrolement.status, 200, JSON.stringify(enrolement.body));
   const activation = await h.request('POST', '/auth/mfa/confirm', {
     token: investorToken,
-    body: { code: currentCode(enrolement.body.data.secret) },
+    body: { code: await codeFrais(enrolement.body.data.secret) },
   });
   assert.equal(activation.status, 200, JSON.stringify(activation.body));
   assert.ok(activation.body.data.mfaProof, 'la confirmation délivre une preuve de session');

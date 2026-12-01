@@ -61,7 +61,9 @@ describe('navigation — liens statiques', () => {
   it('oriente les profils et paramètres individuels selon le métier', () => {
     assert.equal(getUserProfileRoute(['FARMER']), '/farmer/profile');
     assert.equal(getUserSettingsRoute(['FARMER']), '/farmer/settings');
-    assert.equal(getUserProfileRoute(['AGRONOMIST']), '/professional/profile');
+    // Comme le Web (/app/profile) : profil de l'espace membre ; le profil professionnel
+    // (écran Mobile complémentaire) est proposé depuis ce profil et depuis /espace.
+    assert.equal(getUserProfileRoute(['AGRONOMIST']), '/profil');
     assert.equal(getUserSettingsRoute(['AGRONOMIST']), '/professional/settings');
   });
 
@@ -93,8 +95,12 @@ describe('navigation — liens statiques', () => {
   });
 
   it('rend accessibles depuis le menu mobile les routes Farmer de la navigation Web', () => {
+    // Le menu Farmer est désormais le miroir partagé de la barre latérale Web
+    // (space-nav, espace « farmer »), ouvert par FarmerHeader via MenuEspace.
     const header = readFileSync(join(SRC, 'components', 'farmer', 'FarmerHeader.tsx'), 'utf8');
-    const destinations = [...header.matchAll(/route:\s*'(\/farmer(?:\/[^']*)?)'/g)].map((match) => match[1]);
+    assert.match(header, /<MenuEspace espace="farmer"/);
+    const navigation = readFileSync(join(SRC, 'lib', 'space-nav.ts'), 'utf8');
+    const destinations = [...navigation.matchAll(/route:\s*'(\/farmer(?:\/[^']*)?)'/g)].map((match) => match[1]);
     // Navigation Farmer de la V1 (apps/web/src/lib/space-nav.ts) ; la création de
     // parcelle est ouverte par les boutons « Nouvelle parcelle ». Lots, export,
     // projets, capteurs et synchronisation (V2-V5) ont été retirés avec leurs écrans.

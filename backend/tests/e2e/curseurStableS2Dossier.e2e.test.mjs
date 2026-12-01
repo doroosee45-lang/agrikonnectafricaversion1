@@ -138,11 +138,15 @@ test('S2-c3 — ALTER (ACCESS EXCLUSIVE) derrière une transaction ouverte : loc
   await x(`CREATE TABLE s2d_verrou (id text PRIMARY KEY, body text NOT NULL)`);
   await x(`INSERT INTO s2d_verrou SELECT 'v' || g, 'x' FROM generate_series(1, 1000) g`);
   let fin;
+  // Signal RÉEL : la transaction de lecture a pris son verrou (avant : `pause(50)`,
+  // insuffisant sous charge — « fin is not a function », course dans le test).
+  let pret;
+  const lecteurPret = new Promise((r) => { pret = r; });
   const lecteurLong = h.prisma.$transaction(async (tx) => {
     await tx.$queryRawUnsafe(`SELECT count(*)::int FROM s2d_verrou`);
-    await new Promise((r) => { fin = r; });
+    await new Promise((r) => { fin = r; pret(); });
   }, { timeout: 20_000 });
-  await pause(50);
+  await lecteurPret;
   const [ms, erreur] = await chrono(() => h.prisma.$transaction(async (tx) => {
     await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = '500ms'`);
     await tx.$executeRawUnsafe(`ALTER TABLE s2d_verrou ADD COLUMN xid xid8 NOT NULL DEFAULT pg_current_xact_id()`);
@@ -222,6 +226,14 @@ test('S2-d — pagination composite (xid, id), borne figée : 1 000 lignes d’U
   const doublons = recues.length - new Set(recues).size;
   const perdues = ecrites.filter((id) => !recues.includes(id)).length;
   t.diagnostic(`S2-d : écrites ${ecrites.length} ; pages ${pages} ; reçues ${new Set(recues).size} ; perdues ${perdues} ; doublons ${doublons}`);
+  if (perdues > 0) {
+    // Diagnostic seulement (assertions inchangées) : la borne a-t-elle été retenue par une transaction ouverte ?
+    const [etat] = await q(`SELECT pg_snapshot_xmin(pg_current_snapshot())::text AS borne,
+      (SELECT max(xid)::text FROM s2d_pages WHERE id LIKE 'conc-%') AS xid_max_concurrentes,
+      (SELECT count(*)::int FROM pg_stat_activity WHERE backend_xid IS NOT NULL AND pid <> pg_backend_pid()) AS transactions_ecrivantes_ouvertes,
+      (SELECT min(backend_xid::text) FROM pg_stat_activity WHERE backend_xid IS NOT NULL AND pid <> pg_backend_pid()) AS plus_ancien_xid_ouvert`);
+    t.diagnostic(`S2-d (perte) : ${JSON.stringify(etat)}`);
+  }
   assert.equal(perdues, 0);
   assert.equal(doublons, 0);
 });

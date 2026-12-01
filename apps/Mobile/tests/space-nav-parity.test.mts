@@ -26,16 +26,24 @@ const existe = (url: string) => {
   return routes.some((r) => r.length === segs.length && r.every((s, i) => /^\[.*\]$/.test(s) || s === segs[i]));
 };
 
-/** Liens Web par espace : blocs `id: '<espace>'` successifs du fichier Web. */
+/** Blocs `id: '<espace>'` successifs du fichier Web. */
+function blocsWeb(): Array<[string, string]> {
+  const source = readFileSync(WEB, 'utf8').split('export function resolveEspace')[0];
+  return source
+    .split(/\n\s*\{\s*\n\s*id: '/)
+    .slice(1)
+    .map((b) => [b.slice(0, b.indexOf("'")), b] as [string, string]);
+}
+const MOTIF_CTA = /cta: \{[^\n]*?to: '([^']+)'/;
+/** Rubriques de la barre latérale Web, DANS L'ORDRE (sans l'action d'en-tête `cta`). */
 function liensWeb(): Record<string, string[]> {
-  const source = readFileSync(WEB, 'utf8');
-  const blocs = source.split(/\n\s*\{\s*\n\s*id: '/).slice(1);
   return Object.fromEntries(
-    blocs.map((b) => {
-      const id = b.slice(0, b.indexOf("'"));
-      return [id, [...new Set([...b.matchAll(/to: '([^']+)'/g)].map((m) => m[1]))]];
-    }),
+    blocsWeb().map(([id, b]) => [id, [...b.replace(MOTIF_CTA, '').matchAll(/to: '([^']+)'/g)].map((m) => m[1])]),
   );
+}
+/** Action d'en-tête (`cta`) de chaque espace Web. */
+function ctaWeb(): Record<string, string | undefined> {
+  return Object.fromEntries(blocsWeb().map(([id, b]) => [id, b.match(MOTIF_CTA)?.[1]]));
 }
 
 describe('parité de navigation Web ↔ Mobile', () => {
@@ -53,6 +61,14 @@ describe('parité de navigation Web ↔ Mobile', () => {
     });
     it(`espace « ${espace.id} » : chaque entrée du menu Mobile mène à un écran existant`, () => {
       assert.deepEqual(routesEspace(espace).filter((r) => !existe(r)), []);
+    });
+    it(`espace « ${espace.id} » : menu Mobile = barre latérale Web (même ordre, aucune entrée en plus)`, () => {
+      assert.deepEqual(routesEspace(espace), (web[espace.id] ?? []).map((r) => EQUIVALENTS_WEB[r] ?? r));
+    });
+    it(`espace « ${espace.id} » : même action d'espace que le Web (bouton vert d'en-tête)`, () => {
+      const attendu = ctaWeb()[espace.id];
+      assert.equal(espace.cta?.route, attendu === undefined ? undefined : EQUIVALENTS_WEB[attendu] ?? attendu);
+      if (espace.cta) assert.ok(existe(espace.cta.route), espace.cta.route);
     });
   }
 

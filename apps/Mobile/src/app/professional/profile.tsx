@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { router } from 'expo-router';
 
 import { AppHeader } from '@/components/app/AppHeader';
 import { AuthGate, Button, Card, ErrorState, Input, Screen, Text, TextArea } from '@/components/ui';
-import { authApi } from '@/services/api/endpoints';
+import { ecrireOuMettreEnFile, ENREGISTRE_HORS_LIGNE } from '@/services/ecrituresHorsLigne';
+import { queryKeys } from '@/services/query';
 import { useAuthStore } from '@/store/auth';
 import { useI18n } from '@/i18n';
 import { COLORS } from '@/theme/colors';
@@ -34,9 +35,16 @@ export default function ProfessionalProfile() {
   const [certifications, setCertifications] = useState((professional.certifications ?? []).join(', '));
   const [portfolioUrl, setPortfolioUrl] = useState(professional.portfolioUrl ?? '');
 
+  // Hors ligne : gardé sur le téléphone, rejoué avec garde de conflit.
   const save = useMutation({
     mutationFn: () =>
-      authApi.updateMe({
+      ecrireOuMettreEnFile({
+        methode: 'PATCH',
+        url: '/me',
+        libelle: 'Profil professionnel',
+        invalider: [queryKeys.me as unknown as string[]],
+        garde: { url: '/me', extraire: 'user', base: user },
+        corps: {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         ...(phone.trim() ? { phone: phone.trim() } : {}),
@@ -54,8 +62,12 @@ export default function ProfessionalProfile() {
           certifications: csv(certifications),
           portfolioUrl: portfolioUrl.trim(),
         },
+        },
       }),
-    onSuccess: () => void refreshProfile(),
+    onSuccess: (resultat) => {
+      if (resultat.enFile) Alert.alert('Profil professionnel', ENREGISTRE_HORS_LIGNE);
+      else void refreshProfile();
+    },
   });
 
   return (

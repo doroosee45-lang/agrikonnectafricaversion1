@@ -110,7 +110,9 @@ test('TX-3 — trente créations simultanées du même groupe (même nom, mêmes
   const groupes = await h.prisma.conversation.count({ where: { subjectType: 'GROUP', subjectId: `GRP:${corps.name}` } });
   const ids = new Set(reponses.map((r) => r.body?.data?.id));
   t.diagnostic(`TX-3 : statuts ${[...new Set(reponses.map((r) => r.status))].join(',')} ; groupes créés ${groupes} ; identifiants renvoyés distincts ${ids.size}`);
-  assert.ok(reponses.every((r) => r.status === 201), reponses.map((r) => r.status).join(','));
+  // D3 : une création (201, reused:false), 29 réutilisations (200, reused:true).
+  assert.ok(reponses.every((r) => ((r.status === 201 && r.body.data.reused === false) || (r.status === 200 && r.body.data.reused === true))), reponses.map((r) => r.status).join(','));
+  assert.equal(reponses.filter((r) => r.status === 201).length, 1);
   assert.equal(groupes, 1, `observé : ${groupes} groupes`);
   assert.equal(ids.size, 1, 'toutes les réponses désignent le même groupe');
 });

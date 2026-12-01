@@ -22,6 +22,7 @@ import messagingRoutes from "../modules/messaging/messaging.routes.js";
 import callsRoutes from "../modules/calls/calls.routes.js";
 import livekitWebhookRoutes from "../modules/calls/calls.webhook.js";
 import pushDevicesRoutes from "../modules/push/push.routes.js";
+import integrationRoutes from "../modules/integration/integration.routes.js";
 import { requireVerifiedForWrites } from "../middleware/auth.js";
 
 const router = Router();
@@ -82,6 +83,10 @@ router.use("/media", mediaRoutes);
 router.use("/dashboard", dashboardRoutes);
 router.use("/verifications", verificationRoutes);
 router.use("/reports", reportsRoutes);
+
+// Contrat inter-blocs (Bloc 2 GeoAI/IoT/IA, Bloc 3 conformité/partenaires) :
+// lecture seule, jeton de service, jamais de session utilisateur.
+router.use("/integration", integrationRoutes);
 
 // Administration V1
 router.use("/admin/verifications", adminVerificationRoutes);

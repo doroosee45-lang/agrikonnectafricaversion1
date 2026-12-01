@@ -1635,6 +1635,8 @@ export const uiFr = {
   misAJour: 'Mis à jour : {d}',
   misAJourLe: 'Mis à jour le',
   miseAJour: 'Mise à jour',
+  codeTracable: 'Code traçable',
+  codeDeLot: 'Code de lot',
   miseAJourVueS: 'Mise à jour : {updatedAt} · {viewCount} vue(s)',
   miseAJour_03ef7: 'Mise à jour : {updatedAt}',
   miseAJour_24b65: 'mise à jour {updatedAt}',

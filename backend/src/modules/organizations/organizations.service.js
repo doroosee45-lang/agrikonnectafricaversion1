@@ -13,6 +13,8 @@ const shape = (organization, roles = []) => ({
   profileDetails: organization.profileDetails ?? null,
   settings: organization.settings ?? null,
   countryCode: organization.countryCode,
+  province: organization.province ?? null,
+  currency: organization.currency ?? null,
   roles,
   createdAt: organization.createdAt,
   cooperative: organization.cooperative ?? null,
@@ -55,6 +57,9 @@ export const create = async (payload, req) => {
         slug,
         description: payload.description ?? null,
         countryCode: payload.countryCode,
+        // V10 — isolation territoriale du tenant ; V5/V7 — devise par défaut.
+        province: payload.province ?? null,
+        currency: payload.currency ?? null,
         createdBy: req.user.id,
       },
     });
@@ -118,7 +123,11 @@ export const update = async (id, payload, req) => {
   const { legalStatus, foundedYear, province, territory, ...orgFields } = payload;
 
   const updated = await prisma.$transaction(async (tx) => {
-    const org = await tx.organization.update({ where: { id }, data: orgFields });
+    const org = await tx.organization.update({
+      where: { id },
+      // La province est aussi portée par le tenant (V10), pas seulement par la coopérative.
+      data: { ...orgFields, ...(province !== undefined ? { province } : {}), version: { increment: 1 } },
+    });
 
     const cooperative =
       org.type === 'COOPERATIVE'
@@ -142,6 +151,12 @@ export const update = async (id, payload, req) => {
     resource: 'organizations',
     resourceId: id,
     req,
+    oldValue: {
+      name: organization.name,
+      countryCode: organization.countryCode,
+      province: organization.province,
+      currency: organization.currency,
+    },
     newValue: payload,
   });
 

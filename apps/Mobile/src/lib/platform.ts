@@ -50,17 +50,6 @@ export const PLATFORM_SERVICES: PlatformService[] = [
     tone: 'gold',
     cdc: ['SOIL-01', 'SOIL-15', 'SOIL-16', 'AI-10'],
   },
-  {
-    id: 'invest',
-    icon: 'trending-up-outline',
-    get title() { return tr('ui.investissementProjets'); },
-    get body() { return tr('ui.dossiersDataroomDueDiligenceReporting'); },
-    get detail() { return tr('ui.lesDossiersDeProjetSuiventUn'); },
-    href: '/projets',
-    requiresAuth: true,
-    tone: 'living',
-    cdc: ['INV-01', 'DDR-01', 'RPT-01'],
-  },
 ];
 
 /** Rôles ouvrables en libre-service (les rôles de gouvernance sont attribués). */

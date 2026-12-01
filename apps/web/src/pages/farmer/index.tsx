@@ -18,9 +18,7 @@ import type { HorizonMapMarker, HorizonTrackItem } from '@/design-system';
 import { useI18n } from '@/i18n';
 import { formatAreaHa, formatNumber, formatWeightKg } from '@/lib/format';
 import {
-  alertApi,
   dashboardApi,
-  lotApi,
   plotApi,
   productionApi,
   queryKeys,
@@ -97,19 +95,8 @@ export default function FarmerHome() {
     retry: false,
   });
 
-  const alertsQuery = useQuery({
-    queryKey: ['farmer', 'horizon', 'alerts-open'],
-    queryFn: () => alertApi.list({ open: true, limit: 10 }).then((r) => r.data),
-    enabled: isAuthenticated,
-    retry: false,
-  });
-
-  const lotsQuery = useQuery({
-    queryKey: ['farmer', 'horizon', 'lots'],
-    queryFn: () => lotApi.list({ limit: 6 }).then((r) => r.data ?? []),
-    enabled: isAuthenticated,
-    retry: false,
-  });
+  // Alertes (V3) et lots de traçabilité (V3) : aucune route dans le Core API V1
+  // (`/alerts`, `/lots` → 404). Plus aucun appel ni indicateur « RAS » ou « 0 lot » fictif.
 
   const rawTiles = dashboard.data?.tiles ?? {};
   const tiles = {
@@ -129,8 +116,6 @@ export default function FarmerHome() {
       : [];
   const plots = plotsQuery.data ?? [];
   const productions = productionsQuery.data ?? [];
-  const openAlerts = alertsQuery.data?.items ?? [];
-  const lots = lotsQuery.data ?? [];
 
   const harvestSeries = useMemo(
     () =>
@@ -165,28 +150,6 @@ export default function FarmerHome() {
   }, [plots, farms]);
 
   const trackItems: HorizonTrackItem[] = useMemo(() => {
-    if (lots.length > 0) {
-      return lots.slice(0, 4).map((lot) => {
-        const id = String(lot.id ?? '');
-        const code = String(lot.code ?? `LOT-${id.slice(0, 6).toUpperCase()}`);
-        const status = String(lot.status ?? 'CREATED');
-        const qty = lot.quantityKg ? `${Number(lot.quantityKg)} kg` : t('ui.qrTraceabilityLabel');
-        return {
-          id,
-          code,
-          subtitle: qty,
-          statusLabel: status === 'RECALLED' ? t('ui.rappele') : status === 'PUBLISHED' ? t('ui.publie') : t('ui.actif'),
-          tone: status === 'RECALLED' ? 'red' : 'green',
-          leftCode: t('ui.trackCodeHarvest'),
-          leftLabel: t('ui.parcelle'),
-          rightCode: 'QR',
-          rightLabel: t('ui.fichePublique'),
-          progressPct: status === 'PUBLISHED' ? 100 : 68,
-          icon: 'box',
-          href: `/farmer/lots/${id}`,
-        };
-      });
-    }
     return productions.slice(0, 4).map((prod) => ({
       id: prod.id,
       code: `REC-${prod.id.slice(0, 6).toUpperCase()}`,
@@ -199,9 +162,10 @@ export default function FarmerHome() {
       rightLabel: prod.destination ?? t('ui.stock'),
       progressPct: prod.source === 'declared' ? 60 : 100,
       icon: 'leaf',
-      href: `/farmer/productions/${prod.id}`,
+      // Pas de page de détail d'une production (aucune route /farmer/productions/:id) : la liste.
+      href: '/farmer/productions',
     }));
-  }, [lots, productions, locale]);
+  }, [productions, locale]);
 
   const doneCount = completeness?.done ?? onboarding.filter((s) => s.done).length;
   const totalCriteria = completeness?.total ?? Math.max(1, onboarding.length);
@@ -228,7 +192,7 @@ export default function FarmerHome() {
               updatedLabel={formatHorizonTimestamp(undefined, locale)}
               headerRight={
                 <Link
-                  to="/farmer/harvests/new"
+                  to="/farmer/productions"
                   className="rounded-lg bg-marque-clair px-2.5 py-1 text-xs font-semibold text-marque"
                   style={{ textDecoration: 'none' }}
                 >{t('ui.declarerUneRecolte_6f02c')}</Link>
@@ -261,23 +225,9 @@ export default function FarmerHome() {
                   label: t('ui.productionDeclaree'),
                   value: formatWeightKg(tiles.productionKg ?? 0, locale),
                   subtitle: t('ui.saisieSEnregistreeS', { length: formatNumber(productions.length, locale) }),
-                  badgeText: t('ui.lotS', { length: formatNumber(lots.length, locale) }),
-                  badgeSubtext: t('ui.tracables'),
                   tone: 'amber',
                   icon: 'box',
                   href: '/farmer/productions',
-                },
-                {
-                  id: 'alerts',
-                  label: t('ui.alertesVisibilite'),
-                  value: formatNumber(openAlerts.length, locale),
-                  unit: t('ui.kpiSubOpenFemPlural'),
-                  subtitle: t('ui.consultationSFichePublique', { value: formatNumber(tiles.profileViews ?? 0, locale) }),
-                  badgeText: openAlerts.length > 0 ? t('ui.actionRequise') : 'RAS',
-                  badgeSubtext: t('ui.kpiSubField'),
-                  tone: openAlerts.length > 0 ? 'red' : 'green',
-                  icon: 'alert',
-                  href: '/farmer/alerts',
                 },
               ]}
             />
@@ -302,7 +252,6 @@ export default function FarmerHome() {
                   { label: t('ui.parcellesActives'), tone: 'green', count: plots.filter((p) => p.status === 'ACTIVE').length || plots.length },
                   { label: t('ui.exploitations'), tone: 'blue', count: farms.length },
                   { label: t('ui.jachereAttente'), tone: 'amber', count: plots.filter((p) => p.status !== 'ACTIVE').length },
-                  { label: t('ui.alertesOuvertes'), tone: 'red', count: openAlerts.length },
                 ]}
               />
             </div>
@@ -310,9 +259,9 @@ export default function FarmerHome() {
             {/* RANGE 3 : Lots & recoltes actifs + Grille 2x2 + Anneau de completude */}
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
               <HorizonTrackListCard
-                title={lots.length > 0 ? t('ui.lotsTracabiliteEnCours') : t('ui.dernieresRecoltesEnregistrees')}
+                title={t('ui.dernieresRecoltesEnregistrees')}
                 items={trackItems}
-                viewAllHref={lots.length > 0 ? '/farmer/lots' : '/farmer/productions'}
+                viewAllHref="/farmer/productions"
                 emptyMessage={t('ui.aucunLotNiRecolteActiveVos')}
               />
 
@@ -336,12 +285,13 @@ export default function FarmerHome() {
                     href: '/farmer/plots',
                   },
                   {
-                    id: 'lots-q',
-                    value: formatNumber(lots.length, locale),
-                    label: t('ui.lotsDeTracabilite'),
-                    bars: [30, 52, 68, lots.length > 0 ? 84 : 18],
+                    // Ex-« lots de traçabilité » (V3, aucune API V1, toujours 0) : productions déclarées (V1).
+                    id: 'productions-q',
+                    value: formatNumber(productions.length, locale),
+                    label: t('ui.productions'),
+                    bars: [30, 52, 68, productions.length > 0 ? 84 : 18],
                     tone: 'amber',
-                    href: '/farmer/lots',
+                    href: '/farmer/productions',
                   },
                   {
                     id: 'views-q',
@@ -349,7 +299,7 @@ export default function FarmerHome() {
                     label: t('ui.vuesFichePublique'),
                     bars: [28, 48, 62, (tiles.profileViews ?? 0) > 0 ? 80 : 18],
                     tone: 'green',
-                    href: '/farmer/documents',
+                    href: '/farmer/public-profile',
                   },
                 ]}
               />
@@ -362,7 +312,6 @@ export default function FarmerHome() {
                   { label: t('ui.criteresRemplis'), value: doneCount, tone: 'green' },
                   { label: t('ui.exploitationsVerifiees'), value: verifiedFarms, tone: 'blue' },
                   { label: t('ui.criteresManquants'), value: missingCount, tone: 'amber' },
-                  { label: t('ui.alertesOuvertes'), value: openAlerts.length, tone: 'red' },
                 ]}
               />
             </div>
@@ -384,7 +333,7 @@ export default function FarmerHome() {
                       </span>
                     ))}
                 </div>
-                <Link to="/farmer/onboarding" className="font-semibold text-marque hover:underline">{t('ui.completerLeParcours')}</Link>
+                <Link to="/farmer/profile" className="font-semibold text-marque hover:underline">{t('ui.completerLeParcours')}</Link>
               </div>
             ) : null}
           </>

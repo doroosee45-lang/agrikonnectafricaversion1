@@ -1,0 +1,111 @@
+#!/usr/bin/env node
+/**
+ * Suite de tests du **seul périmètre V1** — `npm run test:v1`.
+ *
+ * Deux phases, chacune isolée de la base réelle configurée dans `.env` :
+ *
+ * 1. **Tests unitaires et d'intégration sans base** : lancés avec une
+ *    `DATABASE_URL` / `DIRECT_URL` pointant vers un port local fermé. Un test
+ *    qui contournerait le double Prisma (`tests/helpers/fakePrisma.mjs`) échoue
+ *    donc sur une connexion refusée — il ne peut JAMAIS écrire dans Supabase.
+ *    (`dotenv` ne remplace pas une variable déjà posée.)
+ * 2. **Parcours de bout en bout V1** (`tests/e2eV1Flow.test.mjs`) : le harnais
+ *    démarre son propre PostgreSQL embarqué et impose son URL avant de charger
+ *    l'application.
+ *
+ * Les fichiers de tests des modules gelés (V2 à V5 : market, alerts, iot,
+ * projects, publicapi, commandes, clés d’API publique…) n'en font pas partie : ils importent des modules qui
+ * ne sont pas montés dans la V1. Ils restent dans `npm test` pour le jour où
+ * leur module sera réintégré.
+ */
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+export const TESTS_UNITAIRES_V1 = [
+  // Identité, profil, authentification, MFA
+  'tests/profileSettings.test.mjs',
+  'tests/authShortcut.test.mjs',
+  'tests/mfaBackupCodes.test.mjs',
+  'tests/mfaSecretExposure.test.mjs',
+  'tests/phoneE164Alignment.test.mjs',
+  // Administration V1
+  'tests/adminDashboard.test.mjs',
+  'tests/adminGovernance.test.mjs',
+  'tests/adminSettings.test.mjs',
+  'tests/adminMonitoring.test.mjs',
+  'tests/adminNotifications.test.mjs',
+  'tests/adminOperations.test.mjs',
+  'tests/adminSecurity.test.mjs',
+  'tests/adminUsers.test.mjs',
+  // Exigences V1, socle et lots d'audit
+  'tests/req-v1.integration.test.mjs',
+  'tests/families-v1.integration.test.mjs',
+  'tests/stabilisationV1.test.mjs',
+  'tests/socleV1Consolidation.test.mjs',
+  'tests/auditLot1.test.mjs',
+  'tests/auditLot2.test.mjs',
+  'tests/auditLot3.test.mjs',
+  'tests/logic.test.mjs',
+  // Contrat d'API, erreurs, i18n, liens
+  'tests/errorCodeContract.test.mjs',
+  'tests/openapiNotes.test.mjs',
+  'tests/i18n.test.mjs',
+  'tests/webLinks.test.mjs',
+  'tests/publicWebUrl.test.mjs',
+  'tests/startupReport.test.mjs',
+  'tests/databaseUrl.test.mjs',
+  'tests/rateLimitDeposit.test.mjs',
+  'tests/jobs.integration.test.mjs',
+  // Médias et fichiers
+  'tests/fileMagic.test.mjs',
+  'tests/fileParsers.test.mjs',
+  'tests/multipartS3.test.mjs',
+  'tests/storageKeysV1.test.mjs',
+  // Messagerie, appels, notifications (SMS, e-mail, push)
+  'tests/messaging.integration.test.mjs',
+  'tests/messagingConfig.test.mjs',
+  'tests/calls.test.mjs',
+  'tests/push.test.mjs',
+  'tests/quietHours.test.mjs',
+  'tests/twilioErrors.test.mjs',
+  'tests/twilioFallback.test.mjs',
+  'tests/twilioSms.test.mjs',
+];
+
+export const TESTS_E2E_V1 = ['tests/e2eV1Flow.test.mjs'];
+
+/** Base volontairement injoignable : port 1, jamais ouvert. */
+const BASE_ISOLEE = 'postgresql://isolation:isolation@127.0.0.1:1/test_v1_isole';
+
+const lancer = (titre, fichiers, envSupplementaire, options = []) => {
+  console.log(`\n━━ ${titre} (${fichiers.length} fichier(s)) ━━`);
+  const r = spawnSync(
+    process.execPath,
+    ['--test', '--test-force-exit', ...options, ...fichiers],
+    { cwd: racine, stdio: 'inherit', env: { ...process.env, ...envSupplementaire } },
+  );
+  return r.status ?? 1;
+};
+
+const estModulePrincipal = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (estModulePrincipal) {
+  const unitaires = lancer(
+    'V1 — tests unitaires et d’intégration (base réelle inaccessible)',
+    TESTS_UNITAIRES_V1,
+    { DATABASE_URL: BASE_ISOLEE, DIRECT_URL: BASE_ISOLEE, JOBS_ENABLED: 'true' },
+    ['--test-concurrency=2', '--test-timeout=240000'],
+  );
+  const e2e = lancer(
+    'V1 — parcours de bout en bout (PostgreSQL embarqué)',
+    TESTS_E2E_V1,
+    {},
+    ['--test-concurrency=1', '--test-timeout=400000'],
+  );
+
+  console.log(`\nRésultat test:v1 — unitaires : ${unitaires === 0 ? 'OK' : 'ÉCHEC'} · bout en bout : ${e2e === 0 ? 'OK' : 'ÉCHEC'}`);
+  process.exit(unitaires === 0 && e2e === 0 ? 0 : 1);
+}

@@ -126,7 +126,8 @@ export const startFakeGoTrue = async ({ port = 0 } = {}) => {
     phone_confirmed_at: user.phoneConfirmedAt ?? null,
     confirmed_at: user.emailConfirmedAt ?? null,
     last_sign_in_at: user.lastSignInAt ?? null,
-    app_metadata: { provider: 'email', providers: ['email'] },
+    // Comme GoTrue : `app_metadata` (clé de service seulement) fusionné aux champs du fournisseur.
+    app_metadata: { provider: 'email', providers: ['email'], ...(user.appMetadata ?? {}) },
     user_metadata: user.userMetadata ?? {},
     identities: [],
     created_at: user.createdAt,
@@ -186,6 +187,7 @@ export const startFakeGoTrue = async ({ port = 0 } = {}) => {
         phone,
         password: body.password,
         userMetadata: body.user_metadata ?? {},
+        appMetadata: body.app_metadata ?? {},
         emailConfirmedAt: body.email_confirm ? new Date().toISOString() : null,
         phoneConfirmedAt: body.phone_confirm ? new Date().toISOString() : null,
         createdAt: new Date().toISOString(),
@@ -207,6 +209,7 @@ export const startFakeGoTrue = async ({ port = 0 } = {}) => {
       if (body.email_confirm) user.emailConfirmedAt = new Date().toISOString();
       if (body.phone_confirm) user.phoneConfirmedAt = new Date().toISOString();
       if (body.user_metadata) user.userMetadata = { ...user.userMetadata, ...body.user_metadata };
+      if (body.app_metadata) user.appMetadata = { ...user.appMetadata, ...body.app_metadata };
 
       return json(res, 200, { user: publicUser(user) });
     }
@@ -298,6 +301,26 @@ export const startFakeGoTrue = async ({ port = 0 } = {}) => {
           }
           for (const [rt, uid] of [...refreshTokens]) {
             if (uid === userId && sessionIds.get(rt) !== sessionCourante) {
+              refreshTokens.delete(rt);
+              sessionIds.delete(rt);
+            }
+          }
+        }
+        return json(res, 204, {});
+      }
+      /*
+       * `scope=global` (GoTrue, utilisé par `admin.signOut(jwt, 'global')`) :
+       * TOUTES les sessions et TOUS les jetons de rafraîchissement de
+       * l'utilisateur sont révoqués. Le stub ne gérait pas cette portée et
+       * ne fermait que le jeton présenté (revue TX1-RC1a) : la révocation
+       * « globale » du Backend n'était donc pas réellement exercée.
+       */
+      if (url.searchParams.get('scope') === 'global') {
+        const userId = sessions.get(token);
+        if (userId) {
+          for (const [jeton, uid] of [...sessions]) if (uid === userId) sessions.delete(jeton);
+          for (const [rt, uid] of [...refreshTokens]) {
+            if (uid === userId) {
               refreshTokens.delete(rt);
               sessionIds.delete(rt);
             }

@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Animated, { FadeInDown, FadeOutUp } from 'react-native-reanimated';
 
 import { FarmerHeader } from '@/components/farmer/FarmerHeader';
+import { EnAttenteDEnvoi } from '@/components/app/EnAttenteDEnvoi';
 import {
   Button,
   Card,
@@ -130,6 +131,7 @@ export default function Productions() {
       <FarmerHeader title={t('farmer.productions')} subtitle={t('ui.vosRecoltesDeclareesParSaisonEt')} />
 
       <Section bare contentStyle={styles.section}>
+        <EnAttenteDEnvoi url="/productions" />
         <View style={styles.toolbar}>
           <Button
             label={creating ? t('common.close') : t('ui.declarerUneRecolte')}
@@ -290,6 +292,9 @@ export default function Productions() {
                         {production.crop?.names?.fr ?? production.crop?.slug ?? t('ui.culture')}
                       </Text>
                       <Text preset="caption" color={COLORS.slateGray}>{t('ui.saison_c00d2', { value: production.farm?.name ?? '—', value2: production.plot ? ` · ${production.plot.name}` : '', season: production.season })}</Text>
+                      {production.lotCode ? (
+                        <Text preset="caption" color={COLORS.slateGray} selectable>{`${t('ui.codeDeLot')} : ${production.lotCode}`}</Text>
+                      ) : null}
                     </View>
                     <ProvenanceTag kind={production.source === 'declared' ? 'declared' : 'measured'} />
                   </View>

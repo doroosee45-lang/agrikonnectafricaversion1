@@ -5,11 +5,17 @@ import type { Verification } from '@/services/types';
 import { StatusChip } from '@/components/pages';
 import { formatDate } from '@/lib/format';
 import { useI18n } from '@/i18n';
+import { useAuthStore } from '@/store/auth';
 
 /** APP — mes demandes de vérification. */
 export default function AppVerification() {
   const { t } = useI18n();
   const { locale } = useI18n();
+  // Déposer une demande : réservé aux comptes producteurs (`verifications.create`).
+  // Sans ce droit (acheteur, transporteur, investisseur…), le bouton menait à un
+  // espace organisation qui n'est pas le leur, pour une action refusée par le serveur.
+  const permissions = useAuthStore((state) => state.permissions);
+  const peutDeposer = permissions.includes('*') || permissions.includes('verifications.create');
   return (
     <ResourcePage<Verification>
       title={t('ui.mesVerifications')}
@@ -18,7 +24,7 @@ export default function AppVerification() {
       queryKey={queryKeys.verifications.mine}
       fetch={() => verificationApi.mine().then((result) => result.data.items)}
       rowKey={(verification) => verification.id}
-      action={{ label: t('ui.nouvelleDemande'), href: '/organization' }}
+      action={peutDeposer ? { label: t('ui.nouvelleDemande'), href: '/organization' } : undefined}
       columns={[
         { key: 'subjectType', label: t('ui.sujet'), render: (verification) => t('ui.niveau', { subjectType: verification.subjectType, level: verification.level }) },
         { key: 'status', label: t('ui.statut'), render: (verification) => <StatusChip value={verification.status} /> },

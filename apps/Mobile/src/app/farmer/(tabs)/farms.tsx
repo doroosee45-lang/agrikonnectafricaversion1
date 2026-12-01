@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 
 import { FarmerHeader } from '@/components/farmer/FarmerHeader';
+import { EnAttenteDEnvoi } from '@/components/app/EnAttenteDEnvoi';
 import { AuthGate, Button, Card, Chip, EmptyState, ErrorState, LoadingState, PressableCard, Reveal, Screen, Section, Text } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { formatDate } from '@/lib/format';
@@ -29,6 +30,7 @@ export default function FarmerFarms() {
       <Section bare contentStyle={styles.section}>
         <AuthGate isAuthenticated={isAuthenticated} title={t('ui.exploitations')} icon="home-outline">
           <Button label={t('ui.nouvelleExploitation')} icon="add-outline" onPress={() => router.push('/farmer/farms/create')} style={styles.mb} />
+          <EnAttenteDEnvoi url="/farms" />
           {query.isLoading ? <LoadingState count={3} height={90} /> : query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : items.length === 0 ? <EmptyState title={t('ui.aucuneExploitation')} description={t('ui.creezVotrePremiereExploitation')} icon="home-outline" /> : (
             <View style={styles.list}>
               {items.map((farm, index) => (

@@ -59,8 +59,19 @@ test('OpenAPI : chaque note apparaît bien dans la description générée', () =
   }
 });
 
-test('OpenAPI : /seasons/stats documente la séparation des kilos', () => {
-  const description = contrat.paths['/api/v1/seasons/stats'].get.description;
+/*
+ * D2 (R-13) — `/seasons/stats` appartient à un module NON monté dans la V1 : le
+ * contrat servi ne doit plus l'annoncer. Sa note sémantique n'est pas perdue :
+ * elle est conservée, telle quelle, dans l'archive historique des opérations
+ * hors V1 (non servie). Les assertions sur son contenu sont inchangées.
+ */
+test('OpenAPI (D2) : /seasons/stats, non monté, est absent du contrat servi', () => {
+  assert.equal(contrat.paths['/api/v1/seasons/stats'], undefined);
+});
+
+test('OpenAPI : /seasons/stats documente la séparation des kilos (archive historique hors V1)', () => {
+  const archive = JSON.parse(readFileSync(join(racine, 'docs/contrat-historique/OPENAPI_HORS_V1_HISTORIQUE.json'), 'utf8'));
+  const description = archive.paths['/api/v1/seasons/stats'].get.description;
 
   // Les deux totaux doivent être nommés, sinon le lecteur ne peut pas savoir
   // lequel couvre quoi.

@@ -35,7 +35,6 @@ const cooperative = require('../../../../assets/hero/cooperative.jpg');
 const terresAeriennes = require('../../../../assets/hero/terres-aeriennes.jpg');
 const solAnalyse = require('../../../../assets/hero/sol-analyse.jpg');
 const technologieCapteurs = require('../../../../assets/hero/technologie-capteurs.jpg');
-const investissementProjet = require('../../../../assets/hero/investissement-projet.jpg');
 const elevage = require('../../../../assets/hero/elevage.jpg');
 const recolte = require('../../../../assets/hero/recolte.jpg');
 
@@ -74,13 +73,6 @@ const SLIDES: HeroCarouselSlide[] = [
     get sousTitre() { return tr('ui.capteursDetectionsDAnomaliesEtAlertes'); },
     get ctaLabel() { return tr('ui.equiperMonExploitation'); },
     ctaHref: '/auth/register',
-  },
-  {
-    image: investissementProjet,
-    get titre() { return tr('ui.investisseursEtProjetsAgricoles'); },
-    get sousTitre() { return tr('ui.deposezUnProjetDeDeveloppementTrouvez'); },
-    get ctaLabel() { return tr('ui.deposerUnProjet'); },
-    ctaHref: '/projets',
   },
   {
     image: elevage,

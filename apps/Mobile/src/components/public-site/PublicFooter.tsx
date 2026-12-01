@@ -206,7 +206,6 @@ function useColumns(t: Translator): FooterColumn[] {
       title: tr('ui.plateforme'),
       links: [
         { label: t('nav.services' as never), href: '/services' },
-        { label: t('nav.projects' as never), href: '/projets' },
         { label: t('nav.explore' as never), href: '/explore' },
       ],
     },

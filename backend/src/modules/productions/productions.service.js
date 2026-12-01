@@ -11,10 +11,44 @@ import { toKilograms, isConvertible } from '../../shared/units.js';
 import { paginationArgs, orderBy } from '../../shared/pagination.js';
 import { assertOwnership } from '../../middleware/tenant.js';
 import { audit } from '../../shared/audit.js';
+import { withTransaction } from '../../shared/transaction.js';
+import { DOMAIN_EVENTS, publishDomainEvent } from '../../shared/domainEvents.js';
+import { lotCode } from '../../shared/traceCodes.js';
+
+/** Champs non personnels transmis aux Blocs 2/3 (V2 offre, V5 contrat, V9 lot). */
+const harvestEventPayload = (p) => ({
+  lotCode: p.lotCode,
+  farmId: p.farmId,
+  plotId: p.plotId,
+  cropId: p.cropId,
+  harvestedAt: p.harvestedAt,
+  season: p.season,
+  quantity: p.quantity,
+  unit: p.unit,
+  quantityKg: p.quantityKg,
+  quality: p.quality,
+  version: p.version,
+});
 
 const assertFarm = async (farmId, organizationId) => {
   const farm = await prisma.farm.findUnique({ where: { id: farmId } });
   return assertOwnership(farm, organizationId, 'Exploitation');
+};
+
+/**
+ * Origine d'une récolte : l'exploitation et la parcelle appartiennent au tenant,
+ * et la parcelle appartient à l'exploitation.
+ */
+const assertOrigin = async ({ farmId, plotId }, organizationId) => {
+  const farm = await assertFarm(farmId, organizationId);
+  if (plotId) {
+    const plot = await prisma.plot.findUnique({ where: { id: plotId } });
+    const owned = assertOwnership(plot, organizationId, 'Parcelle');
+    if (owned.farmId !== farmId) {
+      throw ApiError.badRequest('La parcelle n\'appartient pas à cette exploitation');
+    }
+  }
+  return farm;
 };
 
 /**
@@ -73,15 +107,7 @@ export const getOne = async (id, req) => {
 
 /** `db` : client Prisma, transactionnel quand l'opération est idempotente (`middleware/idempotency.js`). */
 export const create = async (payload, req, db = prisma) => {
-  await assertFarm(payload.farmId, req.tenant.organizationId);
-
-  if (payload.plotId) {
-    const plot = await prisma.plot.findUnique({ where: { id: payload.plotId } });
-    const owned = assertOwnership(plot, req.tenant.organizationId, 'Parcelle');
-    if (owned.farmId !== payload.farmId) {
-      throw ApiError.badRequest('La parcelle n\'appartient pas à cette exploitation');
-    }
-  }
+  const farm = await assertOrigin(payload, req.tenant.organizationId);
 
   const crop = await prisma.crop.findFirst({ where: { id: payload.cropId, deletedAt: null } });
   if (!crop) throw ApiError.badRequest('Culture inconnue dans le référentiel');
@@ -91,7 +117,9 @@ export const create = async (payload, req, db = prisma) => {
   const production = await db.production.create({
     data: {
       id: resolveId(payload.id),
+      lotCode: lotCode(farm.countryCode, payload.harvestedAt),
       organizationId: req.tenant.organizationId,
+      countryCode: farm.countryCode,
       farmId: payload.farmId,
       plotId: payload.plotId ?? null,
       cropId: payload.cropId,
@@ -116,11 +144,24 @@ export const create = async (payload, req, db = prisma) => {
     resourceId: production.id,
     req,
     newValue: {
+      lotCode: production.lotCode,
+      plotId: production.plotId,
       cropId: payload.cropId,
       quantity: payload.quantity,
       unit: payload.unit,
       season: payload.season,
     },
+  });
+
+  await publishDomainEvent({
+    db,
+    type: DOMAIN_EVENTS.HARVEST_DECLARED,
+    aggregateType: 'harvest',
+    aggregateId: production.id,
+    organizationId: production.organizationId,
+    countryCode: production.countryCode,
+    actorId: req.user.id,
+    payload: harvestEventPayload(production),
   });
 
   return {
@@ -142,6 +183,23 @@ export const update = async (id, payload, req) => {
     'Production',
   );
 
+  /*
+   * Isolation tenant : un changement d'exploitation, de parcelle ou de culture
+   * est revalidé comme à la création. Sans ce contrôle, une récolte pouvait
+   * être rattachée à l'exploitation ou à la parcelle d'une autre organisation.
+   */
+  let territory = {};
+  if (payload.farmId !== undefined || payload.plotId !== undefined) {
+    const farmId = payload.farmId ?? existing.farmId;
+    const plotId = payload.plotId !== undefined ? payload.plotId : existing.plotId;
+    const farm = await assertOrigin({ farmId, plotId }, req.tenant.organizationId);
+    territory = { countryCode: farm.countryCode };
+  }
+  if (payload.cropId) {
+    const crop = await prisma.crop.findFirst({ where: { id: payload.cropId, deletedAt: null } });
+    if (!crop) throw ApiError.badRequest('Culture inconnue dans le référentiel');
+  }
+
   const merged = {
     cropId: payload.cropId ?? existing.cropId,
     unit: payload.unit ?? existing.unit,
@@ -150,42 +208,71 @@ export const update = async (id, payload, req) => {
 
   const { quantityKg } = await resolveQuantityKg(merged);
 
-  // PROD-04 : toute modification est historisée (audit) et conserve la provenance
-  const updated = await prisma.production.update({
-    where: { id },
-    data: { ...payload, quantityKg, version: { increment: 1 } },
-    include: { crop: { select: { id: true, slug: true, names: true } } },
-  });
+  // PROD-04 : toute modification est historisée (audit) et conserve la provenance.
+  // NFR-03 : récolte, audit et événement sont écrits ensemble ou pas du tout.
+  return withTransaction(async (tx) => {
+    const updated = await tx.production.update({
+      where: { id },
+      data: { ...payload, ...territory, quantityKg, version: { increment: 1 } },
+      include: { crop: { select: { id: true, slug: true, names: true } } },
+    });
 
-  await audit({
-    actorId: req.user.id,
-    action: 'production.update',
-    resource: 'productions',
-    resourceId: id,
-    req,
-    oldValue: {
-      quantity: existing.quantity,
-      unit: existing.unit,
-      cropId: existing.cropId,
-      quality: existing.quality,
-    },
-    newValue: payload,
-  });
+    await audit({
+      db: tx,
+      actorId: req.user.id,
+      action: 'production.update',
+      resource: 'productions',
+      resourceId: id,
+      req,
+      oldValue: {
+        quantity: existing.quantity,
+        unit: existing.unit,
+        cropId: existing.cropId,
+        quality: existing.quality,
+        farmId: existing.farmId,
+        plotId: existing.plotId,
+      },
+      newValue: payload,
+    });
 
-  return updated;
+    await publishDomainEvent({
+      db: tx,
+      type: DOMAIN_EVENTS.HARVEST_UPDATED,
+      aggregateType: 'harvest',
+      aggregateId: id,
+      organizationId: updated.organizationId,
+      countryCode: updated.countryCode,
+      actorId: req.user.id,
+      payload: { ...harvestEventPayload(updated), changedFields: Object.keys(payload) },
+    });
+
+    return updated;
+  });
 };
 
 export const archive = async (id, req) => {
-  assertOwnership(
+  const existing = assertOwnership(
     await prisma.production.findUnique({ where: { id } }),
     req.tenant.organizationId,
     'Production',
   );
-  await prisma.production.update({
-    where: { id },
-    data: { deletedAt: new Date(), version: { increment: 1 } },
+  await withTransaction(async (tx) => {
+    await tx.production.update({
+      where: { id },
+      data: { deletedAt: new Date(), version: { increment: 1 } },
+    });
+    await audit({ db: tx, actorId: req.user.id, action: 'production.archive', resource: 'productions', resourceId: id, req });
+    await publishDomainEvent({
+      db: tx,
+      type: DOMAIN_EVENTS.HARVEST_ARCHIVED,
+      aggregateType: 'harvest',
+      aggregateId: id,
+      organizationId: existing.organizationId,
+      countryCode: existing.countryCode,
+      actorId: req.user.id,
+      payload: { lotCode: existing.lotCode, plotId: existing.plotId, farmId: existing.farmId },
+    });
   });
-  await audit({ actorId: req.user.id, action: 'production.archive', resource: 'productions', resourceId: id, req });
   return { archived: true };
 };
 

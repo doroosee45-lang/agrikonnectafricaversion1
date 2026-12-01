@@ -14,6 +14,37 @@ const extractToken = (req) => {
   return header.slice(7).trim() || null;
 };
 
+/** Seul statut de profil qui ouvre une session (valeurs écrites par le code : ACTIVE, SUSPENDED, DELETED, RECOVERY_PENDING). */
+export const STATUT_SESSION_AUTORISEE = 'ACTIVE';
+
+/**
+ * D5 — règle UNIQUE d'accès d'un profil applicatif, partagée par le
+ * middleware, la connexion, le renouvellement de session (`/auth/refresh`) et
+ * la synchronisation. Renvoie l'erreur à lever, ou `null` si l'accès est permis.
+ *  - profil absent → 403 `profileSyncRequired` ;
+ *  - `RECOVERY_PENDING` → 403 `recoveryPending` (récupération à résoudre, TX-1) ;
+ *  - tout autre statut que `ACTIVE`, ou profil supprimé (`deletedAt`) → 403,
+ *    même message pour SUSPENDED et DELETED (aucun détail de statut divulgué).
+ */
+export const refusAccesProfil = (profile) => {
+  if (!profile) {
+    return ApiError.forbidden('Profil applicatif absent : la récupération du compte doit être résolue avant tout accès.', {
+      profileSyncRequired: true,
+    });
+  }
+  if (profile.status === 'RECOVERY_PENDING') {
+    // TX-1 : compte orphelin recréé sans rôle d'origine fiable (auth.service.js).
+    return ApiError.forbidden(
+      'Compte en cours de récupération : son type de compte doit être confirmé. Contacte le support.',
+      { recoveryPending: true },
+    );
+  }
+  if (profile.status !== STATUT_SESSION_AUTORISEE || profile.deletedAt) {
+    return ApiError.forbidden('Compte suspendu. Contacte le support.');
+  }
+  return null;
+};
+
 /**
  * Charge l'utilisateur depuis un token Supabase, puis complète avec
  * son profil applicatif et ses appartenances (rôles par organisation).
@@ -49,9 +80,8 @@ const resolveUser = async (token) => {
     };
   }
 
-  if (profile.status !== 'ACTIVE') {
-    throw ApiError.forbidden('Compte suspendu. Contacte le support.');
-  }
+  const refus = refusAccesProfil(profile);
+  if (refus) throw refus;
 
   const roles = [...new Set(profile.memberships.flatMap((m) => m.roles))];
 
@@ -68,8 +98,17 @@ const resolveUser = async (token) => {
   };
 };
 
-/** Middleware obligatoire : 401 si aucun token valide. */
-export const authenticate = async (req, _res, next) => {
+/**
+ * TX-1 — un utilisateur Supabase SANS profil applicatif (`needsSync`) n'a
+ * aucun accès applicatif : son identité et son type de compte ne sont pas
+ * résolus. Avant ce correctif, un jeton obtenu directement auprès de Supabase
+ * ouvrait `/auth/mfa/setup`, `/auth/send-otp` (envoi de SMS) ou
+ * `/notifications`. Seules `/auth/sync-profile` (qui applique la récupération
+ * contrôlée) et `/auth/logout` l'acceptent (`authenticateSansProfil`).
+ */
+const refusSansProfil = () => refusAccesProfil(null);
+
+const authentifier = (autoriserSansProfil) => async (req, _res, next) => {
   /*
    * Déjà authentifié en amont : on ne résout pas l'utilisateur deux fois.
    * C'est le cas du dépôt géospatial, où l'authentification est avancée avant
@@ -78,18 +117,25 @@ export const authenticate = async (req, _res, next) => {
    * d'authentification pose `req.user`, donc ce raccourci ne peut pas être
    * déclenché par le client.
    */
-  if (req.user) return next();
+  if (req.user) return next(req.user.needsSync && !autoriserSansProfil ? refusSansProfil() : undefined);
   try {
     const token = extractToken(req);
     if (!token) throw ApiError.unauthorized('Token d\'authentification manquant');
 
     req.token = token;
     req.user = await resolveUser(token);
+    if (req.user.needsSync && !autoriserSansProfil) throw refusSansProfil();
     next();
   } catch (error) {
     next(error);
   }
 };
+
+/** Middleware obligatoire : 401 si aucun token valide, 403 si le profil applicatif n'existe pas. */
+export const authenticate = authentifier(false);
+
+/** Variante réservée à `/auth/sync-profile` et `/auth/logout` : accepte un compte sans profil. */
+export const authenticateSansProfil = authentifier(true);
 
 /** Middleware facultatif : attache req.user si un token est fourni, sinon continue. */
 export const optionalAuth = async (req, _res, next) => {
@@ -98,6 +144,11 @@ export const optionalAuth = async (req, _res, next) => {
     if (token) {
       req.token = token;
       req.user = await resolveUser(token);
+      // TX-1 : sans profil applicatif, la requête reste anonyme.
+      if (req.user.needsSync) {
+        delete req.user;
+        delete req.token;
+      }
     }
     next();
   } catch {

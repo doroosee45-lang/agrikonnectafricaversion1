@@ -48,14 +48,21 @@ test('POOL-1b — P2028 « Unable to start a transaction » (maxWait dépassé) 
   assert.equal(r.corps.code, 'DB_POOL_EXHAUSTED');
 });
 
-test('POOL-1c — autres P2028 (transaction expirée) : traitement inchangé (422), pas de Retry-After', () => {
+// Décision D6 (classification globale) : une transaction expirée est annulée par
+// PostgreSQL, rien n'est validé — indisponibilité temporaire (503 réessayable), et
+// non plus une requête invalide (avant : 422). Code distinct du pool.
+test('POOL-1c — autres P2028 (transaction expirée) : 503 DB_TRANSACTION_TIMEOUT (D6), distinct du pool', () => {
   const r = capturer(erreurPrisma('P2028', 'Transaction API error: Transaction already closed: A commit cannot be executed on an expired transaction.'));
-  assert.equal(r.statut, 422);
-  assert.equal(r.entetes['Retry-After'], undefined);
+  assert.equal(r.statut, 503);
+  assert.equal(r.corps.code, 'DB_TRANSACTION_TIMEOUT');
+  assert.equal(r.entetes['Retry-After'], '2');
 });
 
 test('POOL-1d — non-régression : P2002 → 409, P2025 → 404, code inconnu → 422', () => {
   assert.equal(capturer(erreurPrisma('P2002', 'unique')).statut, 409);
   assert.equal(capturer(erreurPrisma('P2025', 'absent')).statut, 404);
-  assert.equal(capturer(erreurPrisma('P2034', 'conflit')).statut, 422);
+  // Code Prisma réellement inconnu : erreur de requête, inchangé (422).
+  assert.equal(capturer(erreurPrisma('P2099', 'inconnu')).statut, 422);
+  // P2034 (conflit d'écriture ou interblocage) n'est pas « inconnu » : D6 → 503 réessayable.
+  assert.equal(capturer(erreurPrisma('P2034', 'conflit')).statut, 503);
 });

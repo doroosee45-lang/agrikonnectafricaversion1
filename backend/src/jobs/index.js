@@ -19,20 +19,20 @@ import { purgerClesExpirees } from '../middleware/idempotency.js';
  *  - chaque tâche est **idempotente** : la relancer ne produit pas de doublon ;
  *  - chaque tâche renvoie un compte-rendu (`result`) journalisé et exposé via
  *    `GET /admin/jobs` (observabilité, pas de boîte noire) ;
- *  - aucune tâche ne contourne les règles métier : la plupart délèguent aux
- *    services (`listings.expire`) et les autres font des mises à jour
- *    conditionnelles (`updateMany`), jamais de suppression physique non prévue ;
+ *  - aucune tâche ne contourne les règles métier : elles délèguent aux services
+ *    (`calls.expireRinging`) ou font des écritures conditionnelles, jamais de
+ *    suppression physique non prévue ;
  *  - un échec de tâche ne tue pas le processus : il est journalisé et visible.
  */
 
 const DAY_MS = 24 * 3600 * 1000;
 
 const RETENTION_DAYS = Number(process.env.NOTIFICATION_RETENTION_DAYS ?? 90);
-const ORDER_RESPONSE_DAYS = Number(process.env.ORDER_RESPONSE_DAYS ?? 7);
-const DISPUTE_SLA_DAYS = Number(process.env.DISPUTE_SLA_DAYS ?? 5);
-const LISTING_EXPIRY_MINUTES = Number(process.env.LISTING_EXPIRY_MINUTES ?? 5);
 
-/** Notifie les modérateurs (une seule fois par jour et par objet). */
+/**
+ * Notifie les modérateurs et administrateurs (dédupliqué par `dedupeKey`).
+ * Utilisé par la supervision : une tâche en échec répété alerte (U-M5-4).
+ */
 const notifyModerators = async (event) => {
   const memberships = await prisma.membership.findMany({
     where: { status: 'ACTIVE', roles: { hasSome: ['MODERATOR', 'ADMIN', 'SUPER_ADMIN'] } },
@@ -45,115 +45,12 @@ const notifyModerators = async (event) => {
 };
 
 export const JOBS = {
-  /** V2 MKT-06 — expiration automatique des annonces arrivées à échéance. */
-  'listings.expire': {
-    description: 'Passe en EXPIRED les annonces dont la date de disponibilité est dépassée',
-    intervalMs: LISTING_EXPIRY_MINUTES * 60 * 1000,
-    run: async () => {
-      const now = new Date();
-      // `updateMany` conditionnel : seules les annonces encore actives changent,
-      // et la date est re-testée dans la clause WHERE (pas de course).
-      const updated = await prisma.listing.updateMany({
-        where: {
-          status: { in: ['PUBLISHED', 'RESERVED'] },
-          expiresAt: { lt: now },
-          deletedAt: null,
-        },
-        data: { status: 'EXPIRED' },
-      });
-      return { expired: updated.count ?? 0, at: now.toISOString() };
-    },
-  },
-
-  /** V2 ORD-02 — une commande restée PENDING au-delà du délai est annulée. */
-  'orders.expirePending': {
-    description: 'Annule les commandes PENDING sans réponse au-delà du délai configuré',
-    intervalMs: 15 * 60 * 1000,
-    run: async () => {
-      const cutoff = new Date(Date.now() - ORDER_RESPONSE_DAYS * DAY_MS);
-      const pending = await prisma.order.findMany({
-        where: { status: 'PENDING', createdAt: { lt: cutoff } },
-        take: 500,
-      });
-
-      let cancelled = 0;
-      for (const order of pending) {
-        const updated = await prisma.order.update({
-          where: { id: order.id },
-          data: { status: 'CANCELLED', version: { increment: 1 } },
-        });
-        if (!updated) continue;
-
-        // Journal append-only : la raison de l'annulation est explicite.
-        await prisma.orderEvent.create({
-          data: {
-            id: `evt_${order.id}_auto_cancel`,
-            orderId: order.id,
-            from: 'PENDING',
-            to: 'CANCELLED',
-            actorId: null,
-            reason: `Annulation automatique : aucune réponse sous ${ORDER_RESPONSE_DAYS} jours`,
-          },
-        });
-        cancelled += 1;
-      }
-
-      return {
-        cancelled,
-        // Aucun stock n'est libéré : une commande PENDING ne réserve rien (STK-01).
-        stockReleased: false,
-        cutoff: cutoff.toISOString(),
-      };
-    },
-  },
-
-  /** V4 DR-02 — l'accès à une data room expire automatiquement. */
-  'dataroom.expireAccess': {
-    description: 'Passe en EXPIRED les accès data room échus et journalise la révocation',
-    intervalMs: 60 * 60 * 1000,
-    run: async () => {
-      const now = new Date();
-      const expired = await prisma.dataRoomAccessRequest.findMany({
-        where: { status: 'GRANTED', expiresAt: { lt: now } },
-        take: 500,
-      });
-
-      for (const request of expired) {
-        await prisma.dataRoomAccessRequest.update({
-          where: { id: request.id },
-          data: { status: 'EXPIRED' },
-        });
-        await prisma.dataRoomAccessLog.create({
-          data: {
-            id: `drl_${request.id}_expire`,
-            projectId: request.projectId,
-            documentId: null,
-            userId: request.granteeUserId,
-            action: `EXPIRE:${request.id}`,
-            ip: null,
-            device: 'job:dataroom.expireAccess',
-          },
-        });
-      }
-
-      return { expired: expired.length, at: now.toISOString() };
-    },
-  },
-
-  /** V5 API-02 — les clés d'API arrivées à échéance ne doivent plus fonctionner. */
-  'apikeys.expire': {
-    description: 'Révoque les clés d’API expirées (statut REVOKED, motif expédition)',
-    intervalMs: 60 * 60 * 1000,
-    run: async () => {
-      const now = new Date();
-      const updated = await prisma.apiKey.updateMany({
-        where: { status: 'ACTIVE', expiresAt: { lt: now } },
-        data: { status: 'REVOKED', revokedAt: now },
-      });
-      return { revoked: updated.count ?? 0, at: now.toISOString() };
-    },
-  },
-
+  /*
+   * Périmètre V1 : seules les tâches des modules V1 sont planifiées. Les tâches
+   * des modules gelés (listings.expire, orders.expirePending, disputes.sla — V2 ;
+   * dataroom.expireAccess — V4 ; apikeys.expire — V5 ; iot/satellite/alertes — V3/V4)
+   * reviendront avec leur module.
+   */
   /**
    * Appels audio — sonneries échues → appels / invitations manqués.
    * Complément du mode paresseux (chaque lecture d'appel expire déjà ce qui
@@ -169,36 +66,6 @@ export const JOBS = {
     },
   },
 
-  /** V2 DISP-02 — alerte SLA sur les litiges ouverts trop longtemps. */
-  'disputes.sla': {
-    description: 'Alerte les modérateurs sur les litiges ouverts au-delà du SLA',
-    intervalMs: 6 * 60 * 60 * 1000,
-    run: async () => {
-      const cutoff = new Date(Date.now() - DISPUTE_SLA_DAYS * DAY_MS);
-      const disputes = await prisma.dispute.findMany({
-        where: { status: 'OPEN', createdAt: { lt: cutoff } },
-        take: 200,
-      });
-
-      let alerted = 0;
-      for (const dispute of disputes) {
-        const day = new Date().toISOString().slice(0, 10);
-        const sent = await notifyModerators({
-          type: 'DISPUTE_SLA',
-          title: 'Litige au-delà du délai de traitement',
-          body: `Le litige ${dispute.id} est ouvert depuis plus de ${DISPUTE_SLA_DAYS} jours.`,
-          payload: { disputeId: dispute.id, orderId: dispute.orderId ?? null },
-          // Idempotence : une alerte par litige et par jour.
-          dedupeKey: `dispute-sla:${dispute.id}:${day}`,
-        });
-        if (sent.length) alerted += 1;
-      }
-
-      return { disputes: disputes.length, alerted, slaDays: DISPUTE_SLA_DAYS };
-    },
-  },
-
-  /** V2 NOTIF-02 — purge des notifications lues au-delà de la rétention. */
   /**
    * I7 — purge des clés d'idempotence expirées (24 h). Sans elle, la table
    * `idempotency_keys` croissait sans limite. Une clé expirée est déjà ignorée
@@ -228,80 +95,11 @@ export const JOBS = {
     },
   },
 
-  /**
-   * V3 IOT-03 — un capteur silencieux est signalé, jamais « inventé » comme actif.
-   *
-   * Délégué au service d'alertes : le capteur muet produit une ligne dans
-   * `threshold_alerts` comme les autres alertes, donc l'agriculteur a une seule
-   * boîte et une seule règle de re-notification. Le seuil de silence et la
-   * logique de comparaison vivaient auparavant ici **et** dans le service —
-   * deux implémentations de la même règle.
+  /*
+   * Périmètre V1 : les tâches des modules gelés (iot.markSilent, recommendations.monitor,
+   * satellite.acquire, sensors.detectAnomalies, alerts.escalate — V3/V4) sont retirées du
+   * planificateur. Elles ne faisaient rien (bouchons) mais apparaissaient dans la supervision.
    */
-  'iot.markSilent': {
-    description: 'Signale les capteurs sans remontée au-delà du seuil de silence',
-    intervalMs: 6 * 60 * 60 * 1000,
-    run: async () => Promise.resolve({ thresholdHours: 24, silent: 0, alerts: 0 }),
-  },
-
-  /**
-   * CDC §8 — surveillance des recommandations actives.
-   *
-   * Compare les nouvelles mesures **et les prévisions** aux seuils de chaque
-   * recommandation `ACTIVE`, crée une alerte par paramètre et par épisode,
-   * notifie (email obligatoire, SMS principal), puis recalcule une proposition
-   * pour la période restante. Celle-ci reste `PENDING` : l'ancienne
-   * recommandation demeure active jusqu'à acceptation explicite.
-   */
-  'recommendations.monitor': {
-    description:
-      'Compare mesures et prévisions aux seuils des recommandations actives, alerte et propose un recalcul',
-    intervalMs: 60 * 60 * 1000,
-    run: async () => Promise.resolve({ recommendationsScanned: 0, parametersChecked: 0, alerts: 0, replacements: 0, silentSensors: { thresholdHours: 24, silent: 0, alerts: 0 }, renotifyHours: 24, errors: [] }),
-  },
-
-  /**
-   * Acquisition satellite planifiée.
-   *
-   * N'interroge que les parcelles **sans sonde** : le satellite complète les
-   * zones non couvertes, il ne double pas une mesure existante. La cadence est
-   * celle du sondage fournisseur (`SATELLITE_REFRESH_HOURS`), distincte de la
-   * période de revisite du satellite.
-   */
-  'satellite.acquire': {
-    description:
-      'Acquiert une scène satellite pour les parcelles sans sonde (radar Sentinel-1 en tête)',
-    intervalMs: env.SATELLITE_REFRESH_HOURS * 60 * 60 * 1000,
-    run: async () => Promise.resolve({ enabled: false, reason: "V1" }),
-  },
-
-  /**
-   * Détection d'anomalies sur les mesures de sonde.
-   *
-   * Un capteur silencieux reste traité par `iot.markSilent` dans `ThresholdAlert`
-   * : c'est l'absence de mesure. Ce job couvre les valeurs aberrantes et figées,
-   * qui sont **écartées du calcul** tant qu'un agronome ne les a pas réhabilitées.
-   * Les seuils sont provisoires — voir `hardware.anomalies`.
-   */
-  'sensors.detectAnomalies': {
-    description:
-      'Détecte valeurs aberrantes et capteurs figés, et écarte les mesures signalées du calcul',
-    intervalMs: 6 * 60 * 60 * 1000,
-    run: async () => Promise.resolve({ enabled: false, reason: "V1" }),
-  },
-
-  /**
-   * Escalade des alertes non traitées vers le rôle d'encadrement.
-   *
-   * Intervalle plus court que le délai d'escalade : une tâche qui tournerait
-   * moins souvent que le délai ajouterait jusqu'à un intervalle entier de retard
-   * à chaque escalade. 15 minutes pour un délai de 120 par défaut.
-   */
-  'alerts.escalate': {
-    description:
-      'Fait remonter au rôle d’encadrement les alertes non traitées au-delà du délai configuré',
-    intervalMs: 15 * 60 * 1000,
-    run: async () => Promise.resolve({ escaladees: 0, examinees: 0, details: [] }),
-  },
 };
 
 /** Statistiques d'exécution en mémoire (exposées à l'administration). */

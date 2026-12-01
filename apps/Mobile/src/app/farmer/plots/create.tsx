@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 
 import { FarmerHeader } from '@/components/farmer/FarmerHeader';
+import { useEnAttente } from '@/components/app/EnAttenteDEnvoi';
 import { AuthGate, Button, Card, ChipRow, ErrorState, FilterChip, Input, Screen, Section, Text } from '@/components/ui';
 import { farmApi } from '@/services/api/endpoints';
 import { ENREGISTRE_HORS_LIGNE, ecrireOuMettreEnFile } from '@/services/ecrituresHorsLigne';
@@ -21,6 +22,8 @@ export default function FarmerPlotCreate() {
   const [areaHa, setAreaHa] = useState('');
   const [error, setError] = useState<unknown>(null);
 
+  // Exploitations saisies hors ligne : sans identifiant serveur tant qu'elles ne sont pas envoyées.
+  const fermesEnAttente = useEnAttente('/farms').filter((e) => !e.refusDefinitif);
   // Exploitations depuis le cache (disponibles hors ligne) : plus d'identifiant à taper.
   const exploitations = useQuery({
     queryKey: queryKeys.farms.list({ limit: 100 }),
@@ -60,6 +63,11 @@ export default function FarmerPlotCreate() {
               ) : (
                 <Input label={t('ui.exploitationId')} value={farmId} onChangeText={setFarmId} />
               )}
+              {fermesEnAttente.length > 0 ? (
+                <Text preset="caption" color={COLORS.slateGray}>
+                  {`En attente d’envoi : ${fermesEnAttente.map((e) => e.libelle).join(', ')}. Ses parcelles pourront être créées dès que l’exploitation sera arrivée sur le serveur.`}
+                </Text>
+              ) : null}
               <Input label={t('ui.nom')} value={name} onChangeText={setName} />
               <Input label={t('ui.surfaceHa')} value={areaHa} onChangeText={setAreaHa} keyboardType="numeric" />
               {error ? <ErrorState error={error} /> : null}

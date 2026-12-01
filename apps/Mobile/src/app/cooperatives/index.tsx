@@ -122,13 +122,13 @@ export default function Cooperatives() {
                     <View style={styles.fact}>
                       <Text preset="caption" color={COLORS.slateGray}>{t('ui.actifs')}</Text>
                       <Text preset="bodyMedium" color={COLORS.textPrimary}>
-                        {formatNumber(Number(overview.data.members?.active ?? 0), locale)}
+                        {formatNumber(rows.filter((m) => m.status === 'ACTIVE').length, locale)}
                       </Text>
                     </View>
                     <View style={styles.fact}>
                       <Text preset="caption" color={COLORS.slateGray}>{t('ui.enAttente')}</Text>
                       <Text preset="bodyMedium" color={COLORS.textPrimary}>
-                        {formatNumber(Number(overview.data.members?.pending ?? 0), locale)}
+                        {formatNumber(rows.filter((m) => m.status !== 'ACTIVE').length, locale)}
                       </Text>
                     </View>
                   </View>

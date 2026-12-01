@@ -11,6 +11,7 @@ import {
   LoadingState,
   MobileHorizonDonutCard,
   MobileHorizonOverviewCard,
+  MobileHorizonTrackCard,
   PressableCard,
   Reveal,
   Screen,
@@ -19,7 +20,7 @@ import {
 } from '@/components/ui';
 import { useI18n, tr } from '@/i18n';
 import { formatNumber } from '@/lib/format';
-import { authApi } from '@/services/api/endpoints';
+import { authApi, cooperativeApi } from '@/services/api/endpoints';
 import { queryKeys } from '@/services/query';
 import { useAuthStore } from '@/store/auth';
 import { COLORS } from '@/theme/colors';
@@ -50,6 +51,25 @@ export default function OrganizationOverview() {
   const organizationId = me.data?.activeOrganizationId ?? null;
   const activeOrgName =
     me.data?.user.organizations.find((o) => o.id === organizationId)?.name ?? t('ui.organisationActive');
+  // Consolidation de la coopérative — mêmes appels que le Web (/organization/overview) :
+  // strictement limitée aux membres ayant consenti (COOP-03). Absente pour une entreprise.
+  const coop = useQuery({
+    queryKey: queryKeys.cooperatives.current,
+    queryFn: () => cooperativeApi.current().then((r) => r.data),
+    enabled: isAuthenticated,
+    retry: false,
+  });
+  const coopId = coop.data?.id ?? '';
+  const consolidation = useQuery({
+    queryKey: queryKeys.cooperatives.overview(coopId),
+    queryFn: () => cooperativeApi.overview(coopId).then((r) => r.data),
+    enabled: isAuthenticated && Boolean(coopId),
+    retry: false,
+  });
+  const ov = consolidation.data;
+  const byCrop = ov?.productions?.byCrop ?? [];
+  const totalKg = byCrop.reduce((acc, row) => acc + (Number(row.quantityKg) || 0), 0);
+
   const counts = me.data?.counts;
   const pct = Math.round(me.data?.completeness.percent ?? 0);
 
@@ -79,6 +99,93 @@ export default function OrganizationOverview() {
             </Card>
           ) : (
             <>
+              {coop.data && ov ? (
+                <>
+                  <Card tone="pale">
+                    <Text preset="caption" color={COLORS.forestGreen}>
+                      {`${t('ui.perimetreDesDonneesCoop03')} ${ov.plots?.scope ?? ''} (${ov.productions?.source ?? ''})`}
+                    </Text>
+                  </Card>
+                  <MobileHorizonOverviewCard
+                    title={t('ui.consolidation', { coopName: coop.data.organization?.name ?? t('ui.cooperative') })}
+                    items={[
+                      {
+                        id: 'total-members',
+                        label: t('ui.membresTotaux'),
+                        value: formatNumber(ov.members.total, locale),
+                        subtitle: t('ui.avecConsentementActif', { withPlotsConsent: formatNumber(ov.members.withPlotsConsent, locale) }),
+                        badge: ov.members.total > 0 ? `${Math.round((ov.members.withPlotsConsent / ov.members.total) * 100)}%` : '0%',
+                        tone: 'green',
+                        icon: 'people-outline',
+                        onPress: () => router.push('/organization/members'),
+                      },
+                      {
+                        id: 'plots',
+                        label: t('ui.parcellesPartagees'),
+                        value: formatNumber(ov.plots.count, locale),
+                        subtitle: t('ui.membresAyantAccordePlotsShare'),
+                        badge: `${formatNumber(ov.plots.totalAreaHa, locale, 2)} ha`,
+                        tone: 'blue',
+                        icon: 'map-outline',
+                      },
+                      {
+                        id: 'kg',
+                        label: t('ui.recoltesConsolidees'),
+                        value: `${formatNumber(totalKg, locale)} kg`,
+                        subtitle: ov.productions.scope ?? '',
+                        badge: t('ui.cultureS', { length: formatNumber(byCrop.length, locale) }),
+                        tone: 'amber',
+                        icon: 'cube-outline',
+                        onPress: () => router.push('/organization/production-summary'),
+                      },
+                      {
+                        // Parité Web : commercialisation groupée (lots agrégés des déclarations membres).
+                        id: 'sales',
+                        label: t('ui.commercialisationGroupee'),
+                        value: `${formatNumber(byCrop.reduce((a, r) => a + r.records, 0), locale)} lots`,
+                        subtitle: t('ui.agregesDepuisLesDeclarationsMembres'),
+                        tone: 'green',
+                        icon: 'car-outline',
+                      },
+                    ]}
+                  />
+                  <MobileHorizonTrackCard
+                    title={t('ui.recoltesConsolidees')}
+                    items={byCrop.map((row, idx) => ({
+                      id: `${row.cropId}-${idx}`,
+                      code: (row.crop || row.cropId).slice(0, 10).toUpperCase(),
+                      subtitle: t('ui.saisieS', { records: formatNumber(row.records, locale) }),
+                      statusLabel: `${formatNumber(Number(row.quantityKg) || 0, locale)} kg`,
+                      tone: idx % 2 === 0 ? 'green' : 'blue',
+                      leftCode: t('ui.membres'),
+                      rightCode: 'COOP',
+                      progressPct: totalKg > 0 ? Math.min(100, Math.max(15, Math.round(((Number(row.quantityKg) || 0) / totalKg) * 100))) : 50,
+                      icon: 'leaf-outline',
+                      onPress: () => router.push('/organization/production-summary'),
+                    }))}
+                  />
+                  <MobileHorizonOverviewCard
+                    title={t('ui.indicateursDeCouverture')}
+                    items={[
+                      { id: 'c1', label: t('ui.adherentsCooperative'), value: formatNumber(ov.members.total, locale), subtitle: t('ui.membres'), tone: 'green', icon: 'people-outline' },
+                      { id: 'c2', label: t('ui.consentementsActifs'), value: formatNumber(ov.members.withPlotsConsent, locale), subtitle: t('ui.membres'), tone: 'blue', icon: 'checkmark-circle-outline' },
+                      { id: 'c3', label: t('ui.parcellesVisibles'), value: formatNumber(ov.plots.count, locale), subtitle: t('ui.parcelles'), tone: 'amber', icon: 'map-outline' },
+                      { id: 'c4', label: t('ui.filieresActives'), value: formatNumber(byCrop.length, locale), subtitle: t('ui.cultureS', { length: formatNumber(byCrop.length, locale) }), tone: 'green', icon: 'leaf-outline' },
+                    ]}
+                  />
+                  <MobileHorizonDonutCard
+                    title={t('ui.partageDesDonneesMembres')}
+                    totalValue={formatNumber(ov.members.total, locale)}
+                    totalLabel={t('ui.membres')}
+                    segments={[
+                      { label: t('ui.avecConsentement'), value: ov.members.withPlotsConsent, tone: 'green' },
+                      { label: t('ui.horsPerimetre'), value: Math.max(0, ov.members.total - ov.members.withPlotsConsent), tone: 'neutral' },
+                    ]}
+                  />
+                </>
+              ) : consolidation.isError ? (
+                <ErrorState error={consolidation.error} onRetry={() => void consolidation.refetch()} />
+              ) : null}
               <MobileHorizonOverviewCard
                 title={activeOrgName}
                 items={[

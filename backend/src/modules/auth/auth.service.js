@@ -18,6 +18,9 @@ import { sendOtpSms } from '../smsDelivery/smsDelivery.service.js';
 import { lienMotDePasseOublie, lienVerificationEmail } from '../../shared/links.js';
 import { audit } from '../../shared/audit.js';
 import { logger } from '../../shared/http/logger.js';
+import { SELF_SERVICE_ACCOUNT_TYPES, CHAMPS_IDENTITE, identiteRecuperationSchema } from './auth.schema.js';
+import { borneAttenteVerrou } from '../../shared/verrous.js';
+import { refusAccesProfil } from '../../middleware/auth.js';
 
 const isEmail = (value) => String(value).includes('@');
 
@@ -36,6 +39,62 @@ export const ORGANIZATION_TYPE_BY_ACCOUNT = {
   TRANSPORTER: 'COMPANY',
   AGRONOMIST: 'INDIVIDUAL',
   INVESTOR: 'COMPANY',
+};
+
+/**
+ * TX-1 — type de compte demandé à l'inscription, conservé côté Supabase dans
+ * `app_metadata` (écrit par la clé de service, NON modifiable par
+ * l'utilisateur, contrairement à `user_metadata`). Il permet de récupérer un
+ * compte orphelin avec son rôle d'origine, sans jamais lire un rôle saisi par
+ * le client.
+ */
+export const CLE_INSCRIPTION = 'agrikonnect_registration';
+
+/** Statut d'un profil recréé sans rôle d'origine fiable : connexion refusée, support requis. */
+export const STATUT_RECUPERATION = 'RECOVERY_PENDING';
+
+/** Adresse technique d'un compte inscrit par téléphone seul : règle UNIQUE (inscription et récupération). */
+const emailTechnique = (phone) => `${String(phone).replace(/\+/g, '')}@phone.agrikonnect.local`;
+
+/**
+ * Organisation, adhésion (et coopérative) d'un nouveau compte : règle UNIQUE,
+ * partagée par l'inscription et par la récupération d'un compte orphelin.
+ */
+export const creerEspaceDuCompte = async (tx, { profile, accountType, firstName, lastName, countryCode, cooperativeName }) => {
+  const organization = await tx.organization.create({
+    data: {
+      id: resolveId(),
+      type: ORGANIZATION_TYPE_BY_ACCOUNT[accountType] ?? 'INDIVIDUAL',
+      name:
+        accountType === 'COOPERATIVE_ADMIN' && cooperativeName
+          ? cooperativeName
+          : [firstName, lastName].filter(Boolean).join(' ') || 'Mon exploitation',
+      countryCode,
+      createdBy: profile.id,
+    },
+  });
+
+  const membership = await tx.membership.create({
+    data: {
+      userId: profile.id,
+      organizationId: organization.id,
+      roles: [accountType],
+      status: 'ACTIVE',
+      createdBy: profile.id,
+    },
+  });
+
+  // COOP-01 : la coopérative est créée en même temps que son organisation
+  if (accountType === 'COOPERATIVE_ADMIN') {
+    await tx.cooperative.create({
+      data: {
+        id: resolveId(),
+        organizationId: organization.id,
+        description: null,
+      },
+    });
+  }
+  return { organization, membership };
 };
 
 /** Sérialise un utilisateur pour l'API (jamais de hash ni de donnée interne). */
@@ -84,6 +143,13 @@ export const register = async (payload, req) => {
     email_confirm: false,
     phone_confirm: false,
     user_metadata: { firstName, lastName, locale, countryCode },
+    // TX-1 : source fiable du rôle d'origine en cas de compte orphelin.
+    app_metadata: {
+      [CLE_INSCRIPTION]: {
+        accountType,
+        cooperativeName: accountType === 'COOPERATIVE_ADMIN' ? cooperativeName ?? null : null,
+      },
+    },
   });
 
   if (created.error || !created.data?.user) {
@@ -103,7 +169,7 @@ export const register = async (payload, req) => {
       const profile = await tx.profile.create({
         data: {
           id: authUser.id,
-          email: email ?? `${String(phone).replace(/\+/g, '')}@phone.agrikonnect.local`,
+          email: email ?? emailTechnique(phone),
           phone: phone ?? null,
           firstName,
           lastName,
@@ -113,39 +179,9 @@ export const register = async (payload, req) => {
         },
       });
 
-      const organization = await tx.organization.create({
-        data: {
-          id: resolveId(),
-          type: ORGANIZATION_TYPE_BY_ACCOUNT[accountType] ?? 'INDIVIDUAL',
-          name:
-            accountType === 'COOPERATIVE_ADMIN' && cooperativeName
-              ? cooperativeName
-              : `${firstName} ${lastName}`,
-          countryCode,
-          createdBy: profile.id,
-        },
+      const { organization, membership } = await creerEspaceDuCompte(tx, {
+        profile, accountType, firstName, lastName, countryCode, cooperativeName,
       });
-
-      const membership = await tx.membership.create({
-        data: {
-          userId: profile.id,
-          organizationId: organization.id,
-          roles: [accountType],
-          status: 'ACTIVE',
-          createdBy: profile.id,
-        },
-      });
-
-      // COOP-01 : la coopérative est créée en même temps que son organisation
-      if (accountType === 'COOPERATIVE_ADMIN') {
-        await tx.cooperative.create({
-          data: {
-            id: resolveId(),
-            organizationId: organization.id,
-            description: null,
-          },
-        });
-      }
 
       // 3. Traçabilité du consentement pour l'inscription assistée (AUTH-07) :
       // écriture métier, donc dans la même transaction (TX-1).
@@ -172,9 +208,10 @@ export const register = async (payload, req) => {
      * l'utilisateur Supabase pour ne pas laisser de compte sans profil.
      *
      * Si la compensation échoue, il reste un utilisateur Supabase sans profil :
-     * l'échec est journalisé (audit `auth.register.compensation_failed`) ; le
-     * compte est récupéré à la connexion (profil recréé, rôle FARMER par défaut)
-     * et identifié par `scripts/reconcilier-comptes.mjs`.
+     * l'échec est journalisé (audit `auth.register.compensation_failed`, avec
+     * le type de compte demandé) ; le compte est récupéré à la connexion avec
+     * son rôle d'origine (voir `recupererCompteOrphelin`) et identifié par
+     * `scripts/reconcilier-comptes.mjs`.
      */
     // supabase-js ne lève PAS d'exception sur une erreur HTTP : il renvoie { error }.
     const compensation = await supabaseAdmin.auth.admin
@@ -192,7 +229,12 @@ export const register = async (payload, req) => {
         resource: 'auth_users',
         resourceId: authUser.id,
         req,
-        newValue: { message: String(compensation.error?.message ?? compensation.error).slice(0, 300) },
+        newValue: {
+          message: String(compensation.error?.message ?? compensation.error).slice(0, 300),
+          // TX-1 : second témoin du rôle d'origine, écrit par le serveur.
+          accountType,
+          cooperativeName: accountType === 'COOPERATIVE_ADMIN' ? cooperativeName ?? null : null,
+        },
       });
     }
     if (error instanceof ApiError) throw error;
@@ -297,9 +339,9 @@ export const login = async ({ identifier, password, mfaCode }, req) => {
     );
   }
 
-  if (existing?.status && existing.status !== 'ACTIVE') {
-    throw ApiError.forbidden('Compte suspendu. Contacte le support.');
-  }
+  // D5 : AUCUN statut n'est signalé avant la vérification du mot de passe
+  // (avant : « Compte suspendu » révélait le statut à qui connaît l'adresse).
+  // La règle unique `refusAccesProfil` s'applique plus bas, après le mot de passe.
 
   const { data, error } = await supabase.auth.signInWithPassword({ ...credentials, password });
 
@@ -340,6 +382,24 @@ export const login = async ({ identifier, password, mfaCode }, req) => {
   }
 
   const userId = data.user.id;
+
+  /*
+   * Revue TX1-RC3a — le profil trouvé par identifiant appartient à un AUTRE
+   * utilisateur Supabase (profil dont l'utilisateur Supabase a disparu, puis
+   * adresse réutilisée côté Supabase). Avant : la connexion se poursuivait
+   * avec `existing` (profil A) et l'identifiant de B, puis échouait en 404 sans
+   * trace. Désormais : aucune action sur le profil A, conflit tracé une fois,
+   * session de B fermée, 409.
+   */
+  if (existing && existing.id !== userId) {
+    await prisma.$transaction(async (tx) => {
+      await borneAttenteVerrou(tx);
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`auth:recuperation:${userId}`}, 0))`;
+      await tracerUneFois(tx, 'auth.profile.recovery_conflict', { id: userId }, { origine: 'login', champs: [isEmail(identifier) ? 'email' : 'phone'] }, req);
+    });
+    await revoquerSessionRefusee(data.session.access_token);
+    throw ApiError.conflict('Ce compte doit être rapproché par le support : son adresse ou son téléphone est déjà utilisé.');
+  }
 
   // NFR-01 — la MFA n'est pas décorative : sans second facteur valide, aucune
   // session n'est délivrée (le mot de passe seul ne suffit plus).
@@ -392,14 +452,38 @@ export const login = async ({ identifier, password, mfaCode }, req) => {
   /*
    * TX-1 — compte orphelin (utilisateur Supabase sans profil : compensation
    * échouée ou arrêt du serveur pendant l'inscription). La connexion répondait
-   * 404 (P2025) et le compte était inutilisable. Le profil est recréé.
+   * 404 (P2025) et le compte était inutilisable. Le profil est recréé avec
+   * son rôle d'origine, ou placé en récupération contrôlée (voir
+   * `recupererCompteOrphelin`).
    */
-  if (!existing && !(await prisma.profile.findUnique({ where: { id: userId }, select: { id: true } }))) {
-    await creerProfilDepuisAuth(
-      { id: userId, email: data.user?.email ?? null, phone: data.user?.phone ?? null },
-      data.user?.user_metadata ?? {},
-    );
-    await audit({ actorId: userId, action: 'auth.profile.recovered', resource: 'profiles', resourceId: userId, req });
+  try {
+    if (!existing) {
+      await recupererCompteOrphelin(
+        {
+          id: userId,
+          email: data.user?.email ?? null,
+          phone: data.user?.phone ?? null,
+          appMetadata: data.user?.app_metadata ?? {},
+          emailConfirmedAt: data.user?.email_confirmed_at ?? null,
+        },
+        data.user?.user_metadata ?? {},
+        { req, origine: 'login' },
+      );
+    }
+    // D5 — règle UNIQUE d'accès (middleware, connexion, refresh) sur le profil de CET
+    // utilisateur Supabase : récupération en attente, suspendu, supprimé → refus.
+    // Avant : un compte DELETED (e-mail remplacé par `deleteMe`) se connectait (200).
+    const etatProfil = await prisma.profile.findUnique({ where: { id: userId }, select: { status: true, deletedAt: true } });
+    const refus = refusAccesProfil(etatProfil);
+    // D1 : un compte en récupération qui vient de prouver la possession du compte
+    // ouvre (une fois par cycle) une demande pour la procédure contrôlée.
+    if (refus && etatProfil?.status === STATUT_RECUPERATION) await enregistrerDemandeRecuperation(data.user, req);
+    if (refus) throw refus;
+  } catch (erreur) {
+    // Accès refusé (récupération en attente, identité invalide, conflit) : la
+    // session ouverte par `signInWithPassword` est fermée côté Supabase.
+    if (erreur instanceof ApiError && [403, 409].includes(erreur.status)) await revoquerSessionRefusee(data.session.access_token, porteeRevocation(erreur));
+    throw erreur;
   }
 
   const profile = await prisma.profile.update({
@@ -444,9 +528,30 @@ export const login = async ({ identifier, password, mfaCode }, req) => {
 };
 
 /** AUTH-05 — Rafraîchissement du jeton d'accès (refresh rotatif géré par Supabase). */
-export const refresh = async ({ refreshToken }) => {
+export const refresh = async ({ refreshToken }, req = null) => {
   const { data, error } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
   if (error || !data?.session) throw ApiError.unauthorized('Session expirée, reconnecte-toi');
+
+  /*
+   * D5 — contrôle strict : la session n'est renouvelée que pour un profil
+   * applicatif présent et autorisé (même règle que le middleware et la
+   * connexion). Avant : n'importe quel compte (suspendu, supprimé, en
+   * récupération, sans profil) obtenait de nouveaux jetons. En cas de refus,
+   * la session qui vient d'être émise est fermée côté Supabase et la réponse
+   * reste générique (aucun statut divulgué).
+   */
+  const userId = data.user?.id ?? data.session.user?.id ?? null;
+  const etatProfil = userId
+    ? await prisma.profile.findUnique({ where: { id: userId }, select: { status: true, deletedAt: true } })
+    : null;
+  const refusRefresh = refusAccesProfil(etatProfil);
+  if (refusRefresh) {
+    await revoquerSessionRefusee(data.session.access_token, porteeRevocation(refusRefresh));
+    if (userId) {
+      await audit({ actorId: null, action: 'auth.refresh.refused', resource: 'profiles', resourceId: userId, req, newValue: { statut: etatProfil?.status ?? null } });
+    }
+    throw ApiError.unauthorized('Session expirée, reconnecte-toi');
+  }
 
   return {
     session: {
@@ -459,7 +564,14 @@ export const refresh = async ({ refreshToken }) => {
 
 /** AUTH-05 — Déconnexion et révocation de la session. */
 export const logout = async (accessToken) => {
-  const { error } = await supabase.auth.admin.signOut(accessToken);
+  /*
+   * Revue TX1-RC1 — portée `local` : seule la session de CET appareil est
+   * fermée. Sans portée, `admin.signOut` vaut `global` (auth-js 2.109.0) et
+   * révoquait toutes les sessions de l'utilisateur sur tous ses appareils, à
+   * l'inverse de l'intention testée (RV-1 : l'appareil 2 reste connecté). Le
+   * défaut était masqué par le faux GoTrue, qui ignorait la portée.
+   */
+  const { error } = await supabase.auth.admin.signOut(accessToken, 'local');
   if (error) logger.warn('Déconnexion Supabase :', error.message);
   return { success: true };
 };
@@ -728,56 +840,275 @@ export const resetPassword = async ({ tokenHash, password }, req) => {
   return { reset: true };
 };
 
-/**
- * Crée le profil applicatif d'un utilisateur Supabase existant mais inconnu
- * de la base (ex. inscription faite directement depuis le client Supabase).
- */
-/**
- * Crée profil + organisation individuelle + adhésion FARMER pour un utilisateur
- * Supabase sans profil applicatif (une transaction). Utilisé par
- * `/auth/sync-profile` et par la récupération à la connexion (TX-1).
- * Le rôle n'est JAMAIS lu dans les métadonnées (modifiables par l'utilisateur).
- */
-const creerProfilDepuisAuth = async (authUser, metadata = {}) => {
-  const countryCode = String(metadata.countryCode ?? 'CD').toUpperCase().slice(0, 2);
+export const erreurRecuperationEnAttente = () =>
+  ApiError.forbidden(
+    'Compte en cours de récupération : son type de compte doit être confirmé. Contacte le support.',
+    { recoveryPending: true },
+  );
 
-  const created = await prisma.$transaction(async (tx) => {
+/** Type de compte valide et attribuable en libre-service, sinon `null`. */
+const typeLibreService = (valeur) => (SELF_SERVICE_ACCOUNT_TYPES.includes(valeur) ? valeur : null);
+
+/**
+ * TX-1 — rôle d'origine d'un compte orphelin, UNIQUEMENT depuis des sources
+ * écrites par le serveur :
+ *  1. `app_metadata[CLE_INSCRIPTION]` (clé de service, à l'inscription) ;
+ *  2. le dernier audit `auth.register.compensation_failed` du compte.
+ * `user_metadata` n'est jamais lu pour le rôle (modifiable par l'utilisateur).
+ * Une valeur hors des types en libre-service est ignorée (pas d'élévation).
+ */
+const roleOrigineFiable = async (db, authUser) => {
+  const inscription = authUser.appMetadata?.[CLE_INSCRIPTION];
+  const depuisSupabase = typeLibreService(inscription?.accountType);
+  if (depuisSupabase) {
+    return { accountType: depuisSupabase, cooperativeName: inscription.cooperativeName ?? null, source: 'app_metadata' };
+  }
+  const trace = await db.auditLog.findFirst({
+    where: { action: 'auth.register.compensation_failed', resourceId: authUser.id },
+    orderBy: { createdAt: 'desc' },
+    select: { newValue: true },
+  });
+  const depuisAudit = typeLibreService(trace?.newValue?.accountType);
+  if (depuisAudit) {
+    return { accountType: depuisAudit, cooperativeName: trace.newValue.cooperativeName ?? null, source: 'audit' };
+  }
+  return null;
+};
+
+/**
+ * Revue TX1-RC4 — audit STRICT dans une transaction. `audit()` avale ses
+ * erreurs (il ne doit jamais faire échouer une action métier hors
+ * transaction) ; mais dans une transaction PostgreSQL, un INSERT en échec
+ * ANNULE la transaction : l'erreur avalée, Prisma validait une transaction
+ * déjà annulée sans rien signaler, et la récupération était annoncée réussie
+ * alors que rien n'était enregistré (mesure : connexion 404 ensuite). Ici,
+ * l'échec remonte : réparation et trace sont validées ensemble, ou pas du tout.
+ */
+export const auditerDansTransaction = (tx, { actorId = null, action, resource, resourceId, req = null, newValue = null }) =>
+  tx.auditLog.create({
+    data: {
+      actorId,
+      action,
+      resource,
+      resourceId,
+      ip: req?.headers?.['x-forwarded-for']?.split(',')[0]?.trim() ?? req?.ip ?? null,
+      device: req?.headers?.['user-agent'] ?? null,
+      newValue: newValue ?? undefined,
+    },
+  });
+
+/** D1 — étapes de la récupération contrôlée, tracées dans `audit_logs` (registre en ajout seul). */
+export const ACTIONS_RECUPERATION = {
+  DEMANDE: 'auth.recovery.requested',
+  APPROUVE: 'auth.recovery.approved',
+  REFUSE: 'auth.recovery.refused',
+  RESOLU: 'auth.recovery.resolved',
+};
+
+/** Verrou transactionnel du compte (même clé que la récupération automatique), attente bornée. */
+export const verrouillerCompte = async (tx, userId) => {
+  await borneAttenteVerrou(tx);
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`auth:recuperation:${userId}`}, 0))`;
+};
+
+/**
+ * D1 — cycle courant d'un dossier : tout ce qui suit le dernier refus ou la
+ * dernière résolution. Renvoie la demande de l'utilisateur et les approbations
+ * de ce cycle (lu dans la transaction appelante).
+ */
+export const cycleDeRecuperation = async (tx, userId) => {
+  const cloture = await tx.auditLog.findFirst({
+    where: { resourceId: userId, action: { in: [ACTIONS_RECUPERATION.REFUSE, ACTIONS_RECUPERATION.RESOLU] } },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    select: { createdAt: true },
+  });
+  const depuis = cloture ? { gt: cloture.createdAt } : undefined;
+  const [demande, approbations] = await Promise.all([
+    tx.auditLog.findFirst({ where: { resourceId: userId, action: ACTIONS_RECUPERATION.DEMANDE, ...(depuis ? { createdAt: depuis } : {}) }, orderBy: { createdAt: 'desc' } }),
+    tx.auditLog.findMany({ where: { resourceId: userId, action: ACTIONS_RECUPERATION.APPROUVE, ...(depuis ? { createdAt: depuis } : {}) }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+  ]);
+  return { debutCycle: cloture?.createdAt ?? null, demande, approbations };
+};
+
+/**
+ * D1 — demande de récupération : enregistrée quand un compte RECOVERY_PENDING
+ * prouve la possession du compte (mot de passe vérifié par Supabase à
+ * l'instant). Canaux confirmés relevés à ce moment-là, côté Supabase. Une
+ * seule demande par cycle (répétition sans doublon).
+ */
+const enregistrerDemandeRecuperation = async (authUser, req) => prisma.$transaction(async (tx) => {
+  await verrouillerCompte(tx, authUser.id);
+  const { demande } = await cycleDeRecuperation(tx, authUser.id);
+  if (demande) return;
+  await auditerDansTransaction(tx, {
+    actorId: authUser.id,
+    action: ACTIONS_RECUPERATION.DEMANDE,
+    resource: 'profiles',
+    resourceId: authUser.id,
+    req,
+    newValue: {
+      preuve: 'mot de passe vérifié par Supabase',
+      canauxConfirmes: { email: Boolean(authUser.email_confirmed_at), phone: Boolean(authUser.phone_confirmed_at) },
+    },
+  });
+});
+
+/** Trace d'un refus de récupération, écrite UNE seule fois par compte (sous le verrou du compte). */
+const tracerUneFois = async (tx, action, authUser, newValue, req) => {
+  const deja = await tx.auditLog.findFirst({ where: { action, resourceId: authUser.id }, select: { id: true } });
+  if (deja) return;
+  await auditerDansTransaction(tx, { action, resource: 'auth_users', resourceId: authUser.id, req, newValue });
+};
+
+/** GoTrue renvoie le téléphone sans « + » : forme E.164 de l'inscription. */
+const telephoneE164 = (phone) => {
+  if (!phone) return undefined;
+  const brut = String(phone).trim();
+  return brut.startsWith('+') ? brut : `+${brut}`;
+};
+
+/**
+ * TX-1 — récupération d'un utilisateur Supabase sans profil applicatif
+ * (compensation échouée, arrêt du serveur pendant l'inscription, inscription
+ * faite directement depuis le client Supabase).
+ *
+ *  1. Identité contrôlée avec les MÊMES règles qu'à l'inscription
+ *     (`identiteRecuperationSchema`) : prénom, nom, langue, pays, e-mail,
+ *     téléphone. Aucune valeur de secours (plus de pays « CD » par défaut,
+ *     plus de troncature « COD » → « CO »). Identité invalide → AUCUN profil,
+ *     trace `auth.profile.recovery_rejected` (noms des champs, jamais leurs
+ *     valeurs), refus 403 `recoveryPending`.
+ *  2. Rôle d'origine depuis une source serveur fiable uniquement
+ *     (`roleOrigineFiable`) ; `cooperativeName` validé, et seulement pour
+ *     COOPERATIVE_ADMIN.
+ *  3. E-mail ou téléphone déjà portés par un autre profil → aucune fusion,
+ *     trace `auth.profile.recovery_conflict`, refus 409.
+ *  4. Rôle fiable → profil, organisation, adhésion recréés (même règle qu'à
+ *     l'inscription). Rôle indéterminable → profil seul `RECOVERY_PENDING`,
+ *     sans organisation ni rôle.
+ *  - Idempotent et sûr en concurrence : verrou transactionnel par compte, avec
+ *    attente BORNÉE (`lock_timeout`, 503 réessayable au-delà), puis
+ *    revérification ; une seconde exécution ne crée rien et n'audite rien.
+ *  - Toute trace est écrite DANS la transaction de la décision (tout ou rien).
+ *
+ * @returns {{ created: boolean, statut: string|null, profile, organization? }}
+ * @throws 403 `recoveryPending` (identité invalide), 409 (conflit d'identité)
+ */
+export const recupererCompteOrphelin = async (authUser, metadata = {}, { req = null, origine = 'login' } = {}) => {
+  const identite = identiteRecuperationSchema.safeParse({
+    firstName: metadata.firstName ?? undefined,
+    lastName: metadata.lastName ?? undefined,
+    locale: metadata.locale ?? undefined,
+    countryCode: metadata.countryCode ?? undefined,
+    email: authUser.email ?? undefined,
+    phone: telephoneE164(authUser.phone),
+  });
+
+  const issue = await prisma.$transaction(async (tx) => {
+    await borneAttenteVerrou(tx);
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`auth:recuperation:${authUser.id}`}, 0))`;
+    const deja = await tx.profile.findUnique({ where: { id: authUser.id } });
+    if (deja) return { created: false, statut: deja.status, profile: deja };
+
+    const role = await roleOrigineFiable(tx, authUser);
+    const champsInvalides = identite.success ? [] : identite.error.issues.map((i) => String(i.path[0] ?? 'identite'));
+    let cooperativeName = null;
+    if (role?.accountType === 'COOPERATIVE_ADMIN' && role.cooperativeName != null) {
+      const nom = CHAMPS_IDENTITE.cooperativeName.safeParse(role.cooperativeName);
+      if (nom.success) cooperativeName = nom.data;
+      else champsInvalides.push('cooperativeName');
+    }
+    if (champsInvalides.length > 0) {
+      await tracerUneFois(tx, 'auth.profile.recovery_rejected', authUser, { origine, champsInvalides: [...new Set(champsInvalides)].sort() }, req);
+      return { refus: 'identite' };
+    }
+
+    const d = identite.data;
+    const email = d.email ?? emailTechnique(d.phone);
+    const occupe = await tx.profile.findFirst({
+      where: { id: { not: authUser.id }, OR: [{ email }, ...(d.phone ? [{ phone: d.phone }] : [])] },
+      select: { id: true },
+    });
+    if (occupe) {
+      await tracerUneFois(tx, 'auth.profile.recovery_conflict', authUser, { origine, champs: d.phone ? ['email', 'phone'] : ['email'] }, req);
+      return { refus: 'conflit' };
+    }
+
     const profile = await tx.profile.create({
       data: {
         id: authUser.id,
-        email: authUser.email ?? `${authUser.id}@phone.agrikonnect.local`,
-        phone: authUser.phone ?? null,
-        firstName: metadata.firstName ?? null,
-        lastName: metadata.lastName ?? null,
-        // Métadonnées Supabase = saisie client : même liste fermée qu'à l'inscription.
-        locale: ['fr', 'en'].includes(metadata.locale) ? metadata.locale : 'fr',
-        countryCode,
+        email,
+        phone: d.phone ?? null,
+        firstName: d.firstName,
+        lastName: d.lastName,
+        locale: d.locale,
+        countryCode: d.countryCode,
+        // Confirmation d'adresse portée par Supabase (source de vérité), reportée.
+        emailVerifiedAt: authUser.emailConfirmedAt ? new Date(authUser.emailConfirmedAt) : null,
+        ...(role ? {} : { status: STATUT_RECUPERATION }),
       },
     });
 
-    const organization = await tx.organization.create({
-      data: {
-        id: resolveId(),
-        type: 'INDIVIDUAL',
-        name: [metadata.firstName, metadata.lastName].filter(Boolean).join(' ') || 'Mon exploitation',
-        countryCode,
-        createdBy: profile.id,
-      },
-    });
+    if (!role) {
+      await auditerDansTransaction(tx, {
+        actorId: authUser.id,
+        action: 'auth.profile.recovery_pending',
+        resource: 'profiles',
+        resourceId: authUser.id,
+        req,
+        newValue: { origine, motif: 'type de compte d’origine introuvable dans une source fiable' },
+      });
+      return { created: true, statut: STATUT_RECUPERATION, profile };
+    }
 
-    await tx.membership.create({
-      data: {
-        userId: profile.id,
-        organizationId: organization.id,
-        roles: ['FARMER'],
-        status: 'ACTIVE',
-        createdBy: profile.id,
-      },
+    const { organization } = await creerEspaceDuCompte(tx, {
+      profile,
+      accountType: role.accountType,
+      firstName: d.firstName,
+      lastName: d.lastName,
+      countryCode: d.countryCode,
+      cooperativeName,
     });
-
-    return { profile, organization };
+    await auditerDansTransaction(tx, {
+      actorId: authUser.id,
+      action: 'auth.profile.recovered',
+      resource: 'profiles',
+      resourceId: authUser.id,
+      req,
+      newValue: { origine, accountType: role.accountType, source: role.source, organizationId: organization.id },
+    });
+    return { created: true, statut: profile.status, profile, organization };
   });
-  return created;
+
+  if (issue.refus === 'identite') throw erreurRecuperationEnAttente();
+  if (issue.refus === 'conflit') {
+    throw ApiError.conflict('Ce compte doit être rapproché par le support : son adresse ou son téléphone est déjà utilisé.');
+  }
+  return issue;
+};
+
+/**
+ * TX-1 — ferme la session Supabase ouverte par la vérification du mot de passe
+ * quand l'accès est refusé : aucun jeton n'est renvoyé, et celui émis côté
+ * Supabase ne reste pas valable. Échec de révocation journalisé, non bloquant.
+ */
+/**
+ * Portée de la révocation selon le MOTIF du refus :
+ *  - compte NON RÉSOLU (récupération en attente, sans profil, conflit
+ *    d'identité) → `global` : aucune session de ce compte n'est légitime
+ *    (revue TX1-RC1a : une session antérieure ne doit plus servir) ;
+ *  - compte SUSPENDU ou SUPPRIMÉ → `local` : seule la session ouverte par la
+ *    tentative refusée est fermée. Ses autres jetons restent refusés par la
+ *    règle d'accès (403 « suspendu »), sans révocation massive déclenchée par
+ *    une simple tentative de connexion.
+ */
+export const porteeRevocation = (erreur) =>
+  (erreur?.status === 409 || erreur?.details?.recoveryPending || erreur?.details?.profileSyncRequired ? 'global' : 'local');
+
+const revoquerSessionRefusee = async (accessToken, portee = 'global') => {
+  if (!accessToken || !supabaseAdmin) return;
+  const r = await supabaseAdmin.auth.admin.signOut(accessToken, portee).then((x) => x, (e) => ({ error: e }));
+  if (r?.error) logger.warn('[connexion] révocation de la session refusée impossible :', r.error?.message ?? r.error);
 };
 
 export const syncProfile = async (req) => {
@@ -785,10 +1116,22 @@ export const syncProfile = async (req) => {
   if (!authUser?.needsSync) throw ApiError.conflict('Profil déjà synchronisé');
 
   const { data } = await supabase.auth.getUser(req.token);
-  const created = await creerProfilDepuisAuth(authUser, data?.user?.user_metadata ?? {});
+  let resultat;
+  try {
+    resultat = await recupererCompteOrphelin(
+      { id: authUser.id, email: authUser.email, phone: authUser.phone, appMetadata: data?.user?.app_metadata ?? {}, emailConfirmedAt: data?.user?.email_confirmed_at ?? null },
+      data?.user?.user_metadata ?? {},
+      { req, origine: 'sync-profile' },
+    );
+    if (resultat.statut === STATUT_RECUPERATION) throw erreurRecuperationEnAttente();
+  } catch (erreur) {
+    if (erreur instanceof ApiError && [403, 409].includes(erreur.status)) await revoquerSessionRefusee(req.token, porteeRevocation(erreur));
+    throw erreur;
+  }
+  if (!resultat.organization) throw ApiError.conflict('Profil déjà synchronisé');
 
   return {
-    user: publicUser(created.profile, []),
-    organization: { id: created.organization.id, type: created.organization.type, name: created.organization.name },
+    user: publicUser(resultat.profile, []),
+    organization: { id: resultat.organization.id, type: resultat.organization.type, name: resultat.organization.name },
   };
 };

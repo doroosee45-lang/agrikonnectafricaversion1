@@ -138,12 +138,6 @@ export function RolesSection() {
       body: t('ui.sourcerParFiliereEtParSaison'),
       href: '/farmers',
     },
-    {
-      icon: 'briefcase-outline' as const,
-      role: 'Investisseur',
-      body: t('ui.consulterDesDossiersDeProjetAcceder'),
-      href: '/projets',
-    },
   ];
 
   return (

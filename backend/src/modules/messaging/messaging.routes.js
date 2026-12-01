@@ -63,8 +63,18 @@ const groupCreateSchema = z.object({
 });
 const groupMemberSchema = z.object({ organizationId: z.string().min(10).max(60) });
 
-router.post('/groups', authorize('messages.write'), validate(groupCreateSchema), asyncHandler(async (req, res) =>
-  created(res, await service.createGroup(req.body, req), { message: 'Groupe créé' })));
+/**
+ * D3 — 201 si le groupe est CRÉÉ, 200 s'il est RÉUTILISÉ (même identité) ;
+ * `data.reused` le dit aussi. D2 — `data.partial` et `data.rejectedParticipantOrgIds`
+ * signalent les participants non retenus (sans motif).
+ */
+router.post('/groups', authorize('messages.write'), validate(groupCreateSchema), asyncHandler(async (req, res) => {
+  const groupe = await service.createGroup(req.body, req);
+  const suffixe = groupe.partial ? ' : certains participants n’ont pas été retenus' : '';
+  return groupe.reused
+    ? success(res, groupe, { message: `Groupe existant réutilisé${suffixe}` })
+    : created(res, groupe, { message: `Groupe créé${suffixe}` });
+}));
 
 router.post('/conversations/:id/members', authorize('messages.write'), validate(idParam, 'params'), validate(groupMemberSchema), asyncHandler(async (req, res) =>
   success(res, await service.addGroupMember(req.params.id, req.body.organizationId, req), { message: 'Membre ajouté' })));

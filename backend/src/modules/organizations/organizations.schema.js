@@ -48,6 +48,8 @@ export const createOrganizationSchema = z.object({
   foundedYear: z.coerce.number().int().min(1900).max(new Date().getFullYear()).optional(),
   province: z.string().trim().max(120).optional(),
   territory: z.string().trim().max(120).optional(),
+  /** V5/V7 — devise ISO 4217 par défaut du tenant (repli : devise du pays). */
+  currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, 'Devise ISO 4217 attendue (ex. CDF, USD)').optional(),
 });
 
 export const updateOrganizationSchema = createOrganizationSchema

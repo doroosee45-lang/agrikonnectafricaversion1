@@ -46,7 +46,17 @@ export const reconcilierComptes = async ({ utilisateursAuth, prisma }) => {
     totaux: { utilisateursAuth: idsAuth.size, profils: idsProfils.size },
     orphelinsAuth: utilisateursAuth
       .filter((u) => !idsProfils.has(u.id))
-      .map((u) => ({ id: u.id, email: u.email ?? null, creeLe: u.created_at ?? null })),
+      .map((u) => ({
+        id: u.id,
+        email: u.email ?? null,
+        creeLe: u.created_at ?? null,
+        // TX-1 : type de compte écrit par le serveur à l'inscription (null = récupération contrôlée).
+        typeOrigine: u.app_metadata?.agrikonnect_registration?.accountType ?? null,
+      })),
+    // TX-1 : profils recréés sans rôle d'origine fiable, en attente d'une décision du support.
+    recuperationsEnAttente: profils
+      .filter((p) => p.status === 'RECOVERY_PENDING')
+      .map((p) => ({ id: p.id, email: p.email, creeLe: p.createdAt })),
     orphelinsApplicatifs: profils
       .filter((p) => !idsAuth.has(p.id) && p.status !== 'DELETED')
       .map((p) => ({ id: p.id, email: p.email, statut: p.status, creeLe: p.createdAt })),
@@ -58,11 +68,31 @@ export const reconcilierComptes = async ({ utilisateursAuth, prisma }) => {
   };
 };
 
+/** `awa.diallo@exemple.cd` → `a***@exemple.cd` ; un rapport sans adresse est renvoyé tel quel. */
+export const masquerEmail = (email) => {
+  if (!email) return email ?? null;
+  const [local, domaine] = String(email).split('@');
+  return domaine ? `${local.slice(0, 1)}***@${domaine}` : '***';
+};
+
+export const masquerEmails = (rapport) => ({
+  ...rapport,
+  ...Object.fromEntries(
+    ['orphelinsAuth', 'orphelinsApplicatifs', 'recuperationsEnAttente']
+      .filter((cle) => Array.isArray(rapport[cle]))
+      .map((cle) => [cle, rapport[cle].map((ligne) => ({ ...ligne, email: masquerEmail(ligne.email) }))]),
+  ),
+});
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const { supabaseAdmin } = await import('../src/config/supabase.js');
   const { prisma } = await import('../src/config/prisma.js');
   if (!supabaseAdmin) throw new Error('SUPABASE_SERVICE_ROLE_KEY absente : réconciliation impossible');
   const utilisateursAuth = await listerTousLesUtilisateursAuth(supabaseAdmin);
-  process.stdout.write(`${JSON.stringify(await reconcilierComptes({ utilisateursAuth, prisma }), null, 2)}\n`);
+  const rapport = await reconcilierComptes({ utilisateursAuth, prisma });
+  // TX1-C6 — données personnelles : adresses masquées par défaut (identifiants
+  // conservés pour le rapprochement). `--emails-en-clair` pour le support.
+  const enClair = process.argv.includes('--emails-en-clair');
+  process.stdout.write(`${JSON.stringify(enClair ? rapport : masquerEmails(rapport), null, 2)}\n`);
   await prisma.$disconnect();
 }

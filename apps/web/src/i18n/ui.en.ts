@@ -1637,6 +1637,8 @@ export const uiEn: UiDictionary = {
   misAJour: 'Updated: {d}',
   misAJourLe: 'Updated on',
   miseAJour: 'Update',
+  codeTracable: 'Traceable code',
+  codeDeLot: 'Lot code',
   miseAJourVueS: 'Updated: {updatedAt} · {viewCount} view(s)',
   miseAJour_03ef7: 'Updated: {updatedAt}',
   miseAJour_24b65: 'updated {updatedAt}',

@@ -11,7 +11,6 @@ const SECTIONS = [
   { key: 'map', get title() { return tr('ui.carteDesExploitations'); }, icon: 'map-outline', route: '/explore' },
   { key: 'farmers', get title() { return tr('ui.producteurs'); }, icon: 'people-outline', route: '/public-site/farmers' },
   { key: 'cooperatives', get title() { return tr('ui.cooperatives'); }, icon: 'business-outline', route: '/public-site/cooperatives' },
-  { key: 'projets', get title() { return tr('ui.projets'); }, icon: 'layers-outline', route: '/projets' },
   { key: 'agriculture', get title() { return tr('ui.agricultureParPays'); }, icon: 'globe-outline', route: '/public-site/country-language' },
   { key: 'faq', title: 'FAQ', icon: 'help-circle-outline', route: '/public-site/faq' },
   { key: 'contact', get title() { return tr('ui.contact'); }, icon: 'mail-outline', route: '/public-site/contact' },

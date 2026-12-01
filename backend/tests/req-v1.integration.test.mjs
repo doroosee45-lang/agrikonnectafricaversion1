@@ -1244,7 +1244,12 @@ test('NFR-05 : les journaux portent un horodatage et un niveau exploitables', as
 test('NFR-06 : les tâches planifiées exposent leur état de supervision', async () => {
   const before = schedulerStatus();
   assert.ok(Array.isArray(before.jobs));
-  assert.ok(before.jobs.length >= 6, 'toutes les tâches sont décrites');
+  // Périmètre V1 : exactement les tâches des modules V1 (les modules gelés n'en planifient aucune).
+  assert.deepEqual(
+    before.jobs.map((job) => job.name).sort(),
+    ['calls.expireRinging', 'idempotency.purge', 'notifications.purge'],
+    'toutes les tâches V1 sont décrites, aucune tâche hors V1',
+  );
   assert.equal(typeof before.enabled, 'boolean');
   assert.equal(typeof before.scheduled, 'number', 'nombre de tâches planifiées exposé');
   for (const job of before.jobs) {

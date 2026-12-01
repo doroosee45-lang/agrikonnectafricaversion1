@@ -12,7 +12,6 @@
 import fs from 'node:fs';
 import { prisma } from '../../config/prisma.js';
 import { env } from '../../config/env.js';
-import { hardware } from '../../config/hardware.js';
 import { logger } from '../../shared/http/logger.js';
 import { ApiError } from '../../shared/errors/ApiError.js';
 import { auditAs } from '../../shared/audit.js';
@@ -42,22 +41,14 @@ export const servicesCfg = () => ({
   TWILIO_AUTH_TOKEN: env.TWILIO_AUTH_TOKEN,
   EMAIL_PROVIDER: env.EMAIL_PROVIDER,
   EMAIL_API_KEY: env.EMAIL_API_KEY,
-  SATELLITE_PROVIDER: env.SATELLITE_PROVIDER,
-  SATELLITE_API_KEY: env.SATELLITE_API_KEY,
-  GEOAI_URL: env.GEOAI_URL,
-  GEOSPATIAL_STORAGE_DRIVER: env.GEOSPATIAL_STORAGE_DRIVER,
-  GEOSPATIAL_STORAGE_DIR: env.GEOSPATIAL_STORAGE_DIR,
   SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY,
-  simulationAllowed: hardware.simulationAllowed,
-  hardwareMode: hardware.mode,
   /* Même normalisation que `resolveEncryptionMaterial` : une chaîne vide n'est pas `null`. */
   mfaKeyFournie: Boolean((process.env.MFA_ENCRYPTION_KEY ?? '').trim()),
 });
 
 /**
- * U-M5-1 — état **en direct** de chaque service externe : SMS (fournisseur,
- * mode réel/console), e-mail, satellite, capteurs (simulation/réel), stockage
- * géospatial, MFA (clé dérivée ou clé propre). Repris du rapport de
+ * U-M5-1 — état **en direct** de chaque service externe V1 : SMS (fournisseur,
+ * mode réel/console), e-mail, authentification Supabase, MFA (clé dérivée ou clé propre). Repris du rapport de
  * démarrage (`degradedServices`), avec la cause et la marche à suivre.
  */
 export const servicesState = () => {

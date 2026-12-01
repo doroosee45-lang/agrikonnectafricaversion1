@@ -224,6 +224,10 @@ model Organization {
   profileDetails Json?     @map("profile_details")
   settings       Json?
   countryCode    String    @map("country_code") @db.Char(2)
+  /// V10 — isolation territoriale : province/région de rattachement du tenant.
+  province       String?
+  /// V5/V7 — devise ISO 4217 par défaut du tenant ; repli : `Country.defaultCurrency`.
+  currency       String?   @db.Char(3)
   createdBy      String?   @map("created_by")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
@@ -257,7 +261,7 @@ model Organization {
   academicAffiliations AcademicAffiliation[]
 
   @@index([type])
-  @@index([countryCode])
+  @@index([countryCode, province])
   @@map("organizations")
 }
 
@@ -461,8 +465,14 @@ model FarmCrop {
 
 model Plot {
   id             String       @id
+  /// Identifiant traçable stable, lisible et imprimable en QR (V2 Marketplace, V9 traçabilité).
+  /// Attribué par le serveur (`PLT-<pays>-<8 car.>`) ; repli SQL pour toute autre voie d'insertion.
+  code           String       @unique @default(dbgenerated("agk_trace_code('PLT'::text)"))
   organizationId String       @map("organization_id")
   farmId         String       @map("farm_id")
+  /// V10 — copie territoriale de l'exploitation (partitionnement / filtrage multi-pays sans jointure).
+  countryCode    String?      @map("country_code") @db.Char(2)
+  province       String?
   name           String
   areaHa         Float?       @map("area_ha")
   geometryType   GeometryType @default(POINT) @map("geometry_type")
@@ -502,6 +512,7 @@ model Plot {
   @@index([organizationId, farmId])
   @@index([farmId, deletedAt])
   @@index([latitude, longitude])
+  @@index([countryCode, province])
   @@map("plots")
 }
 
@@ -538,7 +549,12 @@ model PlotCropHistory {
 
 model Production {
   id             String    @id
+  /// Code de lot de récolte stable (`LOT-<pays>-<année>-<8 car.>`) : clé de publication
+  /// vers une offre (V2), un contrat à terme (V5) ou un lot certifié (V9) sans ressaisie.
+  lotCode        String    @unique @default(dbgenerated("agk_trace_code('LOT'::text)")) @map("lot_code")
   organizationId String    @map("organization_id")
+  /// V10 — copie territoriale de l'exploitation d'origine.
+  countryCode    String?   @map("country_code") @db.Char(2)
   farmId         String    @map("farm_id")
   plotId         String?   @map("plot_id")
   cropId         String    @map("crop_id")
@@ -563,6 +579,7 @@ model Production {
 
   @@index([organizationId, cropId, harvestedAt])
   @@index([plotId, harvestedAt])
+  @@index([countryCode, harvestedAt])
   @@map("productions")
 }
 
@@ -741,6 +758,36 @@ model AuditLog {
   @@index([actorId, createdAt])
   @@index([action, createdAt], map: "audit_logs_action_created_at_idx")
   @@map("audit_logs")
+}
+
+// ─────────────────────────────────────────────────────────────
+// ÉVÉNEMENTS DE DOMAINE (outbox, append-only) — contrat inter-blocs
+// ─────────────────────────────────────────────────────────────
+
+/// Journal d'événements métier du Bloc 1, lu par les Blocs 2 (GeoAI/IoT/IA) et
+/// 3 (conformité, API partenaires) via `GET /api/v1/integration/events` —
+/// jamais par accès direct aux tables. Écrit dans la même transaction que
+/// l'opération quand elle est transactionnelle. `sequence` est le curseur de
+/// lecture monotone ; `type` est versionné (`plot.created`, …) et `payload` ne
+/// contient que des identifiants et des champs métier, jamais de données
+/// personnelles.
+model DomainEvent {
+  id             String   @id @default(cuid())
+  sequence       BigInt   @unique @default(autoincrement())
+  type           String
+  aggregateType  String   @map("aggregate_type")
+  aggregateId    String   @map("aggregate_id")
+  organizationId String?  @map("organization_id")
+  countryCode    String?  @map("country_code") @db.Char(2)
+  actorId        String?  @map("actor_id") @db.Uuid
+  schemaVersion  Int      @default(1) @map("schema_version")
+  payload        Json
+  occurredAt     DateTime @default(now()) @map("occurred_at")
+
+  @@index([type, sequence])
+  @@index([aggregateType, aggregateId, sequence])
+  @@index([organizationId, sequence])
+  @@map("domain_events")
 }
 
 // ─────────────────────────────────────────────────────────────
