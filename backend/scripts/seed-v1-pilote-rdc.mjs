@@ -3,7 +3,9 @@
  * Comptes PILOTES de recette V1 (RDC) — distinct du seed de production.
  *
  *   node scripts/seed-v1-pilote-rdc.mjs                 → SIMULATION (lecture seule, défaut)
- *   node scripts/seed-v1-pilote-rdc.mjs --appliquer     → crée les comptes absents et leurs données
+ *   node scripts/seed-v1-pilote-rdc.mjs --appliquer     → crée les comptes absents et leurs données,
+ *                                                         puis le contenu public pilote (2 exploitations
+ *                                                         publiques, 3 actualités publiées) s'il manque
  *   node scripts/seed-v1-pilote-rdc.mjs --appliquer --nouveaux-mots-de-passe
  *                                                       → régénère aussi le mot de passe des comptes pilotes existants
  *   node scripts/seed-v1-pilote-rdc.mjs --purger --appliquer
@@ -40,6 +42,7 @@ const farms = await import('../src/modules/farms/farms.service.js');
 const plots = await import('../src/modules/plots/plots.service.js');
 const productions = await import('../src/modules/productions/productions.service.js');
 const { audit } = await import('../src/shared/audit.js');
+const blog = await import('../src/modules/blog/blog.service.js');
 
 /* ─────────────────────────── Jeu de comptes ─────────────────────────── */
 
@@ -53,6 +56,78 @@ const COMPTES = [
   { cle: 'agronome', email: 'agronome@agrikonnect.africa', role: 'AGRONOMIST', prenom: 'Chantal', nom: 'Ilunga' },
 ];
 const EMAILS = new Set(COMPTES.map((c) => c.email));
+
+/* ─────────────────── Contenu public pilote (idempotent) ───────────────────
+ * Finition V1 (2026-12-02) : 2 exploitations PUBLIQUES et 3 actualités PUBLIÉES
+ * pour la recette des pages publiques. Rejouable sans doublon : exploitation
+ * retrouvée par NOM dans l'organisation propriétaire, article par SLUG.
+ * Passe par les vrais services (création transactionnelle, publication, audit,
+ * outbox). Contenu de recette : aucune statistique, aucun partenaire ni aucun
+ * résultat inventé. Images : celles du site web AgriKonnect (servies en https).
+ */
+const IMAGES_SITE = 'https://agrikonnectweb.onrender.com/assets';
+const EXPLOITATIONS_PUBLIQUES = [
+  {
+    proprietaire: 'producteur',
+    cultures: ['manioc', 'mais'],
+    payload: {
+      name: 'Ferme Pilote Agro-Écologique de Kikwit — Kwilu', farmType: 'FAMILIALE',
+      countryCode: 'CD', province: 'Kwilu', territory: 'Kikwit', village: 'Kazamba',
+      latitude: -5.0300, longitude: 18.8050, totalAreaHa: 4.5, foundedYear: 2018,
+      description: 'Exploitation pilote de recette V1 : manioc et maïs en association, couverture du sol et rotation des cultures sur les plateaux de Kikwit.',
+    },
+  },
+  {
+    proprietaire: 'coop',
+    cultures: ['manioc', 'mais'],
+    payload: {
+      name: 'Domaine Agricole de Maluku — Kinshasa', farmType: 'SEMI_INDUSTRIELLE',
+      countryCode: 'CD', province: 'Kinshasa', territory: 'Maluku', village: 'Maluku',
+      latitude: -4.0700, longitude: 15.5300, totalAreaHa: 12, foundedYear: 2020,
+      description: 'Domaine pilote de recette V1 rattaché à la Coopérative Agricole de Kinshasa : manioc et maïs destinés à la vente groupée.',
+    },
+  },
+];
+const ACTUALITES = [
+  {
+    slug: 'lancement-plateforme-agrikonnect-africa-rdc',
+    title: 'Lancement de la plateforme numérique AgriKonnect Africa en RDC',
+    summary: 'La V1 d’AgriKonnect Africa ouvre aux producteurs, coopératives et entreprises agricoles congolais un espace sécurisé pour gérer exploitations, parcelles et récoltes.',
+    imageUrl: `${IMAGES_SITE}/champs-manioc-DmgCoWr-.jpg`,
+    content: [
+      'AgriKonnect Africa met en service sa première version (V1 « Fondation ») en République démocratique du Congo.',
+      'Chaque producteur, coopérative ou entreprise agricole dispose d’un espace sécurisé, sur le Web et sur mobile, pour enregistrer ses exploitations, délimiter ses parcelles et déclarer ses récoltes. Les données de chaque organisation restent isolées : une organisation n’accède jamais aux données d’une autre sans autorisation.',
+      'Cette version pose aussi les bases des services à venir : marché agricole, logistique, appui agronomique et traçabilité, qui s’appuieront sur les mêmes comptes et les mêmes données.',
+      'Les profils publics que les producteurs choisissent de publier sont consultables sur la carte et dans l’annuaire des exploitations.',
+    ].join('\n\n'),
+  },
+  {
+    slug: 'itineraires-techniques-manioc-mais-grand-bandundu',
+    title: 'Bonnes pratiques d’itinéraires techniques pour le manioc et le maïs dans le Grand Bandundu',
+    summary: 'Préparation du sol, choix des boutures et des semences, calendrier et suivi : les repères à consigner parcelle par parcelle pour piloter manioc et maïs.',
+    imageUrl: `${IMAGES_SITE}/mais-DHO4VfMh.jpg`,
+    content: [
+      'Le manioc et le maïs occupent une place centrale dans les exploitations du Kwilu, du Kwango et du Mai-Ndombe. Un itinéraire technique bien documenté aide à comparer les saisons et à décider en connaissance de cause.',
+      'Préparation du sol : noter la date de défrichage ou de labour, le type de sol observé et les apports éventuels (compost, fumure organique).',
+      'Matériel végétal : pour le manioc, privilégier des boutures saines prélevées sur des plants vigoureux ; pour le maïs, utiliser des semences dont l’origine est connue. Consigner la variété et la provenance.',
+      'Calendrier : enregistrer la date de plantation ou de semis, les sarclages et la date de récolte. Ces repères permettent d’estimer la durée réelle du cycle sur chaque parcelle.',
+      'Suivi : déclarer chaque récolte avec sa quantité et son unité. AgriKonnect calcule alors le rendement à partir de la surface de la parcelle et conserve l’historique des cultures successives, utile pour organiser la rotation.',
+      'Ces conseils sont généraux : les choix techniques précis doivent être adaptés aux conditions locales, avec l’appui d’un agronome si nécessaire.',
+    ].join('\n\n'),
+  },
+  {
+    slug: 'tracabilite-parcelles-structuration-cooperatives',
+    title: 'Traçabilité des parcelles et structuration des coopératives agricoles',
+    summary: 'Codes de parcelle PLT, codes de lot LOT et adhésions avec consentement : comment la V1 prépare la traçabilité et la vente groupée des coopératives.',
+    imageUrl: `${IMAGES_SITE}/cooperative-BI1O2xkS.jpg`,
+    content: [
+      'Chaque parcelle enregistrée sur AgriKonnect reçoit un code unique au format PLT, et chaque récolte déclarée un code de lot au format LOT. Ces codes relient une production à sa parcelle et à son exploitation.',
+      'Pour les coopératives, la V1 organise l’adhésion des membres : invitation, import d’une liste de membres, et consentement explicite de chaque membre sur les données qu’il accepte de partager (profil, parcelles, récoltes).',
+      'La coopérative dispose ainsi d’une vue consolidée de la production de ses membres, limitée à ce que chacun a autorisé.',
+      'Ces fondations préparent les services des versions suivantes, comme les offres groupées sur le marché agricole et la traçabilité certifiée des lots.',
+    ].join('\n\n'),
+  },
+];
 
 /** Mot de passe aléatoire lisible (16 car., majuscules, minuscules, chiffres, symbole). */
 const motDePasse = () => {
@@ -146,8 +221,28 @@ if (PURGER) {
 for (const c of COMPTES) {
   console.log(`${c.role.padEnd(21)} ${c.email.padEnd(42)} ${existants.has(c.email) ? 'existe déjà' : 'à créer'}`);
 }
+
+/** État du contenu public pilote (lecture seule) — affiché aussi en simulation. */
+const organisationDuCompte = async (cle) => {
+  const profil = existants.get(COMPTES.find((c) => c.cle === cle).email);
+  if (!profil) return null;
+  return (await prisma.membership.findFirst({ where: { userId: profil.id }, orderBy: { joinedAt: 'asc' } }))?.organizationId ?? null;
+};
+console.log('\nContenu public pilote :');
+for (const e of EXPLOITATIONS_PUBLIQUES) {
+  const org = await organisationDuCompte(e.proprietaire);
+  const farm = org ? await prisma.farm.findFirst({ where: { organizationId: org, name: e.payload.name, deletedAt: null } }) : null;
+  const etat = !farm ? 'à créer et publier' : farm.isPublic ? 'présente et publique' : 'présente, à publier';
+  console.log(`  exploitation  ${e.payload.name.padEnd(52)} ${etat}`);
+}
+for (const a of ACTUALITES) {
+  const post = await prisma.blogPost.findUnique({ where: { slug: a.slug } });
+  const etat = !post ? 'à créer et publier' : post.status === 'PUBLISHED' ? 'présente et publiée' : 'présente, à publier';
+  console.log(`  actualité     ${a.slug.padEnd(52)} ${etat}`);
+}
+
 if (!APPLIQUER) {
-  console.log('\nSimulation : aucune écriture. Relancer avec --appliquer pour créer les comptes.');
+  console.log('\nSimulation : aucune écriture. Relancer avec --appliquer pour créer les comptes et le contenu public.');
   await prisma.$disconnect();
   process.exit(0);
 }
@@ -303,6 +398,41 @@ if (comptes.coop.cree) {
   c.donnees = ['Coopérative active (Kinshasa)', 'Membres actifs : Jean-Pierre Mukendi (Kikwit), Didier Nsimba (Maluku)'];
 }
 
+/* Contenu public pilote — appliqué à chaque exécution, sans doublon. */
+const contenuPublic = [];
+for (const e of EXPLOITATIONS_PUBLIQUES) {
+  const proprio = comptes[e.proprietaire];
+  const req = reqDe(proprio.id, proprio.organizationId);
+  let farm = await prisma.farm.findFirst({ where: { organizationId: proprio.organizationId, name: e.payload.name, deletedAt: null } });
+  if (!farm) {
+    const cropIds = [];
+    for (const slug of e.cultures) cropIds.push(await crop(slug));
+    // Même chemin que l'API : création, audit et outbox dans une seule transaction.
+    ({ farm } = await prisma.$transaction((tx) => farms.create({ ...e.payload, cropIds }, req, tx)));
+    contenuPublic.push(`✓ exploitation créée   ${farm.name}`);
+  } else {
+    contenuPublic.push(`• exploitation présente ${farm.name}`);
+  }
+  if (!farm.isPublic) {
+    await farms.publish(farm.id, true, req);
+    contenuPublic.push(`✓ exploitation publiée  ${farm.name} (/public/farms/${farm.slug})`);
+  }
+}
+const auteur = comptes.superadmin;
+const reqAuteur = reqDe(auteur.id, auteur.organizationId);
+for (const a of ACTUALITES) {
+  const post = await prisma.blogPost.findUnique({ where: { slug: a.slug } });
+  if (!post) {
+    await blog.createPost({ ...a, authorName: 'Équipe AgriKonnect Africa', status: 'PUBLISHED' }, reqAuteur);
+    contenuPublic.push(`✓ actualité publiée    ${a.slug}`);
+  } else if (post.status !== 'PUBLISHED') {
+    await blog.updatePost(post.id, { status: 'PUBLISHED' }, reqAuteur);
+    contenuPublic.push(`✓ actualité republiée  ${a.slug}`);
+  } else {
+    contenuPublic.push(`• actualité présente   ${a.slug}`);
+  }
+}
+
 /* Identifiants : fichier local ignoré par git, jamais affichés. */
 if (identifiants.length) {
   fs.mkdirSync(path.dirname(FICHIER_IDENTIFIANTS), { recursive: true });
@@ -321,6 +451,10 @@ console.log('\nRésultat :');
 for (const c of Object.values(comptes)) {
   console.log(`  ${c.cree ? '✓ créé  ' : '• présent'} ${c.role.padEnd(21)} ${c.email}`);
   for (const d of c.donnees ?? []) console.log(`             ${d}`);
+}
+if (contenuPublic.length) {
+  console.log('\nContenu public pilote :');
+  for (const ligne of contenuPublic) console.log(`  ${ligne}`);
 }
 console.log(identifiants.length
   ? `\nMots de passe (${identifiants.length}) écrits dans ${path.relative(racine, FICHIER_IDENTIFIANTS)} — non affichés.`

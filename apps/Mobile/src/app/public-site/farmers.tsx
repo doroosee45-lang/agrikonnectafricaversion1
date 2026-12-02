@@ -22,7 +22,7 @@ export default function PublicSiteFarmers() {
   return (
     <PublicShell active="farmers">
       <PageHeader index="01" eyebrow={t('ui.annuaire')} title={t('ui.producteurs')} subtitle={t('ui.exploitationsPublieesParLeursProprietaires')} />
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         {query.isLoading ? <LoadingState count={3} height={100} /> : query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : items.length === 0 ? <EmptyState title={t('ui.aucunProducteur')} description={t('ui.aucuneExploitationPubliquePourLeMoment')} icon="people-outline" /> : (
           <View style={styles.list}>
             {items.map((farm, index) => (

@@ -24,7 +24,7 @@ export default function PublicSiteContact() {
   return (
     <PublicShell active="contact" footer={false}>
       <PageHeader index="06" eyebrow={t('ui.contact')} title={t('ui.nousEcrire')} subtitle={t('ui.pourContacterUnProducteurPassezPar')} />
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         <Card tone="white">
           <View style={styles.form}>
             <Input label={t('ui.sujet')} value={subject} onChangeText={setSubject} />

@@ -38,7 +38,7 @@ export default function Conditions() {
   return (
     <PublicShell active="accueil">
       <PageHeader index={1} eyebrow={t('ui.legal')} title={t('ui.conditionsDUtilisation_9074e')} subtitle={t('ui.lesReglesDUsageDeLa')} compact />
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         {BLOCKS.map((block, index) => (
           <Reveal key={block.title} index={index % 3} variant="up">
             <Card tone="white" style={styles.card}>

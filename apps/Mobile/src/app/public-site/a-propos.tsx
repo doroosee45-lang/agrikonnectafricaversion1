@@ -20,7 +20,7 @@ export default function PublicSiteAbout() {
   return (
     <PublicShell active="a-propos">
       <PageHeader index="05" eyebrow={t('ui.aPropos')} title={t('ui.laConfianceAgricoleMesuree')} subtitle={t('ui.agrikonnectAfricaRelieProducteursCooperativesAch_d9441')} />
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         <View style={styles.list}>
           {PRINCIPLES.map((principle, index) => (
             <Reveal key={principle.title} index={index} variant="up">

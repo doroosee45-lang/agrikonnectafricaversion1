@@ -23,7 +23,7 @@ export default function ProducteurDetail() {
   return (
     <Screen background={COLORS.naturalWhite}>
       <AppHeader title={farm?.name ?? '—'} subtitle={t('ui.ficheProducteurPublique')} />
-      <Section bare contentStyle={styles.section}>
+      <Section compact bare contentStyle={styles.section}>
         {query.isLoading ? <LoadingState count={1} height={140} /> : query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : !farm ? <Text preset="body">{t('ui.producteurIntrouvable')}</Text> : (
           <Card tone="white" style={styles.card}>
             <Text preset="h3">{farm.name}</Text>

@@ -21,7 +21,7 @@ export default function CooperativeDetail() {
   return (
     <Screen background={COLORS.naturalWhite}>
       <AppHeader title={profile?.tradingName ?? organization?.name ?? 'Organisation'} subtitle="Profil public" />
-      <Section bare contentStyle={styles.section}>
+      <Section compact bare contentStyle={styles.section}>
         {query.isLoading ? (
           <LoadingState count={2} height={120} />
         ) : query.isError ? (

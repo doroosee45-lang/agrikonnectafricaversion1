@@ -22,10 +22,10 @@ export default function PublicFarmers() {
   const items = farms.data ?? [];
 
   return (
-    <Section>
+    <Section dense>
       <Text preset="overline" color={COLORS.forestGreen} style={{ marginBottom: 12 }}>{t('ui.annuaire')}</Text>
       <Text preset="h1" style={{ marginBottom: 8 }}>{t('ui.exploitationsPubliees')}</Text>
-      <Text preset="bodyMd" color={COLORS.slateGray} style={{ marginBottom: 32, maxWidth: 640 }}>{t('ui.seulesLesExploitationsDontLeProducteur')}</Text>
+      <Text preset="bodyMd" color={COLORS.slateGray} style={{ marginBottom: 20, maxWidth: 640 }}>{t('ui.seulesLesExploitationsDontLeProducteur')}</Text>
 
       {farms.isLoading ? (
         <LoadingState count={3} height={140} />

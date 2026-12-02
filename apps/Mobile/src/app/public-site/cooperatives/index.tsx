@@ -28,7 +28,7 @@ export default function PublicSiteCooperatives() {
   return (
     <PublicShell active="cooperatives">
       <PageHeader index="02" eyebrow={t('ui.reseau')} title={t('ui.cooperatives')} subtitle={t('ui.organisationsCollectivesEnregistrees')} />
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         {query.isLoading ? <LoadingState count={3} height={100} /> : query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : items.length === 0 ? <EmptyState title={t('ui.aucuneCooperative')} description={t('ui.aucuneCooperativeEnregistreePourLeMoment')} icon="people-outline" /> : (
           <View style={styles.list}>
             {items.map((coop, index) => (

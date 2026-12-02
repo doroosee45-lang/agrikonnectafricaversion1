@@ -112,7 +112,7 @@ function MediaCard({ image, title, body, ctaLabel, ctaVariant = 'ghost', onPress
 export function HomeIntroSection() {
   const { t } = useI18n();
   return (
-    <Section bare background={COLORS.naturalWhite}>
+    <Section compact bare background={COLORS.naturalWhite}>
       <Reveal variant="up">
         <View style={styles.introCard}>
           <Image
@@ -159,7 +159,7 @@ export function ProductsSection() {
   const columns = useGridColumns();
 
   return (
-    <Section
+    <Section compact
       centered
       eyebrow={t('ui.catalogue')}
       title={t('ui.produitsAgricolesEtProductions')}
@@ -218,7 +218,7 @@ export function ValueChainsSection() {
   const columns = useGridColumns();
 
   return (
-    <Section
+    <Section compact
       centered
       eyebrow={t('ui.filieres')}
       title={t('ui.filieresVegetalesEtAnimales')}
@@ -252,7 +252,7 @@ export function ValueChainsSection() {
 export function CooperativesSection() {
   const { t } = useI18n();
   return (
-    <Section
+    <Section compact
       centered
       background={CREME[100]}
       eyebrow={t('ui.cooperatives')}
@@ -314,7 +314,7 @@ export function MarketSection() {
   const columns = useGridColumns();
 
   return (
-    <Section
+    <Section compact
       centered
       eyebrow={t('ui.marches')}
       title={t('ui.opportunitesDeMarche')}
@@ -348,7 +348,7 @@ export function MarketSection() {
 export function InvestmentSection() {
   const { t } = useI18n();
   return (
-    <Section
+    <Section compact
       centered
       background={CREME[100]}
       eyebrow={t('ui.investissement')}
@@ -409,7 +409,7 @@ export function ResourcesSection() {
   const columns = useGridColumns();
 
   return (
-    <Section
+    <Section compact
       centered
       eyebrow={t('ui.ressources')}
       title={t('ui.actualitesEtConseilsAgricoles')}
@@ -497,7 +497,7 @@ export function HomeServicesSection() {
   const columns = useGridColumns();
 
   return (
-    <Section
+    <Section compact
       centered
       eyebrow={t('ui.services')}
       title={t('ui.unePlateformeCompletePourLAgriculture')}
@@ -551,7 +551,7 @@ export function HomeServicesSection() {
 export function TraceabilityCtaSection() {
   const { t } = useI18n();
   return (
-    <Section
+    <Section compact
       centered
       eyebrow={t('ui.tracabilite')}
       title={t('ui.tracabiliteDeLaParcelleAuMarche')}
@@ -577,7 +577,7 @@ export function TraceabilityCtaSection() {
 export function ProducerCtaSection() {
   const { t } = useI18n();
   return (
-    <Section
+    <Section compact
       centered
       light
       background={VERT[800]}
@@ -605,7 +605,7 @@ export function ProducerCtaSection() {
 export function PartnerCtaSection() {
   const { t } = useI18n();
   return (
-    <Section
+    <Section compact
       centered
       background={CREME[100]}
       eyebrow={t('ui.partenairesEtInvestisseurs')}

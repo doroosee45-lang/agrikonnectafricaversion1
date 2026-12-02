@@ -38,7 +38,7 @@ export default function PublicBlogPage() {
           <p>{t('ui.lesArticlesPubliesParLEquipe')}</p>
         </div>
 
-        <Section style={{ maxWidth: 1200, margin: '0 auto', padding: '0 24px 80px' }}>
+        <Section dense style={{ maxWidth: 1200, margin: '0 auto', padding: '0 24px 80px' }}>
           {posts.isLoading ? <LoadingState count={3} height={180} /> : null}
           {posts.isError ? <ErrorState error={posts.error} onRetry={() => void posts.refetch()} showRequestId /> : null}
           {!posts.isLoading && !posts.isError && (posts.data?.length ?? 0) === 0 ? (

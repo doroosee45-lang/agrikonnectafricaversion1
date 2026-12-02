@@ -20,7 +20,7 @@ export default function PublicSiteCreerProfil() {
   return (
     <PublicShell active="creer-profil" footer={false}>
       <PageHeader index="13" eyebrow={t('ui.inscription')} title={t('ui.creerUnProfil')} subtitle={t('ui.choisissezLeRoleQuiCorrespondA')} />
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         <View style={styles.list}>
           {SELF_SERVICE_ROLES.map((role, index) => (
             <Reveal key={role.id} index={index} variant="up">

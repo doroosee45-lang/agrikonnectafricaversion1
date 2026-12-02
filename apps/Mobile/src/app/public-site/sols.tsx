@@ -36,7 +36,7 @@ export default function Soils() {
         subtitle={t('ui.moyennesDeParametresMesuresGroupeesPar_6b87a')}
       />
 
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         {isLoading ? (
           <LoadingState count={2} height={120} />
         ) : isError ? (

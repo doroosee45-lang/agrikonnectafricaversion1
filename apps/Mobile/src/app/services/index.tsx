@@ -19,7 +19,7 @@ export default function Services() {
   const { t } = useI18n();
   return (
     <PublicShell active="services" background={COLORS.naturalWhite}>
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         <View style={styles.catalogHeader}>
           <Text preset="overline" color={COLORS.forestGreen}>{t('common.appName')}</Text>
           <Text preset="h2" color={COLORS.textPrimary} accessibilityRole="header">{t('ui.lesServicesDeLaPlateforme')}</Text>
@@ -79,7 +79,7 @@ export default function Services() {
         </View>
       </Section>
 
-      <Section
+      <Section compact
         index={2}
         eyebrow={t('ui.perimetreComplet_702f2')}
         title={t('ui.unePlateformePourTouteLaChaine')}

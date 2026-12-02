@@ -67,7 +67,7 @@ export default function Cooperatives() {
     <Screen background={COLORS.naturalWhite}>
       <AppHeader title={t('ui.cooperative')} subtitle={t('ui.identiteMembresEtAgregationDesVolumes')} />
 
-      <Section bare contentStyle={styles.section}>
+      <Section compact bare contentStyle={styles.section}>
         <AuthGate
           isAuthenticated={isAuthenticated}
           title={t('ui.connexionRequise_37a92')}

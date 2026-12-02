@@ -47,7 +47,7 @@ export function MapSection() {
   }));
 
   return (
-    <Section
+    <Section compact
       index={4}
       eyebrow={t('ui.territoires')}
       title={t('home.mapTitle')}
@@ -132,7 +132,7 @@ export function FarmersSection() {
   const total = data?.meta?.total;
 
   return (
-    <Section
+    <Section compact
       index={5}
       eyebrow={t('ui.producteurs')}
       title={t('ui.desProfilsPasDesPromesses')}

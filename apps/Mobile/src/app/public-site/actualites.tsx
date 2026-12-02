@@ -19,7 +19,7 @@ export default function PublicSiteActualites() {
   return (
     <PublicShell active="actualites">
       <PageHeader index="08" eyebrow={t('ui.journal')} title={t('ui.ceQueLaPlateformeSaitFaire_003d4')} subtitle={t('ui.perimetreLivreVersionParVersionSans')} />
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         <View style={styles.list}>
           {RELEASE_TRACK.map((release, index) => (
             <Reveal key={release.tag} index={index} variant="up">

@@ -77,11 +77,11 @@ export default function FarmProfile() {
   return (
     <PublicShell active="farmers">
       {isLoading ? (
-        <Section contentStyle={styles.section}>
+        <Section compact contentStyle={styles.section}>
           <LoadingState count={2} height={200} />
         </Section>
       ) : isError ? (
-        <Section contentStyle={styles.section}>
+        <Section compact contentStyle={styles.section}>
           <ErrorState error={error} onRetry={() => void refetch()} />
           <Button label={t('ui.retourALAnnuaire')} onPress={() => router.push('/farmers')} variant="outline" size="sm" />
         </Section>
@@ -109,7 +109,7 @@ export default function FarmProfile() {
             )}
           </View>
 
-          <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+          <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
             <View style={[styles.layout, wide ? styles.layoutWide : null]}>
               <Reveal variant="left" style={styles.main}>
                 <View style={styles.badges}>

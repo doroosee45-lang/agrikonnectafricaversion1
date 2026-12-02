@@ -56,7 +56,7 @@ export function TrustBand() {
   ];
 
   return (
-    <Section
+    <Section compact
       index={1}
       eyebrow={t('ui.provenance')}
       title={t('home.trustTitle')}

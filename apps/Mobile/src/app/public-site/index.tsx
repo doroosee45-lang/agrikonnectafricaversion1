@@ -23,7 +23,7 @@ export default function PublicSiteIndex() {
   const { t } = useI18n();
   return (
     <PublicShell active="accueil">
-      <Section index={1} eyebrow={t('ui.decouverte')} title={t('ui.explorezAgrikonnect')} subtitle={t('ui.lesPagesPubliquesDeLaPlateforme')} background={COLORS.naturalWhite} contentStyle={styles.section}>
+      <Section compact index={1} eyebrow={t('ui.decouverte')} title={t('ui.explorezAgrikonnect')} subtitle={t('ui.lesPagesPubliquesDeLaPlateforme')} background={COLORS.naturalWhite} contentStyle={styles.section}>
         <View style={styles.grid}>
           {SECTIONS.map((section, index) => (
             <Reveal key={section.key} index={index} variant="up">

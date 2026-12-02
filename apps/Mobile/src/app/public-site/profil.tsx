@@ -25,7 +25,7 @@ export default function PublicSiteProfil() {
   return (
     <PublicShell active="profil" heroCarousel={false}>
       <PageHeader index="14" eyebrow={t('ui.profil')} title={t('ui.monProfil')} subtitle={t('ui.completudeCompteursEtElementsManquants')} />
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         <AuthGate isAuthenticated={isAuthenticated} title={t('ui.monProfil')} icon="person-outline" description={t('ui.connectezVousPourConsulterEtCompleter')}>
           {query.isLoading ? <LoadingState count={2} height={120} /> : query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : !me ? null : (
             <>

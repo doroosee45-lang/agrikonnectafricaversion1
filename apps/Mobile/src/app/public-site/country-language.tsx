@@ -22,7 +22,7 @@ export default function PublicSiteCountryLanguage() {
   return (
     <PublicShell active="country-language">
       <PageHeader index="12" eyebrow={t('ui.preferences')} title={t('ui.paysEtLangue')} subtitle={t('ui.laLangueSAppliqueImmediatementA')} />
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         <Card tone="white">
           <Text preset="h3" style={styles.mb}>{t('ui.langueDeLInterface_2ceb3')}</Text>
           <View style={styles.chips}>

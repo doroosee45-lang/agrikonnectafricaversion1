@@ -39,7 +39,7 @@ export function ServicesSection() {
   void 0;
 
   return (
-    <Section
+    <Section compact
       index={2}
       eyebrow={t('ui.services')}
       title={t('home.servicesTitle')}
@@ -141,7 +141,7 @@ export function RolesSection() {
   ];
 
   return (
-    <Section index={3} eyebrow={t('ui.reseau')} title={t('ui.unOutilParMetier')} subtitle={t('ui.laMemeDonneeDesUsagesDifferents')} background={COLORS.pureWhite}>
+    <Section compact index={3} eyebrow={t('ui.reseau')} title={t('ui.unOutilParMetier')} subtitle={t('ui.laMemeDonneeDesUsagesDifferents')} background={COLORS.pureWhite}>
       <View style={[styles.rolesGrid, wide ? styles.rolesGridWide : null]}>
         {roles.map((role, index) => (
           <Reveal key={role.role} index={index % 3} variant="up" style={styles.roleItem}>

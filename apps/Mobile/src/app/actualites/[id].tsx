@@ -23,7 +23,7 @@ export default function ActualiteDetail() {
   return (
     <PublicShell active="actualites">
       <PageHeader index="—" eyebrow={t('ui.journal')} title={entry ? `${entry.tag} · ${entry.name}` : t('ui.entreeIntrouvable')} subtitle={entry ? t('ui.perimetreFonctionnelReellementLivre') : undefined} />
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         {entry ? (
           <Reveal index={0} variant="up">
             <Card tone="white" style={styles.card}>

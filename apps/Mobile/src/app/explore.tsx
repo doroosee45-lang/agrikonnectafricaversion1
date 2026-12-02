@@ -66,7 +66,7 @@ export default function Explore() {
         compact
       />
 
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         <Reveal variant="up">
           <ChipRow>
             <FilterChip label={t('ui.tous')} active={country === null} onPress={() => setCountry(null)} icon="globe-outline" />

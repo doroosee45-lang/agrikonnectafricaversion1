@@ -57,7 +57,7 @@ export default function Farmers() {
         subtitle={t('ui.fichesPubliquesSurfaceDeclareeCulturesStatut')}
       />
 
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         <Reveal variant="up">
           <View style={styles.filters}>
             <Input

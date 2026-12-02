@@ -24,7 +24,7 @@ export default function PublicFarmProfile() {
   const farm = query.data?.farm;
 
   return (
-    <Section>
+    <Section dense>
       {query.isLoading ? (
         <LoadingState count={2} height={120} />
       ) : query.isError ? (
@@ -33,7 +33,7 @@ export default function PublicFarmProfile() {
         <Text preset="bodyMd">{t('ui.exploitationIntrouvable')}</Text>
       ) : (
         <>
-          <div style={{ marginBottom: 32 }}>
+          <div style={{ marginBottom: 20 }}>
             <Text preset="h1" style={{ marginBottom: 8 }}>
               {farm.name}
             </Text>

@@ -28,7 +28,7 @@ export function RoadmapSection() {
   const versions = RELEASE_TRACK;
 
   return (
-    <Section
+    <Section compact
       index={8}
       eyebrow={t('ui.perimetre_b5d08')}
       title={t('ui.cinqVersionsUneMemeExigence')}
@@ -73,7 +73,7 @@ export function FaqSection() {
   );
 
   return (
-    <Section
+    <Section compact
       index={9}
       eyebrow={t('ui.questions')}
       title={t('home.faqTitle')}

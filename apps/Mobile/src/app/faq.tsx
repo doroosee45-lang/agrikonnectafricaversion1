@@ -41,7 +41,7 @@ export default function Faq() {
         subtitle={t('ui.lesReglesDeLaPlateformeEcrites')}
       />
 
-      <Section background={COLORS.naturalWhite} contentStyle={styles.section} bare>
+      <Section compact background={COLORS.naturalWhite} contentStyle={styles.section} bare>
         <Reveal variant="up">
           <ChipRow>
             {TOPICS.map((item) => (

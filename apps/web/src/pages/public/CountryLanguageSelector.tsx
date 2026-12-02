@@ -9,10 +9,10 @@ export default function CountryLanguageSelector() {
   const { t, locale, setLocale } = useI18n();
 
   return (
-    <Section>
+    <Section dense>
       <Text preset="overline" color={COLORS.forestGreen} style={{ marginBottom: 12 }}>{t('ui.preferences')}</Text>
       <Text preset="h1" style={{ marginBottom: 8 }}>{t('ui.langueEtPays')}</Text>
-      <Text preset="bodyMd" color={COLORS.slateGray} style={{ marginBottom: 32, maxWidth: 640 }}>{t('ui.laLangueChoisieSAppliqueA')}</Text>
+      <Text preset="bodyMd" color={COLORS.slateGray} style={{ marginBottom: 20, maxWidth: 640 }}>{t('ui.laLangueChoisieSAppliqueA')}</Text>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 20 }}>
         <Card tone="white">

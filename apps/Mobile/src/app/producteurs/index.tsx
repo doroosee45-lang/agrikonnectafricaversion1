@@ -55,7 +55,7 @@ export default function Producteurs() {
     <Screen background={COLORS.naturalWhite}>
       <AppHeader title={t('farmer.title')} subtitle={t('ui.votreDossierVosDonneesEtVos')} showNotifications />
 
-      <Section bare contentStyle={styles.section}>
+      <Section compact bare contentStyle={styles.section}>
         <AuthGate
           isAuthenticated={isAuthenticated}
           title={t('ui.espaceProducteur')}

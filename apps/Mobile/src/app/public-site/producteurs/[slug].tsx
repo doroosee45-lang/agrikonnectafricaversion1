@@ -23,7 +23,7 @@ export default function PublicSiteProducteurDetail() {
   return (
     <PublicShell active="producteurs">
       <PageHeader index="02" eyebrow={t('ui.producteur')} title={farm?.name ?? t('ui.ficheProducteur')} subtitle={t('ui.informationsPublieesParLeProducteur')} />
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         {query.isLoading ? <LoadingState count={1} height={150} /> : query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : !farm ? <Text preset="body">{t('ui.producteurIntrouvable')}</Text> : (
           <Reveal index={0} variant="up">
             <Card tone="white" style={styles.card}>

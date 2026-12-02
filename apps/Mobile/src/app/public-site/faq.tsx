@@ -21,7 +21,7 @@ export default function PublicSiteFaq() {
   return (
     <PublicShell active="faq">
       <PageHeader index="07" eyebrow="FAQ" title={t('ui.questionsFrequentes')} subtitle={t('ui.lesReglesDePreuveDeConfidentialite')} />
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         <Card tone="white">
           <Accordion items={ITEMS} />
         </Card>

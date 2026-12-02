@@ -27,7 +27,7 @@ export default function Actualites() {
         subtitle={t('ui.pasDeCommuniqueSansSubstanceVoici')}
       />
 
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         <View style={styles.list}>
           {RELEASE_TRACK.map((release, index) => (
             <Reveal key={release.tag} index={index} variant="up">

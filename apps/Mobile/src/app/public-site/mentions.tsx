@@ -11,7 +11,7 @@ export default function Mentions() {
   return (
     <PublicShell active="accueil">
       <PageHeader index={1} eyebrow={t('ui.legal')} title={t('ui.mentionsLegales')} subtitle={t('ui.ceQueCetteApplicationPublieEt')} compact />
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         <Reveal variant="up">
           <Card tone="white" style={styles.card}>
             <Text preset="h3" color={COLORS.textPrimary}>{t('ui.editeur')}</Text>

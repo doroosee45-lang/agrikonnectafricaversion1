@@ -46,7 +46,7 @@ export function TraceSection() {
   const notFound = error instanceof RequestError && error.status === 404;
 
   return (
-    <Section
+    <Section compact
       index={6}
       eyebrow={t('ui.tracabilite')}
       title={t('home.traceTitle')}
@@ -202,7 +202,7 @@ export function SoilSection() {
   const { data, isLoading, isError, error, refetch } = useSoilStats();
 
   return (
-    <Section
+    <Section compact
       index={7}
       eyebrow={t('ui.donneesDeSol')}
       title={t('ui.ceQueLeReseauSaitDes')}

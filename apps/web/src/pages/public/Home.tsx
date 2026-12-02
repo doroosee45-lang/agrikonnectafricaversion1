@@ -50,7 +50,7 @@ const SECTION_IMAGES = {
  * ──────────────────────────────────────────────────────────── */
 function EmptyBlock({ titre, description }: { titre: string; description: string }) {
   return (
-    <Section style={{ textAlign: 'center', padding: '80px 24px', backgroundColor: CREME[100] }}>
+    <Section dense style={{ textAlign: 'center', padding: 'clamp(36px, 5vw, 52px) 24px', backgroundColor: CREME[100] }}>
       <Text preset="h3" color={ENCRE[900]} style={{ marginBottom: 12 }}>
         {titre}
       </Text>
@@ -77,7 +77,7 @@ function FarmsSection() {
 
   if (isLoading) {
     return (
-      <Section style={{ padding: '64px 24px', textAlign: 'center' }}>
+      <Section dense style={{ padding: 'clamp(28px, 4vw, 44px) 24px', textAlign: 'center' }}>
         <Text preset="bodyMd" color={ENCRE[500]}>{t('ui.chargementDesExploitations')}</Text>
       </Section>
     );
@@ -103,8 +103,8 @@ function FarmsSection() {
   }
 
   return (
-    <Section>
-      <div style={{ textAlign: 'center', marginBottom: 32 }}>
+    <Section dense>
+      <div style={{ textAlign: 'center', marginBottom: 20 }}>
         <Text preset="overline" color={VERT[600]} style={{ marginBottom: 12 }}>{t('ui.exploitationsAgricoles')}</Text>
         <Text preset="h2" style={{ marginBottom: 8 }}>{t('ui.decouvrezLesProducteursDeLaPlateforme')}</Text>
         <Text preset="bodyMd" color={ENCRE[500]} style={{ maxWidth: 600, margin: '0 auto' }}>{t('ui.toutesLesExploitationsCiDessousSont')}</Text>
@@ -170,7 +170,7 @@ function SoilsSection() {
 
   if (isLoading) {
     return (
-      <Section style={{ padding: '64px 24px', textAlign: 'center' }}>
+      <Section dense style={{ padding: 'clamp(28px, 4vw, 44px) 24px', textAlign: 'center' }}>
         <Text preset="bodyMd" color={ENCRE[500]}>{t('ui.chargementDesStatistiquesDeSol')}</Text>
       </Section>
     );
@@ -196,8 +196,8 @@ function SoilsSection() {
   }
 
   return (
-    <Section style={{ backgroundColor: CREME[100] }}>
-      <div style={{ textAlign: 'center', marginBottom: 32 }}>
+    <Section dense style={{ backgroundColor: CREME[100] }}>
+      <div style={{ textAlign: 'center', marginBottom: 20 }}>
         <Text preset="overline" color={TERRE[700]} style={{ marginBottom: 12 }}>{t('ui.santeDesSols')}</Text>
         <Text preset="h2" style={{ marginBottom: 8 }}>{t('ui.statistiquesAgregeesParZone')}</Text>
         <Text preset="bodyMd" color={ENCRE[500]} style={{ maxWidth: 600, margin: '0 auto' }}>{t('ui.donneesAgregeesEtAnonymiseesAucuneExploitation')}</Text>
@@ -256,7 +256,7 @@ export default function Home() {
       />
 
       {/* 2 · Présentation / proposition de valeur */}
-      <Section className="home-intro-section">
+      <Section dense className="home-intro-section">
         <Reveal>
           <article className="home-intro-card">
             <img
@@ -284,8 +284,8 @@ export default function Home() {
       <FarmsSection />
 
       {/* 4 · Produits agricoles et productions disponibles */}
-      <Section>
-        <div style={{ textAlign: 'center', marginBottom: 32 }}>
+      <Section dense>
+        <div style={{ textAlign: 'center', marginBottom: 20 }}>
           <Text preset="overline" color={TERRE[700]} style={{ marginBottom: 12 }}>{t('ui.catalogue')}</Text>
           <Text preset="h2" style={{ marginBottom: 16 }}>{t('ui.produitsAgricolesEtProductions')}</Text>
           <Text preset="bodyMd" color={ENCRE[500]} style={{ maxWidth: 600, margin: '0 auto' }}>{t('ui.retrouvezLesCulturesEtLesProductions')}</Text>
@@ -322,8 +322,8 @@ export default function Home() {
       </Section>
 
       {/* 5 · Filières agricoles et élevage */}
-      <Section>
-        <div style={{ textAlign: 'center', marginBottom: 32 }}>
+      <Section dense>
+        <div style={{ textAlign: 'center', marginBottom: 20 }}>
           <Text preset="overline" color={TERRE[700]} style={{ marginBottom: 12 }}>{t('ui.filieres')}</Text>
           <Text preset="h2" style={{ marginBottom: 16 }}>{t('ui.filieresVegetalesEtAnimales')}</Text>
           <Text preset="bodyMd" color={ENCRE[500]} style={{ maxWidth: 600, margin: '0 auto' }}>{t('ui.deLaProductionALaCommercialisation')}</Text>
@@ -367,8 +367,8 @@ export default function Home() {
       </Section>
 
       {/* 6 · Coopératives et organisations agricoles */}
-      <Section style={{ backgroundColor: CREME[100] }}>
-        <div style={{ textAlign: 'center', marginBottom: 32 }}>
+      <Section dense style={{ backgroundColor: CREME[100] }}>
+        <div style={{ textAlign: 'center', marginBottom: 20 }}>
           <Text preset="overline" color={VERT[600]} style={{ marginBottom: 12 }}>{t('ui.cooperatives')}</Text>
           <Text preset="h2" style={{ marginBottom: 16 }}>{t('ui.cooperativesEtOrganisationsAgricoles')}</Text>
           <Text preset="bodyMd" color={ENCRE[500]} style={{ maxWidth: 600, margin: '0 auto' }}>{t('ui.rejoignezUneCooperativePourMutualiserLes')}</Text>
@@ -402,8 +402,8 @@ export default function Home() {
 
 
       {/* 8 · Opportunités de marché et mise en relation */}
-      <Section>
-        <div style={{ textAlign: 'center', marginBottom: 32 }}>
+      <Section dense>
+        <div style={{ textAlign: 'center', marginBottom: 20 }}>
           <Text preset="overline" color={TERRE[700]} style={{ marginBottom: 12 }}>{t('ui.marches')}</Text>
           <Text preset="h2" style={{ marginBottom: 16 }}>{t('ui.opportunitesDeMarche')}</Text>
           <Text preset="bodyMd" color={ENCRE[500]} style={{ maxWidth: 600, margin: '0 auto' }}>{t('ui.publiezVosAnnoncesDeVenteRecevez')}</Text>
@@ -447,8 +447,8 @@ export default function Home() {
       </Section>
 
       {/* 9 · Investisseurs, partenaires et coopération */}
-      <Section style={{ backgroundColor: CREME[100] }}>
-        <div style={{ textAlign: 'center', marginBottom: 32 }}>
+      <Section dense style={{ backgroundColor: CREME[100] }}>
+        <div style={{ textAlign: 'center', marginBottom: 20 }}>
           <Text preset="overline" color={VERT[600]} style={{ marginBottom: 12 }}>{t('ui.investissement')}</Text>
           <Text preset="h2" style={{ marginBottom: 16 }}>{t('ui.investisseursPartenairesEtCooperation')}</Text>
           <Text preset="bodyMd" color={ENCRE[500]} style={{ maxWidth: 600, margin: '0 auto' }}>{t('ui.deposezUnProjetAgricoleTrouvezDes')}</Text>
@@ -464,8 +464,8 @@ export default function Home() {
       <BlogNewsSection />
 
       {/* 11 · Services et fonctionnalités de la plateforme */}
-      <Section id="services">
-        <div style={{ textAlign: 'center', marginBottom: 32 }}>
+      <Section dense id="services">
+        <div style={{ textAlign: 'center', marginBottom: 20 }}>
           <Text preset="overline" color={VERT[600]} style={{ marginBottom: 12 }}>{t('ui.services')}</Text>
           <Text preset="h2" style={{ marginBottom: 16 }}>{t('ui.unePlateformeCompletePourLAgriculture')}</Text>
           <Text preset="bodyMd" color={ENCRE[500]} style={{ maxWidth: 600, margin: '0 auto' }}>{t('ui.deLaParcelleAuMarcheEn')}</Text>
@@ -512,8 +512,8 @@ export default function Home() {
       <SoilsSection />
 
       {/* 13 · Traçabilité des lots */}
-      <Section>
-        <div style={{ textAlign: 'center', marginBottom: 32 }}>
+      <Section dense>
+        <div style={{ textAlign: 'center', marginBottom: 20 }}>
           <Text preset="overline" color={TERRE[700]} style={{ marginBottom: 12 }}>{t('ui.tracabilite')}</Text>
           <Text preset="h2" style={{ marginBottom: 16 }}>{t('ui.tracabiliteDeLaParcelleAuMarche')}</Text>
           <Text preset="bodyMd" color={ENCRE[500]} style={{ maxWidth: 600, margin: '0 auto' }}>{t('ui.chaqueLotRecoitUnQrCode')}</Text>
@@ -526,7 +526,7 @@ export default function Home() {
       </Section>
 
       {/* 14 · Appel à l’action destiné aux producteurs */}
-      <Section style={{ backgroundColor: VERT[800], color: COLORS.pureWhite, textAlign: 'center', padding: '80px 24px' }}>
+      <Section dense style={{ backgroundColor: VERT[800], color: COLORS.pureWhite, textAlign: 'center', padding: 'clamp(36px, 5vw, 52px) 24px' }}>
         <Text preset="overline" color={COLORS.goldSurface} style={{ marginBottom: 12, textTransform: 'uppercase', letterSpacing: '0.1em' }}>{t('ui.producteurs')}</Text>
         <Text preset="h2" style={{ marginBottom: 16, color: COLORS.pureWhite }}>{t('ui.rejoignezAgrikonnectEnTantQueProducteur')}</Text>
         <Text preset="bodyLg" color="rgba(255,255,255,0.9)" style={{ maxWidth: 600, margin: '0 auto 32px', lineHeight: 1.7 }}>{t('ui.creezVotreComptePubliezVosExploitations')}</Text>
@@ -536,7 +536,7 @@ export default function Home() {
       </Section>
 
       {/* 15 · Appel à l’action partenaires + accès utilisateurs */}
-      <Section style={{ backgroundColor: CREME[100], textAlign: 'center', padding: '64px 24px' }}>
+      <Section dense style={{ backgroundColor: CREME[100], textAlign: 'center', padding: 'clamp(28px, 4vw, 44px) 24px' }}>
         <Text preset="overline" color={TERRE[700]} style={{ marginBottom: 12, textTransform: 'uppercase', letterSpacing: '0.1em' }}>{t('ui.partenairesEtInvestisseurs')}</Text>
         <Text preset="h2" style={{ marginBottom: 16 }}>{t('ui.investissezDansLAgricultureAfricaine')}</Text>
         <Text preset="bodyMd" color={ENCRE[500]} style={{ maxWidth: 600, margin: '0 auto 32px' }}>{t('ui.deposezUnProjetSuivezSonAvancement')}</Text>
@@ -545,7 +545,7 @@ export default function Home() {
             <Button label={t('ui.creerUnCompte')} variant="primary" size="lg" />
           </Link>
         </div>
-        <div style={{ marginTop: 32, fontSize: 12, color: ENCRE[500] }}>{t('ui.agrikonnectAfricaTracabiliteAgricoleMarchesEt')}</div>
+        <div style={{ marginTop: 20, fontSize: 12, color: ENCRE[500] }}>{t('ui.agrikonnectAfricaTracabiliteAgricoleMarchesEt')}</div>
       </Section>
     </div>
   );

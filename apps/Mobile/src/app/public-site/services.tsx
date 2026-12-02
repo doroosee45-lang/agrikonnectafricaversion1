@@ -22,7 +22,7 @@ export default function PublicSiteServices() {
   return (
     <PublicShell active="services">
       <PageHeader index="04" eyebrow={t('ui.services')} title={t('ui.ceQueLaPlateformeFait')} subtitle={t('ui.chaqueServiceEstRattacheAuxExigences')} />
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         <View style={styles.list}>
           {PLATFORM_SERVICES.map((service, index) => (
             <Reveal key={service.id} index={index} variant="up">

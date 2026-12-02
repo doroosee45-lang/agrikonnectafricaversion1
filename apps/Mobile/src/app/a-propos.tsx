@@ -67,7 +67,7 @@ export default function APropos() {
         subtitle={t('ui.agrikonnectAfricaRelieProducteursCooperativesAch')}
       />
 
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         <Reveal variant="up">
           <Card tone="white" style={styles.mission}>
             <Text preset="overline" color={COLORS.livingGreen}>{t('ui.notreConviction_16469')}</Text>
@@ -97,7 +97,7 @@ export default function APropos() {
 
       <StatsBand stats={stats} />
 
-      <Section
+      <Section compact
         index={2}
         eyebrow={t('ui.perimetre_b5d08')}
         title={t('ui.ceQueLaPlateformeCouvre')}
@@ -125,7 +125,7 @@ export default function APropos() {
         </View>
       </Section>
 
-      <Section
+      <Section compact
         index={3}
         eyebrow={t('ui.gouvernance')}
         title={t('ui.quiPeutFaireQuoi')}

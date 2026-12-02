@@ -82,7 +82,7 @@ export default function Contact() {
         subtitle={t('ui.leMessageEstTransmisAuProducteur')}
       />
 
-      <Section background={COLORS.naturalWhite} bare contentStyle={styles.section}>
+      <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         <View style={[styles.layout, wide ? styles.layoutWide : null]}>
           <Reveal variant="left" style={styles.formColumn}>
             <Card tone="white" style={styles.form}>

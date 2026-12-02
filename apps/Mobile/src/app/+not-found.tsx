@@ -13,7 +13,7 @@ export default function NotFound() {
 
   return (
     <PublicShell active="accueil">
-      <Section contentStyle={styles.section}>
+      <Section compact contentStyle={styles.section}>
         <Reveal variant="scale">
           <Card tone="white" style={styles.card}>
             <Text preset="overline" color={COLORS.gold}>{t('ui.erreur404')}</Text>

@@ -53,10 +53,10 @@ export default function PublicLegal() {
   const section = SECTIONS.find((item) => item.key === active) ?? SECTIONS[0];
 
   return (
-    <Section>
+    <Section dense>
       <Text preset="overline" color={COLORS.forestGreen} style={{ marginBottom: 12 }}>{t('ui.legal')}</Text>
       <Text preset="h1" style={{ marginBottom: 8 }}>{t('ui.informationsLegales')}</Text>
-      <Text preset="bodyMd" color={COLORS.slateGray} style={{ marginBottom: 32, maxWidth: 640 }}>{t('ui.mentionsLegalesConfidentialiteConditionsDUtilisa')}</Text>
+      <Text preset="bodyMd" color={COLORS.slateGray} style={{ marginBottom: 20, maxWidth: 640 }}>{t('ui.mentionsLegalesConfidentialiteConditionsDUtilisa')}</Text>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 24 }}>
         {SECTIONS.map((item) => (

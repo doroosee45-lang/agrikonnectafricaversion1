@@ -19,7 +19,7 @@ export default function PublicBlogPostPage() {
   });
 
   return (
-    <Section style={{ maxWidth: 960, margin: '0 auto', padding: '48px 24px 80px' }}>
+    <Section dense style={{ maxWidth: 960, margin: '0 auto', padding: 'clamp(24px, 4vw, 36px) 24px 80px' }}>
       <Link to="/" style={{ display: 'inline-block', marginBottom: 24, color: COLORS.forestGreen }}>{t('ui.retourALAccueil_5e2c7')}</Link>
       {post.isLoading ? <LoadingState count={2} height={180} /> : null}
       {post.isError ? <ErrorState error={post.error} onRetry={() => void post.refetch()} showRequestId /> : null}

@@ -15,8 +15,8 @@ export function BlogNewsSection() {
     staleTime: 60_000,
   });
   return (
-    <Section>
-      <div style={{ textAlign: 'center', marginBottom: 32 }}>
+    <Section dense>
+      <div style={{ textAlign: 'center', marginBottom: 20 }}>
         <Text preset="overline" color={COLORS.forestGreen} style={{ marginBottom: 12 }}>{t('ui.ressources')}</Text>
         <Text preset="h2" style={{ marginBottom: 16 }}>{t('ui.actualitesEtConseilsAgricoles')}</Text>
         <Text preset="bodyMd" color={COLORS.slateGray} style={{ maxWidth: 600, margin: '0 auto' }}>{t('ui.retrouvezLesArticlesAgricolesPubliesPar')}</Text>
@@ -43,7 +43,7 @@ export function BlogNewsSection() {
           ))}
         </div>
       ) : null}
-      <div style={{ display: 'flex', justifyContent: 'center', marginTop: 32 }}>
+      <div style={{ display: 'flex', justifyContent: 'center', marginTop: 20 }}>
         <Link className="service-open-button" to="/public/blog">{t('ui.voirTousNosArticles')}</Link>
       </div>
     </Section>
