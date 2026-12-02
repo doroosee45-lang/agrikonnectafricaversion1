@@ -2688,4 +2688,17 @@ export const uiEn: UiDictionary = {
   indicateursDeCouverture: 'Coverage indicators',
   parcellesVisibles: 'Visible plots',
   partageDesDonneesMembres: 'Member data sharing',
+  // Actualités publiques (finition V1, 2026-12-02) — mêmes clés Web et Mobile.
+  actuLireLActualite: 'Read the news',
+  actuVoirToutesLesActualites: 'See all news',
+  actuHeroTitre: 'AgriKonnect Africa News & Publications',
+  actuHeroSousTitre: 'All news published by the AgriKonnect Africa team, from the most recent to the oldest.',
+  actuRetourALAccueil: '← Back to home',
+  actuRetourAuxActualites: '← Back to news',
+  actuRubrique: 'News',
+  actuPublieeLe: 'Published on',
+  actuIntrouvable: 'News not found',
+  actuIntrouvableDetail: 'This news item does not exist or is no longer published.',
+  aucunArticlePubliePourLeMoment: 'No article published yet. Come back soon for our agricultural news and advice.',
+  retrouvezLesArticlesAgricolesPubliesPar: 'Find the agricultural articles published by the AGRIKONNECT team.',
 };

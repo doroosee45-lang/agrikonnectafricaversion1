@@ -9,6 +9,7 @@ import { COLORS } from '@/theme/colors';
 import { CREME, ENCRE, VERT } from '@/theme/agrikonnect';
 import { RADIUS, SPACING } from '@/theme/space';
 import { useI18n, tr } from '@/i18n';
+import { SectionActualitesAccueil } from '@/components/public-site/actualites/Actualites';
 
 /**
  * Sections de l'accueil mobile — miroir exact du site web
@@ -381,60 +382,13 @@ export function InvestmentSection() {
 /* ────────────────────────────────────────────────────────────
  * 10 · Actualités, conseils et ressources agricoles.
  * ──────────────────────────────────────────────────────────── */
-const RESOURCES: { titre: string; description: string; image: number }[] = [
-  {
-    get titre() { return tr('ui.calendriersCulturales'); },
-    get description() { return tr('ui.periodesDeSemisDEntretienEt_c335e'); },
-    image: SECTION_IMAGES.training,
-  },
-  {
-    get titre() { return tr('ui.conseilsDeRotation'); },
-    get description() { return tr('ui.preservezLaFertiliteDeVosSols'); },
-    image: SECTION_IMAGES.soil,
-  },
-  {
-    get titre() { return tr('ui.alertesClimatiques'); },
-    get description() { return tr('ui.soyezInformeDesConditionsMeteorologiquesQui'); },
-    image: HERO_IMAGES.terresAeriennes,
-  },
-  {
-    get titre() { return tr('ui.bonnesPratiques'); },
-    get description() { return tr('ui.guidesTechniquesPourChaqueFiliereAgricole'); },
-    image: HERO_IMAGES.solAnalyse,
-  },
-];
-
+/**
+ * Les 3 actualités publiées les plus récentes (API `/public/blog-posts`),
+ * carte identique à la liste, + « Voir toutes les actualités » — parité Web
+ * `BlogNewsSection`.
+ */
 export function ResourcesSection() {
-  const { t } = useI18n();
-  const columns = useGridColumns();
-
-  return (
-    <Section compact
-      centered
-      eyebrow={t('ui.ressources')}
-      title={t('ui.actualitesEtConseilsAgricoles')}
-      subtitle={t('ui.calendriersCulturalesConseilsDeRotationAlertes')}
-    >
-      <View style={styles.grid}>
-        {RESOURCES.map((ressource, index) => (
-          <Reveal
-            key={ressource.titre}
-            index={index % columns}
-            variant="up"
-            style={[styles.cell, { width: `${100 / columns}%` }]}
-          >
-            <MediaCard
-              image={ressource.image}
-              title={ressource.titre}
-              body={ressource.description}
-              ctaLabel={t('ui.lire')}
-              onPress={() => router.push('/auth/register' as never)}
-            />
-          </Reveal>
-        ))}
-      </View>
-    </Section>
-  );
+  return <SectionActualitesAccueil base="/actualites" />;
 }
 
 /* ────────────────────────────────────────────────────────────

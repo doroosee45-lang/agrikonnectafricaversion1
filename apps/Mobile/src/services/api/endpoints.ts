@@ -9,6 +9,8 @@ import {
   type ApiKeyItem,
   type ApiUsageResult,
   type AccountExport,
+  type BlogPost,
+  type BlogPostSummary,
   type Certification,
   type Conversation,
   type ConversationListResult,
@@ -155,6 +157,12 @@ import {
 // ─── Public (aucune authentification) ─────────────────────────
 
 export const publicApi = {
+  /** Actualités publiées (même contrat que le Web) : anonymes, les plus récentes en tête. */
+  blogPosts: (params: PageQuery & { includeContent?: boolean } = {}) =>
+    api.get<BlogPostSummary[]>('/public/blog-posts', { params: cleanQuery(params), anonymous: true }),
+  blogPost: (slug: string) =>
+    api.get<BlogPost>(`/public/blog-posts/${encodeURIComponent(slug)}`, { anonymous: true }),
+
   /** MAP-01→04 — carte par emprise, positions approximatives. */
   map: (params: { bbox?: string; countryCode?: string; province?: string; cropId?: string; locale?: string; limit?: number } = {}) =>
     api.get<MapResult>('/public/map', { params: cleanQuery(params), anonymous: true }),

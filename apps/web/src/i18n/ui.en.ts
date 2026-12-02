@@ -2612,4 +2612,15 @@ export const uiEn: UiDictionary = {
   zonesAgricolesObserveesDepuisLeCiel: 'Agricultural areas seen from the sky',
   zonesDeGestion: 'Management zones',
   zonesIntraParcellairesCalculeesParLe: 'In-plot zones calculated by the engine. Earlier versions are archived, never overwritten.',
+  // Actualités publiques (finition V1, 2026-12-02) — mêmes clés Web et Mobile.
+  actuLireLActualite: 'Read the news',
+  actuVoirToutesLesActualites: 'See all news',
+  actuHeroTitre: 'AgriKonnect Africa News & Publications',
+  actuHeroSousTitre: 'All news published by the AgriKonnect Africa team, from the most recent to the oldest.',
+  actuRetourALAccueil: '← Back to home',
+  actuRetourAuxActualites: '← Back to news',
+  actuRubrique: 'News',
+  actuPublieeLe: 'Published on',
+  actuIntrouvable: 'News not found',
+  actuIntrouvableDetail: 'This news item does not exist or is no longer published.',
 };

@@ -88,9 +88,17 @@ const EXPLOITATIONS_PUBLIQUES = [
     },
   },
 ];
+/*
+ * Actualités pilotes : dates de publication FIXES et échelonnées (passées),
+ * pour que l'accueil affiche les 3 plus récentes et la liste les 4 dans
+ * l'ordre `publishedAt` décroissant. `blog.createPost` date la publication
+ * à « maintenant » : le seed aligne ensuite `publishedAt` sur la date prévue
+ * (idempotent, tracé dans l'audit).
+ */
 const ACTUALITES = [
   {
     slug: 'lancement-plateforme-agrikonnect-africa-rdc',
+    publishedAt: '2026-11-10T09:00:00.000Z',
     title: 'Lancement de la plateforme numérique AgriKonnect Africa en RDC',
     summary: 'La V1 d’AgriKonnect Africa ouvre aux producteurs, coopératives et entreprises agricoles congolais un espace sécurisé pour gérer exploitations, parcelles et récoltes.',
     imageUrl: `${IMAGES_SITE}/champs-manioc-DmgCoWr-.jpg`,
@@ -103,6 +111,7 @@ const ACTUALITES = [
   },
   {
     slug: 'itineraires-techniques-manioc-mais-grand-bandundu',
+    publishedAt: '2026-11-17T09:00:00.000Z',
     title: 'Bonnes pratiques d’itinéraires techniques pour le manioc et le maïs dans le Grand Bandundu',
     summary: 'Préparation du sol, choix des boutures et des semences, calendrier et suivi : les repères à consigner parcelle par parcelle pour piloter manioc et maïs.',
     imageUrl: `${IMAGES_SITE}/mais-DHO4VfMh.jpg`,
@@ -117,6 +126,7 @@ const ACTUALITES = [
   },
   {
     slug: 'tracabilite-parcelles-structuration-cooperatives',
+    publishedAt: '2026-11-24T09:00:00.000Z',
     title: 'Traçabilité des parcelles et structuration des coopératives agricoles',
     summary: 'Codes de parcelle PLT, codes de lot LOT et adhésions avec consentement : comment la V1 prépare la traçabilité et la vente groupée des coopératives.',
     imageUrl: `${IMAGES_SITE}/cooperative-BI1O2xkS.jpg`,
@@ -125,6 +135,19 @@ const ACTUALITES = [
       'Pour les coopératives, la V1 organise l’adhésion des membres : invitation, import d’une liste de membres, et consentement explicite de chaque membre sur les données qu’il accepte de partager (profil, parcelles, récoltes).',
       'La coopérative dispose ainsi d’une vue consolidée de la production de ses membres, limitée à ce que chacun a autorisé.',
       'Ces fondations préparent les services des versions suivantes, comme les offres groupées sur le marché agricole et la traçabilité certifiée des lots.',
+    ].join('\n\n'),
+  },
+  {
+    slug: 'annuaire-carte-exploitations-publiques',
+    publishedAt: '2026-12-01T09:00:00.000Z',
+    title: 'Annuaire et carte des exploitations publiques : rendre visibles les producteurs congolais',
+    summary: 'Les exploitations qui choisissent de publier leur profil apparaissent sur la carte et dans l’annuaire public d’AgriKonnect Africa, sans exposer de donnée personnelle.',
+    imageUrl: `${IMAGES_SITE}/carte-parcelle-CXYx0PM-.jpg`,
+    content: [
+      'Sur AgriKonnect Africa, la publication d’une exploitation est un choix de son responsable : rien n’est rendu public par défaut.',
+      'Une fois publiée, l’exploitation dispose d’une page publique (nom, localisation, superficie, cultures, description) et apparaît sur la carte et dans l’annuaire. Les coordonnées personnelles du producteur et le détail de ses parcelles restent privés.',
+      'Cette visibilité aide les acheteurs, les coopératives et les partenaires à identifier les zones de production, par exemple le manioc et le maïs du Kwilu ou de la périphérie de Kinshasa.',
+      'Le responsable peut retirer la publication à tout moment depuis son espace : la page publique cesse alors d’être accessible.',
     ].join('\n\n'),
   },
 ];
@@ -238,7 +261,8 @@ for (const e of EXPLOITATIONS_PUBLIQUES) {
 for (const a of ACTUALITES) {
   const post = await prisma.blogPost.findUnique({ where: { slug: a.slug } });
   const etat = !post ? 'à créer et publier' : post.status === 'PUBLISHED' ? 'présente et publiée' : 'présente, à publier';
-  console.log(`  actualité     ${a.slug.padEnd(52)} ${etat}`);
+  const aDater = post?.publishedAt && post.publishedAt.toISOString() !== a.publishedAt ? ' (date à aligner)' : '';
+  console.log(`  actualité     ${a.slug.padEnd(52)} ${etat}${aDater}`);
 }
 
 if (!APPLIQUER) {
@@ -421,15 +445,29 @@ for (const e of EXPLOITATIONS_PUBLIQUES) {
 const auteur = comptes.superadmin;
 const reqAuteur = reqDe(auteur.id, auteur.organizationId);
 for (const a of ACTUALITES) {
+  const { publishedAt, ...champs } = a;
   const post = await prisma.blogPost.findUnique({ where: { slug: a.slug } });
   if (!post) {
-    await blog.createPost({ ...a, authorName: 'Équipe AgriKonnect Africa', status: 'PUBLISHED' }, reqAuteur);
+    await blog.createPost({ ...champs, authorName: 'Équipe AgriKonnect Africa', status: 'PUBLISHED' }, reqAuteur);
     contenuPublic.push(`✓ actualité publiée    ${a.slug}`);
   } else if (post.status !== 'PUBLISHED') {
     await blog.updatePost(post.id, { status: 'PUBLISHED' }, reqAuteur);
     contenuPublic.push(`✓ actualité republiée  ${a.slug}`);
   } else {
     contenuPublic.push(`• actualité présente   ${a.slug}`);
+  }
+  // Date de publication prévue (échelonnement) : alignée seulement si elle diffère.
+  const publiee = await prisma.blogPost.findUnique({ where: { slug: a.slug }, select: { id: true, publishedAt: true } });
+  if (publiee && publiee.publishedAt?.toISOString() !== publishedAt) {
+    await prisma.blogPost.update({ where: { id: publiee.id }, data: { publishedAt: new Date(publishedAt) } });
+    await audit({
+      action: 'recette.v1.actualite_datee',
+      resource: 'blog_posts',
+      resourceId: publiee.id,
+      oldValue: { publishedAt: publiee.publishedAt },
+      newValue: { publishedAt, outil: 'seed-v1-pilote-rdc' },
+    });
+    contenuPublic.push(`✓ actualité datée      ${a.slug} → ${publishedAt.slice(0, 10)}`);
   }
 }
 

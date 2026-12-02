@@ -2610,4 +2610,15 @@ export const uiFr = {
   zonesAgricolesObserveesDepuisLeCiel: 'Zones agricoles observées depuis le ciel',
   zonesDeGestion: 'Zones de gestion',
   zonesIntraParcellairesCalculeesParLe: 'Zones intra-parcellaires calculées par le moteur. Les versions antérieures sont archivées, jamais écrasées.',
+  // Actualités publiques (finition V1, 2026-12-02) — mêmes clés Web et Mobile.
+  actuLireLActualite: 'Lire l’actualité',
+  actuVoirToutesLesActualites: 'Voir toutes les actualités',
+  actuHeroTitre: 'Actualités & Publications AgriKonnect Africa',
+  actuHeroSousTitre: 'Toutes les actualités publiées par l’équipe AgriKonnect Africa, des plus récentes aux plus anciennes.',
+  actuRetourALAccueil: '← Retour à l’accueil',
+  actuRetourAuxActualites: '← Retour aux actualités',
+  actuRubrique: 'Actualité',
+  actuPublieeLe: 'Publiée le',
+  actuIntrouvable: 'Actualité introuvable',
+  actuIntrouvableDetail: 'Cette actualité n’existe pas ou n’est plus publiée.',
 };

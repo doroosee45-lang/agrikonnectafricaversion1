@@ -2686,4 +2686,17 @@ export const uiFr = {
   indicateursDeCouverture: 'Indicateurs de couverture',
   parcellesVisibles: 'Parcelles visibles',
   partageDesDonneesMembres: 'Partage des données membres',
+  // Actualités publiques (finition V1, 2026-12-02) — mêmes clés Web et Mobile.
+  actuLireLActualite: 'Lire l’actualité',
+  actuVoirToutesLesActualites: 'Voir toutes les actualités',
+  actuHeroTitre: 'Actualités & Publications AgriKonnect Africa',
+  actuHeroSousTitre: 'Toutes les actualités publiées par l’équipe AgriKonnect Africa, des plus récentes aux plus anciennes.',
+  actuRetourALAccueil: '← Retour à l’accueil',
+  actuRetourAuxActualites: '← Retour aux actualités',
+  actuRubrique: 'Actualité',
+  actuPublieeLe: 'Publiée le',
+  actuIntrouvable: 'Actualité introuvable',
+  actuIntrouvableDetail: 'Cette actualité n’existe pas ou n’est plus publiée.',
+  aucunArticlePubliePourLeMoment: 'Aucun article publié pour le moment. Revenez bientôt pour découvrir nos actualités et conseils agricoles.',
+  retrouvezLesArticlesAgricolesPubliesPar: 'Retrouvez les articles agricoles publiés par l’équipe AGRIKONNECT.',
 };
