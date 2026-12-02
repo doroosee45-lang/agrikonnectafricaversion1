@@ -1,3 +1,6 @@
+// Supervision des erreurs : DOIT rester le premier import (avant Express).
+import './instrument.js';
+import * as Sentry from '@sentry/node';
 import { avertissementDemarrage } from "./modules/calls/callsConfig.js";
 import { createApp } from './app.js';
 import { attachRealtime } from './realtime/index.js';
@@ -117,6 +120,8 @@ const shutdown = async (signal) => {
   server.close(async () => {
     try {
       await prisma.$disconnect();
+      // Envoie les erreurs encore en file avant de quitter (sans effet si Sentry est inactif).
+      await Sentry.close(2000).catch(() => {});
       logger.info('Connexions fermées. Bye 👋');
       process.exit(0);
     } catch (error) {

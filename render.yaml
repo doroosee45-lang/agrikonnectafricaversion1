@@ -103,6 +103,11 @@ services:
       # Chiffrement des réglages sensibles ; vide = repli sur SUPABASE_SERVICE_ROLE_KEY.
       - key: SETTINGS_SECRET_KEY
         sync: false
+      # Supervision des erreurs (Sentry) — facultatif : vide = désactivé.
+      - key: SENTRY_DSN
+        sync: false
+      - key: SENTRY_ENVIRONMENT
+        value: production
       # console | twilio | africastalking | webhook — et console | resend | sendgrid | webhook.
       - key: SMS_PROVIDER
         sync: false
@@ -131,6 +136,9 @@ services:
       # Repasser les DEUX à "true" ensemble.
       - key: VITE_REALTIME_ENABLED
         value: "false"
+      # Supervision des erreurs (Sentry « React ») — lue AU BUILD ; vide = désactivé.
+      - key: VITE_SENTRY_DSN
+        sync: false
     routes:
       # Application monopage : toute route inconnue sert index.html.
       - type: rewrite

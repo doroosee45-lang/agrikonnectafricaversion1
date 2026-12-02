@@ -12,6 +12,7 @@
     "verify": "npm run typecheck && npm run build"
   },
   "dependencies": {
+    "@sentry/react": "^11.23.0",
     "@tanstack/react-query": "^5.104.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^6.9.1",

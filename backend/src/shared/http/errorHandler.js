@@ -175,6 +175,12 @@ const normalize = (err, locale) => {
   return ApiError.internal();
 };
 
+/**
+ * Classification exportée (sans changement de comportement) : la supervision
+ * (Sentry) l'utilise pour ne signaler QUE ce que l'API renvoie en 5xx.
+ */
+export const normaliserErreur = normalize;
+
 /** Middleware d'erreur final — doit être déclaré en dernier. */
 // eslint-disable-next-line no-unused-vars
 export const errorHandler = (err, req, res, _next) => {

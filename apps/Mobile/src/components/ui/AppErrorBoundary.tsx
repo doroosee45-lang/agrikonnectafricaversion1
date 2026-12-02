@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { COLORS } from '@/theme/colors';
+import { signalerErreur } from '@/lib/sentry';
 import { tr } from '@/i18n';
 
 type AppErrorBoundaryProps = { children: ReactNode };
@@ -17,6 +18,8 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
     console.error('Mobile app render failure:', error, errorInfo);
+    // Erreur interceptée ici : elle n'atteindrait jamais Sentry sans ce signalement (sans effet si Sentry est inactif).
+    signalerErreur(error, { componentStack: errorInfo.componentStack });
   }
 
   private retry = (): void => {

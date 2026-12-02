@@ -7,7 +7,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
+import * as Sentry from '@sentry/react-native';
 
+import { initialiserSentry } from '@/lib/sentry';
 import { AppErrorBoundary } from '@/components/ui/AppErrorBoundary';
 import { useI18nStore } from '@/i18n';
 import { getUserInitialRoute } from '@/lib/redirects';
@@ -22,6 +24,9 @@ import { useLocaleSync } from '@/hooks/useLocaleSync';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { CallOverlay } from '@/features/calls/CallOverlay';
 import { RolePersistentNav } from '@/components/app/RolePersistentNav';
+
+// Supervision des erreurs : active seulement si EXPO_PUBLIC_SENTRY_DSN est fournie au build.
+initialiserSentry();
 
 // L'écran de démarrage reste affiché jusqu'à ce que les polices soient prêtes :
 // sans cela le premier rendu s'affiche en police système puis saute.
@@ -39,7 +44,7 @@ void SplashScreen.preventAutoHideAsync();
  * La protection de route vit ici : tant que la session n'est pas résolue, on
  * n'empile aucun écran métier (évite un flash d'écran « connexion »).
  */
-export default function RootLayout() {
+function RootLayout() {
   const fontsLoaded = useAppFonts();
   const hydrateLocale = useI18nStore((state) => state.hydrate);
   const localeHydrated = useI18nStore((state) => state.hydrated);
@@ -186,3 +191,6 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   boot: { flex: 1, backgroundColor: DARK.bg },
 });
+
+// Sentry.wrap : sans effet tant que Sentry n'est pas initialisé (aucun DSN).
+export default Sentry.wrap(RootLayout);

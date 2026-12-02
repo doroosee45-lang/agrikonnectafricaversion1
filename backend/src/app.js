@@ -28,7 +28,10 @@ import { requestId } from './shared/http/requestId.js';
 import { globalLimiter } from './middleware/rateLimit.js';
 import { rejectOperators } from './middleware/validate.js';
 import { notFound } from './shared/http/notFound.js';
-import { errorHandler } from './shared/http/errorHandler.js';
+import * as Sentry from '@sentry/node';
+import { errorHandler, normaliserErreur } from './shared/http/errorHandler.js';
+import { doitSignaler } from './shared/observability/sentryScrub.js';
+import { middlewareErreurSentry } from './shared/observability/sentryExpress.js';
 import { ApiError } from './shared/errors/ApiError.js';
 import { localeMiddleware } from './shared/i18n/index.js';
 
@@ -165,6 +168,15 @@ export const createApp = () => {
 
   // ─── 404 & erreurs ──────────────────────────────────────────
   app.use(notFound);
+  /*
+   * Supervision (Sentry), juste avant notre gestionnaire d'erreurs : seulement
+   * si Sentry est initialisé (`src/instrument.js`, `SENTRY_DSN`), et seulement
+   * pour les erreurs que l'API renvoie en 5xx — jamais 400, 401, 403, 404, 409,
+   * 422 ni 429. Même classification que la réponse HTTP (`normaliserErreur`).
+   */
+  if (Sentry.isInitialized()) {
+    app.use(middlewareErreurSentry((erreur) => doitSignaler(erreur, normaliserErreur)));
+  }
   app.use(errorHandler);
 
   return app;

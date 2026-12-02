@@ -145,6 +145,19 @@ const schema = z.object({
   APNS_BUNDLE_ID: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
   /** `sandbox` (builds de développement) ou `production` (TestFlight / App Store). */
   APNS_ENVIRONMENT: z.enum(['sandbox', 'production']).default('sandbox'),
+  /**
+   * D13-F2 — clé de chiffrement des paramètres secrets (obligatoire en
+   * production, contrôlée par `settingsKey.js`). Déclarée ici pour être
+   * validée et connue de `check:env`.
+   */
+  SETTINGS_SECRET_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+  /**
+   * Supervision des erreurs (Sentry) — FACULTATIVE. Sans `SENTRY_DSN`, Sentry
+   * n'est pas initialisé : aucun appel réseau (tests, développement local).
+   * La lecture effective se fait dans `src/instrument.js`, chargé en premier.
+   */
+  SENTRY_DSN: z.preprocess(emptyToUndefined, z.string().url('SENTRY_DSN doit être une URL').optional()),
+  SENTRY_ENVIRONMENT: z.preprocess(emptyToUndefined, z.string().trim().min(1).max(64).optional()),
   PUBLIC_WEB_URL: z.string().default('http://localhost:5173'),
 
   // Intégrations (non bloquantes en dev : providers "console" par défaut)

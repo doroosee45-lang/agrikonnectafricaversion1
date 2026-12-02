@@ -30,6 +30,7 @@ export const TESTS_UNITAIRES_V1 = [
   'tests/authShortcut.test.mjs',
   'tests/authRateLimitV1.test.mjs',
   'tests/settingsKeyV1.test.mjs',
+  'tests/sentryV1.test.mjs',
   'tests/mfaBackupCodes.test.mjs',
   'tests/mfaSecretExposure.test.mjs',
   'tests/phoneE164Alignment.test.mjs',
@@ -99,13 +100,14 @@ if (estModulePrincipal) {
   const unitaires = lancer(
     'V1 — tests unitaires et d’intégration (base réelle inaccessible)',
     TESTS_UNITAIRES_V1,
-    { DATABASE_URL: BASE_ISOLEE, DIRECT_URL: BASE_ISOLEE, JOBS_ENABLED: 'true' },
+    // SENTRY_DSN vide : aucune supervision, aucun appel réseau pendant les tests.
+    { DATABASE_URL: BASE_ISOLEE, DIRECT_URL: BASE_ISOLEE, JOBS_ENABLED: 'true', SENTRY_DSN: '' },
     ['--test-concurrency=2', '--test-timeout=240000'],
   );
   const e2e = lancer(
     'V1 — parcours de bout en bout (PostgreSQL embarqué)',
     TESTS_E2E_V1,
-    {},
+    { SENTRY_DSN: '' },
     ['--test-concurrency=1', '--test-timeout=400000'],
   );
 

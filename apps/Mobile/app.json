@@ -70,7 +70,8 @@
         {
           "locationWhenInUsePermission": "La localisation sert à partager votre position et à délimiter vos parcelles."
         }
-      ]
+      ],
+      "@sentry/react-native"
     ],
     "extra": {
       "apiBaseUrl": "http://localhost:4000/api/v1",
