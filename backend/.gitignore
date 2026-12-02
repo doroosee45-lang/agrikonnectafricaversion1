@@ -17,3 +17,20 @@ storage/
 
 # Clé de compte de service Firebase Admin : SECRET, jamais versionnée.
 *firebase-adminsdk*.json
+
+# D13-F3 (arbitrage du 2026-12-02) : scripts ponctuels de diagnostic, de
+# réparation et notes de travail, conservés en local mais hors du suivi Git
+# (bootstrap-super-admin.sql contenait une adresse e-mail en clair).
+/bootstrap-super-admin.sql
+/check-super-admin.mjs
+/complement-indexes.sql
+/debug-delta.mjs
+/delta-baseline.sql
+/fix-baseline.mjs
+/fix-e2e-residus.mjs
+/fix-m2-tests.mjs
+/fix-schema-doublon.mjs
+/har.md
+/mess.md
+/test-baseline-sandbox.mjs
+/test-doublon-sandbox.mjs

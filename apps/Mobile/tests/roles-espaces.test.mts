@@ -94,7 +94,18 @@ describe('espace membre (TRANSPORTER, BUYER et rôles sans espace métier V1)', 
       const perms = permissionsDe(role);
       assert.equal(getUserInitialRoute({ user: utilisateur(role), permissions: perms }).route, '/espace');
       assert.equal(getUserProfileRoute([role]), '/profil');
-      assert.deepEqual(routesMenu('app', perms, [role]), ['/espace', '/profil', '/messages', '/notifications']);
+      // D8 (arbitrage du 2026-12-02) : Messages et Appels seulement pour les rôles qui détiennent
+      // messages.read / calls.join côté serveur — jamais un lien menant à 403.
+      const avecCommunication = ['BUYER', 'SUPPLIER', 'TRANSPORTER', 'LAB_PARTNER'].includes(role);
+      assert.deepEqual(
+        routesMenu('app', perms, [role]),
+        avecCommunication
+          ? ['/espace', '/profil', '/messages', '/calls', '/notifications']
+          : ['/espace', '/profil', '/notifications'],
+      );
+      for (const [route, permission] of [['/messages', 'messages.read'], ['/calls', 'calls.join']]) {
+        assert.equal(routesMenu('app', perms, [role]).includes(route), perms.includes(permission), `${role} : ${route} ↔ ${permission}`);
+      }
       // Aucun faux accès V2 (aucune API en V1).
       for (const r of routesMenu('app', perms, [role])) assert.doesNotMatch(r, /market|order|transport|listing|invest|lot/);
     });
@@ -124,7 +135,8 @@ describe('FARMER — menu, emplacement, navigation', () => {
   it('menu = barre latérale Web « Mon exploitation », dans le même ordre (droits du producteur)', () => {
     assert.deepEqual(routesMenu('farmer', perms, ['FARMER']), [
       '/farmer/dashboard', '/farmer/farms', '/farmer/plots', '/farmer/productions', '/organization',
-      '/farmer/soil', '/farmer/profile', '/notifications', '/messages',
+      // Messages et Appels pour les 8 rôles V1 (décision du 2026-12-01, commit 1d310f1), même ordre que le Web.
+      '/farmer/soil', '/farmer/profile', '/messages', '/calls', '/notifications',
     ]);
   });
   it('bouton ☰ en haut à GAUCHE (avant l’identité), tiroir partagé depuis la gauche', () => {
@@ -159,7 +171,9 @@ describe('COOPERATIVE_MEMBER et AGRICULTURAL_COMPANY — espace organisation', (
 describe('SUPERADMIN — non-régression', () => {
   const tout = ['*'];
   const ADMIN_COCKPIT = [
-    '/admin/dashboard', '/admin/verifications', '/admin/cooperatives', '/admin/audit', '/profil', '/notifications',
+    // Messages et Appels pour les 8 rôles V1 (décision du 2026-12-01, commit 1d310f1), même place que le Web.
+    '/admin/dashboard', '/admin/verifications', '/admin/cooperatives', '/admin/audit', '/profil',
+    '/messages', '/calls', '/notifications',
   ];
   it('menu Admin compact (permissions « * » et permissions réelles du SUPER_ADMIN)', () => {
     assert.deepEqual(routesMenu('admin', tout, ['SUPER_ADMIN']), ADMIN_COCKPIT);

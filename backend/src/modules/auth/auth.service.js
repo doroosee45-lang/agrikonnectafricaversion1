@@ -897,7 +897,8 @@ export const auditerDansTransaction = (tx, { actorId = null, action, resource, r
       action,
       resource,
       resourceId,
-      ip: req?.headers?.['x-forwarded-for']?.split(',')[0]?.trim() ?? req?.ip ?? null,
+      // Audit M4 — IP résolue par Express (`trust proxy`), jamais l'en-tête brut du client.
+      ip: req?.ip ?? null,
       device: req?.headers?.['user-agent'] ?? null,
       newValue: newValue ?? undefined,
     },

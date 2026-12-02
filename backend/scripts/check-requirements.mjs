@@ -73,6 +73,8 @@ const REQUIREMENTS = [
   { id: 'PROD-02', v: 1, title: 'Conversion en kg conservée avec l’unité d’origine', module: 'productions' },
   { id: 'PROD-03', v: 1, title: 'Statistiques de production par culture et période', module: 'productions' },
   { id: 'PROD-04', v: 1, title: 'Provenance déclarée vs vérifiée', module: 'productions' },
+  // D10-f (arbitrage du 2026-12-02) : identifiant déjà prouvé par tests/families-v1.integration.test.mjs.
+  { id: 'PROD-05', v: 1, title: 'Seules les récoltes déclarées par l’utilisateur sont éditables (canEdit)', module: 'productions' },
   { id: 'COOP-01', v: 1, title: 'Coopérative rattachée à une organisation', module: 'cooperatives' },
   { id: 'COOP-02', v: 1, title: 'Adhésion d’un membre par email ou téléphone', module: 'cooperatives' },
   { id: 'COOP-03', v: 1, title: 'Import CSV de membres avec essai à blanc', module: 'cooperatives' },
@@ -111,10 +113,14 @@ const REQUIREMENTS = [
   { id: 'NFR-01', v: 1, title: 'MFA TOTP obligatoire pour les accès sensibles', module: 'auth' },
   { id: 'NFR-02', v: 1, title: 'Pagination bornée et curseur', module: 'shared' },
   { id: 'NFR-03', v: 1, title: 'Transactions pour les écritures multi-tables', module: 'shared' },
-  { id: 'NFR-04', v: 1, title: 'Pas de survente sous concurrence', module: 'market' },
+  // D10-d (arbitrage du 2026-12-02) : survente = marketplace, V2 (V1.md §15).
+  { id: 'NFR-04', v: 2, title: 'Pas de survente sous concurrence', module: 'market' },
   { id: 'NFR-05', v: 1, title: 'Journalisation structurée avec identifiant de requête', module: 'shared' },
   { id: 'NFR-06', v: 1, title: 'Surveillance des tâches planifiées', module: 'jobs' },
-  { id: 'NFR-07', v: 1, title: 'Temps réel en lecture seule', module: 'realtime' },
+  // D10-e (arbitrage du 2026-12-02) : écriture par socket conservée (hors ligne mobile), encadrée par sendGuard.
+  { id: 'NFR-07', v: 1, title: 'Temps réel sans écriture directe en base ; envoi send_message délégué au service REST sous sendGuard', module: 'realtime' },
+  // D10-f (arbitrage du 2026-12-02) : identifiant déjà prouvé par tests/e2e/idempotenceV1.e2e.test.mjs.
+  { id: 'ID-10', v: 1, title: 'Création sans Idempotency-Key : comportement standard, transactionnel', module: 'shared' },
   { id: 'I18N-01', v: 1, title: 'Français comme langue de référence', module: 'shared' },
   { id: 'I18N-02', v: 1, title: 'Messages d’erreur localisés', module: 'shared' },
   { id: 'I18N-03', v: 1, title: 'Unités et devises explicites', module: 'shared' },
@@ -146,14 +152,15 @@ const REQUIREMENTS = [
   { id: 'TRA-01', v: 2, title: 'Transport rattaché à une commande', module: 'transport' },
   { id: 'TRA-02', v: 2, title: 'Distance approximative, libellés seuls', module: 'transport' },
   { id: 'TRA-03', v: 2, title: 'Pas de livraison sans preuve', module: 'transport' },
-  { id: 'MSG-01', v: 2, title: 'Messagerie rattachée à un dossier métier', module: 'messaging' },
-  { id: 'MSG-02', v: 2, title: 'Fil inaccessible à un tiers', module: 'messaging' },
-  { id: 'MSG-03', v: 2, title: 'Signalement conservé pour la modération', module: 'messaging' },
-  { id: 'MSG-04', v: 2, title: 'Notification temps réel sans polling', module: 'messaging' },
-  { id: 'NOTIF-01', v: 2, title: 'Notification in-app et e-mail', module: 'notifications' },
-  { id: 'NOTIF-02', v: 2, title: 'Aucun doublon (clé de déduplication)', module: 'notifications' },
-  { id: 'NOTIF-03', v: 2, title: 'Préférences par type et par canal', module: 'notifications' },
-  { id: 'NOTIF-04', v: 2, title: 'Purge selon la durée de conservation', module: 'notifications' },
+  // D10-b (arbitrage du 2026-12-02) : messagerie et notifications en V1.
+  { id: 'MSG-01', v: 1, title: 'Messagerie rattachée à un dossier métier', module: 'messaging' },
+  { id: 'MSG-02', v: 1, title: 'Fil inaccessible à un tiers', module: 'messaging' },
+  { id: 'MSG-03', v: 1, title: 'Signalement conservé pour la modération', module: 'messaging' },
+  { id: 'MSG-04', v: 1, title: 'Notification temps réel sans polling', module: 'messaging' },
+  { id: 'NOTIF-01', v: 1, title: 'Notification in-app et e-mail', module: 'notifications' },
+  { id: 'NOTIF-02', v: 1, title: 'Aucun doublon (clé de déduplication)', module: 'notifications' },
+  { id: 'NOTIF-03', v: 1, title: 'Préférences par type et par canal', module: 'notifications' },
+  { id: 'NOTIF-04', v: 1, title: 'Purge selon la durée de conservation', module: 'notifications' },
   { id: 'BIL-01', v: 2, title: 'Numérotation séquentielle par organisation et facture PDF', module: 'billing' },
   { id: 'BIL-02', v: 2, title: 'Conversion uniquement avec un taux daté et sourcé', module: 'billing' },
   { id: 'REV-01', v: 2, title: 'Avis seulement après livraison', module: 'market/reviews' },
@@ -374,12 +381,25 @@ const results = REQUIREMENTS.map((requirement) => {
 });
 
 
+/**
+ * Audit M5 — `--scope=V1` (ou V2…V5) : seules les exigences de cette version
+ * décident du résultat. Sans cela, le contrôle échoue par construction sur les
+ * exigences V2–V5 volontairement absentes de la V1.
+ */
+const scopeArg = process.argv.find((arg) => arg.startsWith('--scope='));
+const scopeVersion = scopeArg ? Number(scopeArg.slice('--scope='.length).replace(/^V/i, '')) : null;
+if (scopeArg && ![1, 2, 3, 4, 5].includes(scopeVersion)) {
+  console.error(`Périmètre inconnu : ${scopeArg}`);
+  process.exit(2);
+}
+const retenus = scopeVersion ? results.filter((r) => r.v === scopeVersion) : results;
+
 /* ─── Garde-fou : aucun identifiant cité dans le dépôt ne doit être orphelin ─── */
 const catalogued = new Set([...REQUIREMENTS.map((r) => r.id), ...ALIASES.map(([alias]) => alias)]);
 const corpus = [
   ...srcText,
   ...testText,
-  ...['README.md', 'docs/API.md', 'docs/ACCEPTANCE.md']
+  ...['README.md', '../medoc/API.md', '../medoc/ACCEPTANCE.md'] // D1 : référentiel dans medoc/
     .map((file) => path.join(root, file))
     .filter((file) => fs.existsSync(file))
     .map((file) => ({ file: path.relative(root, file), source: fs.readFileSync(file, 'utf8') })),
@@ -394,8 +414,8 @@ for (const { file, source } of corpus) {
 }
 const orphans = [...seen.entries()].filter(([id]) => !catalogued.has(id)).map(([id, files]) => ({ id, files: [...files] }));
 
-const total = results.length;
-const covered = results.filter((r) => r.gaps.length === 0).length;
+const total = retenus.length;
+const covered = retenus.filter((r) => r.gaps.length === 0).length;
 const byVersion = [1, 2, 3, 4, 5].map((version) => {
   const list = results.filter((r) => r.v === version);
   return { version, total: list.length, covered: list.filter((r) => r.gaps.length === 0).length };
@@ -426,7 +446,7 @@ if (process.argv.includes('--json')) {
     '',
     '| Réf. | V | Exigence | Implémentation | Preuve | État |',
     '|---|---|---|---|---|---|',
-    ...results.map(
+    ...retenus.map(
       (r) =>
         `| ${r.id} | V${r.v} | ${r.title} | ${r.impl[0] ? `\`${r.impl[0]}\`` : '—'} | ${
           r.proof[0] ? `\`${r.proof[0]}\`` : '—'
@@ -445,7 +465,7 @@ if (process.argv.includes('--json')) {
   if (orphans.length) console.error(`Identifiants non catalogués : ${orphans.map((o) => o.id).join(', ')}`);
   if (covered !== total) {
     console.error('Écarts :');
-    for (const result of results.filter((r) => r.gaps.length)) {
+    for (const result of retenus.filter((r) => r.gaps.length)) {
       console.error(`  ✗ ${result.id} — ${result.gaps.join(' ; ')}`);
     }
   }

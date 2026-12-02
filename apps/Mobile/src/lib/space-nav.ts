@@ -333,6 +333,30 @@ function filtrerItemsAdmin(items: LienEspaceMobile[], peut: (p: string) => boole
 }
 
 /**
+ * D8 (arbitrage du 2026-12-02) — entrées de communication affichées seulement
+ * si le serveur les autorisera : un rôle sans `messages.read` / `calls.join`
+ * (ex. INVESTOR, API_CLIENT, PUBLIC_USER) ne reçoit plus un lien menant à 403.
+ * Même table que le Web (`apps/web/src/lib/space-nav.ts`).
+ */
+export const PERMISSIONS_COMMUNICATION: Readonly<Record<string, string>> = {
+  '/messages': 'messages.read',
+  '/calls': 'calls.join',
+};
+
+export function filtrerCommunication(
+  groupes: EspaceMobile['groupes'],
+  permissions: readonly string[],
+): EspaceMobile['groupes'] {
+  const autorise = (route: string) => {
+    const requise = PERMISSIONS_COMMUNICATION[route];
+    return !requise || permissions.includes('*') || permissions.includes(requise);
+  };
+  return groupes
+    .map((groupe) => ({ ...groupe, items: groupe.items.filter((item) => autorise(item.route)) }))
+    .filter((groupe) => groupe.items.length > 0);
+}
+
+/**
  * Menu affiché pour un utilisateur : l'espace, filtré selon ses droits.
  * - admin : règle du Web (aucun droit admin.* → menu complet, comme le Web) ;
  * - autres espaces : `autoriser(route)` éventuel (ex. espace producteur).
@@ -342,7 +366,8 @@ export function menuPour(
   permissions: readonly string[],
   autoriser?: (route: string) => boolean,
 ): EspaceMobile {
-  let groupes = espace.groupes;
+  // D8 — Messages / Appels seulement avec messages.read / calls.join (tous les espaces).
+  let groupes = filtrerCommunication(espace.groupes, permissions);
   if (espace.id === 'admin') {
     const aDroitsAdmin = permissions.some((p) => p === '*' || p.startsWith('admin.'));
     if (aDroitsAdmin) {

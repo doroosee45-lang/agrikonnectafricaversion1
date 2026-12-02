@@ -1,0 +1,55 @@
+== node --check
+warning: in the working copy of 'backend/scripts/check-cdc.mjs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/scripts/check-hardware-doc.mjs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/scripts/check-traceability.mjs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/scripts/recalibrate-hardware-doc.mjs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/config/env.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/docs/openapi.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/modules/admin/admin.settings.service.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/modules/reports/reports.service.js', LF will be replaced by CRLF the next time Git touches it
+ok scripts/check-cdc.mjs
+ok scripts/check-hardware-doc.mjs
+ok scripts/check-requirements.mjs
+ok scripts/check-traceability.mjs
+ok scripts/recalibrate-hardware-doc.mjs
+ok scripts/test-v1.mjs
+ok src/app.js
+ok src/config/env.js
+ok src/middleware/idempotency.js
+ok src/middleware/rateLimit.js
+ok src/modules/admin/admin.service.js
+ok src/modules/admin/admin.settings.service.js
+ok src/modules/auth/auth.routes.js
+ok src/modules/auth/auth.service.js
+ok src/modules/cooperatives/cooperatives.service.js
+ok src/modules/media/media.service.js
+ok src/modules/productions/productions.service.js
+ok src/modules/reports/reports.service.js
+ok src/modules/verification/verification.service.js
+ok src/realtime/sendGuard.js
+ok src/shared/audit.js
+ok src/shared/permissions.js
+ok src/config/settingsKey.js
+ok tests/authRateLimitV1.test.mjs
+ok tests/e2eCorrectionsAuditV1.test.mjs
+ok tests/settingsKeyV1.test.mjs
+== npm run check
+OK
+== check:perms
+Permissions utilisées : 46 / définies : 152
+Manquantes (utilisées sans définition) : 0
+Définies mais non utilisées : 106
+== check:trace:v1
+Familles : 14 · Exigences couvertes : 59/59
+Aucun écart : chaque famille du CDC a un module, des routes, une permission et une preuve de test.
+exit 0
+== check:req:v1
+
+82/82 exigences couvertes.
+== check:cdc
+Conformité : chaque identifiant du cahier des charges est couvert.
+== check-hardware-doc
+76 référence(s) de ligne invalide(s) dans ..\medoc\GEOSPATIAL_BACKEND_CONFIGURATION.md :
+== openapi
+Chemins : 145 — Opérations : 179 — Tags : 19
+contrat inchangé

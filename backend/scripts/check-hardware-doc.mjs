@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
-const DOC = path.join(root, 'docs', 'GEOSPATIAL_BACKEND_CONFIGURATION.md');
+const DOC = path.join(root, '..', 'medoc', 'GEOSPATIAL_BACKEND_CONFIGURATION.md') // D1 : référentiel dans medoc/;
 const CODE = path.join(root, 'src', 'config', 'hardware.js');
 
 const docLines = fs.readFileSync(DOC, 'utf8').split('\n');

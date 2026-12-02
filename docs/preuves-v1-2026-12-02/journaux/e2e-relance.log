@@ -1,0 +1,215 @@
+⚠️  Messagerie : EMAIL_WEBHOOK_URL pointe vers http://127.0.0.1:61131/email : injoignable hors de cette machine.
+[0mPOST /api/v1/auth/register [32m201[0m 7260.476 ms - 1174[0m
+[0mPOST /api/v1/auth/login [32m200[0m 95.118 ms - 1014[0m
+[0mPOST /api/v1/auth/register [32m201[0m 17.094 ms - 1182[0m
+[0mPOST /api/v1/auth/login [32m200[0m 12.803 ms - 1020[0m
+[0mPOST /api/v1/auth/register [32m201[0m 15.210 ms - 1182[0m
+[0mPOST /api/v1/auth/login [32m200[0m 11.701 ms - 1020[0m
+✔ E2 — deux révocations simultanées ne retirent jamais le dernier SUPER_ADMIN (135350.4055ms)
+prisma:error 
+Invalid `prisma.domainEvent.create()` invocation:
+
+
+The table `public.domain_events` does not exist in the current database.
+[2026-12-02T09:37:52.426Z] [ERROR] Échec de la publication de l'événement membership.roles_changed (membership:cmx5xna2l000g11sqn2cj3h18) : {
+  name: 'PrismaClientKnownRequestError',
+  message: '\n' +
+    'Invalid `prisma.domainEvent.create()` invocation:\n' +
+    '\n' +
+    '\n' +
+    'The table `public.domain_events` does not exist in the current database.',
+  code: 'P2021',
+  stack: 'PrismaClientKnownRequestError: \n' +
+    'Invalid `prisma.domainEvent.create()` invocation:\n' +
+    '\n' +
+    '\n' +
+    'The table `public.domain_events` does not exist in the current database.\n' +
+    '    at $n.handleRequestError (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:121:7315)\n' +
+    '    at $n.handleAndLogRequestError (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:121:6623)\n' +
+    '    at $n.request (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:121:6307)\n' +
+    '    at async l (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:130:9633)\n' +
+    '    at async publishDomainEvent (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/shared/domainEvents.js:55:5)\n' +
+    '    at async file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/modules/admin/admin.service.js:857:7\n' +
+    '    at async Proxy._transactionWithCallback (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:130:8000)\n' +
+    '    at async Module.revokeRole (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/modules/admin/admin.service.js:829:21)\n' +
+    '    at async waitForActual (node:assert:615:5)\n' +
+    '    at async strict.rejects (node:assert:738:25)'
+}
+✔ E2 — un échec d’outbox annule entièrement la révocation de rôle (412.2275ms)
+prisma:error 
+Invalid `prisma.domainEvent.create()` invocation:
+
+
+The table `public.domain_events` does not exist in the current database.
+[2026-12-02T09:37:52.645Z] [ERROR] Échec de la publication de l'événement farm.created (farm:01M8V1W6WJ5TBN6ZKQ11BHZT3W) : {
+  name: 'PrismaClientKnownRequestError',
+  message: '\n' +
+    'Invalid `prisma.domainEvent.create()` invocation:\n' +
+    '\n' +
+    '\n' +
+    'The table `public.domain_events` does not exist in the current database.',
+  code: 'P2021',
+  stack: 'PrismaClientKnownRequestError: \n' +
+    'Invalid `prisma.domainEvent.create()` invocation:\n' +
+    '\n' +
+    '\n' +
+    'The table `public.domain_events` does not exist in the current database.\n' +
+    '    at $n.handleRequestError (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:121:7315)\n' +
+    '    at $n.handleAndLogRequestError (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:121:6623)\n' +
+    '    at $n.request (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:121:6307)\n' +
+    '    at async l (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:130:9633)\n' +
+    '    at async publishDomainEvent (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/shared/domainEvents.js:55:5)\n' +
+    '    at async Module.create (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/modules/farms/farms.service.js:190:3)\n' +
+    '    at async executerIdempotent.message (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/modules/farms/farms.controller.js:15:32)\n' +
+    '    at async Proxy._transactionWithCallback (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:130:8000)\n' +
+    '    at async executerIdempotent (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/middleware/idempotency.js:234:21)'
+}
+[2026-12-02T09:37:52.647Z] [ERROR] [90c5cbe2-c053-4ddb-b420-74ceb8168fd5] POST /api/v1/farms — {
+  name: 'PrismaClientKnownRequestError',
+  message: '\n' +
+    'Invalid `prisma.domainEvent.create()` invocation:\n' +
+    '\n' +
+    '\n' +
+    'The table `public.domain_events` does not exist in the current database.',
+  code: 'P2021',
+  stack: 'PrismaClientKnownRequestError: \n' +
+    'Invalid `prisma.domainEvent.create()` invocation:\n' +
+    '\n' +
+    '\n' +
+    'The table `public.domain_events` does not exist in the current database.\n' +
+    '    at $n.handleRequestError (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:121:7315)\n' +
+    '    at $n.handleAndLogRequestError (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:121:6623)\n' +
+    '    at $n.request (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:121:6307)\n' +
+    '    at async l (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:130:9633)\n' +
+    '    at async publishDomainEvent (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/shared/domainEvents.js:55:5)\n' +
+    '    at async Module.create (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/modules/farms/farms.service.js:190:3)\n' +
+    '    at async executerIdempotent.message (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/modules/farms/farms.controller.js:15:32)\n' +
+    '    at async Proxy._transactionWithCallback (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:130:8000)\n' +
+    '    at async executerIdempotent (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/middleware/idempotency.js:234:21)'
+}
+[0mPOST /api/v1/farms [31m500[0m 184.215 ms - 130[0m
+[0mPOST /api/v1/farms [32m201[0m 29.019 ms - 952[0m
+✔ M1 — sans Idempotency-Key, un échec d’outbox annule la création d’exploitation (292.6183ms)
+✔ M2 — décision KYC : deux décisions simultanées, une seule appliquée (69.7842ms)
+prisma:error 
+Invalid `prisma.auditLog.create()` invocation:
+
+
+The table `public.audit_logs` does not exist in the current database.
+[2026-12-02T09:37:52.828Z] [ERROR] Échec de l'écriture du journal d'audit : {
+  name: 'PrismaClientKnownRequestError',
+  message: '\n' +
+    'Invalid `prisma.auditLog.create()` invocation:\n' +
+    '\n' +
+    '\n' +
+    'The table `public.audit_logs` does not exist in the current database.',
+  code: 'P2021',
+  stack: 'PrismaClientKnownRequestError: \n' +
+    'Invalid `prisma.auditLog.create()` invocation:\n' +
+    '\n' +
+    '\n' +
+    'The table `public.audit_logs` does not exist in the current database.\n' +
+    '    at $n.handleRequestError (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:121:7315)\n' +
+    '    at $n.handleAndLogRequestError (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:121:6623)\n' +
+    '    at $n.request (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:121:6307)\n' +
+    '    at async l (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:130:9633)\n' +
+    '    at async audit (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/shared/audit.js:44:5)\n' +
+    '    at async file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/modules/reports/reports.service.js:23:5\n' +
+    '    at async Proxy._transactionWithCallback (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:130:8000)\n' +
+    '    at async waitForActual (node:assert:615:5)\n' +
+    '    at async strict.rejects (node:assert:738:25)\n' +
+    '    at async file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/tests/e2eCorrectionsAuditV1.test.mjs:181:5'
+}
+✔ M3 — signalement : création et audit atomiques ; décision conditionnelle (40.9572ms)
+⚠️  Messagerie : EMAIL_WEBHOOK_URL pointe vers http://127.0.0.1:60753/email : injoignable hors de cette machine.
+[0mPOST /api/v1/auth/register [32m201[0m 1384.467 ms - 1170[0m
+[0mPOST /api/v1/auth/login [32m200[0m 138.467 ms - 1011[0m
+[0mGET /api/v1/me [32m200[0m 469.163 ms - 1259[0m
+[0mPOST /api/v1/organizations [32m201[0m 44.886 ms - 747[0m
+[0mPOST /api/v1/organizations [33m422[0m 18.856 ms - 284[0m
+✔ 1 — inscription, connexion et organisation (province, devise) (51651.6897ms)
+[0mPOST /api/v1/farms [32m201[0m 501.830 ms - 940[0m
+✔ 2 — création d’une exploitation (audit + farm.created) (516.0171ms)
+[0mPOST /api/v1/plots [32m201[0m 49.700 ms - 954[0m
+✔ 3 — parcelle polygonale : surface calculée et code traçable PLT-CD-… (54.1817ms)
+[0mPATCH /api/v1/plots/01M8V1Y05EM5XYRF29F7MHEF7P [32m200[0m 144.491 ms - 744[0m
+[0mPATCH /api/v1/plots/01M8V1Y05EM5XYRF29F7MHEF7P [33m409[0m 7.772 ms - 204[0m
+✔ 4 — bornage modifié : audit ancienne + nouvelle géométrie, événement plot.boundary_changed (165.8532ms)
+[0mPOST /api/v1/productions [32m201[0m 44.332 ms - 908[0m
+[0mGET /api/v1/integration/events [33m401[0m 0.604 ms - 128[0m
+[0mGET /api/v1/integration/events [33m401[0m 0.696 ms - 128[0m
+[0mGET /api/v1/integration/events?after=0&limit=50 [32m200[0m 182.530 ms - 2285[0m
+[0mGET /api/v1/integration/harvests/01M8V1Y0C019RH8W6NX428AN32 [32m200[0m 7.895 ms - 853[0m
+[0mGET /api/v1/integration/plots/01M8V1Y05EM5XYRF29F7MHEF7P [32m200[0m 5.490 ms - 634[0m
+✔ 5 — récolte : code LOT-CD-…, lue par l’API d’intégration avec jeton de service (257.8945ms)
+[0mPOST /api/v1/auth/register [32m201[0m 15.653 ms - 1170[0m
+[0mPOST /api/v1/auth/login [32m200[0m 14.715 ms - 1011[0m
+[0mGET /api/v1/farms/01M8V1XZXB801S8X7ZDJGKNFH3 [33m404[0m 10.864 ms - 124[0m
+[0mGET /api/v1/plots/01M8V1Y05EM5XYRF29F7MHEF7P [33m404[0m 12.693 ms - 120[0m
+[0mGET /api/v1/productions/01M8V1Y0C019RH8W6NX428AN32 [33m404[0m 8.869 ms - 122[0m
+[0mPATCH /api/v1/plots/01M8V1Y05EM5XYRF29F7MHEF7P [33m404[0m 6.800 ms - 120[0m
+[0mDELETE /api/v1/productions/01M8V1Y0C019RH8W6NX428AN32 [33m404[0m 5.686 ms - 122[0m
+[0mGET /api/v1/farms [33m404[0m 3.551 ms - 124[0m
+[0mPOST /api/v1/farms [32m201[0m 18.245 ms - 893[0m
+[0mPOST /api/v1/productions [33m404[0m 152.970 ms - 120[0m
+✔ 6 — un producteur d’une autre organisation : 404 sur chaque ressource (isolation) (275.1665ms)
+prisma:error 
+Invalid `prisma.domainEvent.create()` invocation:
+
+
+The table `public.domain_events` does not exist in the current database.
+[2026-12-02T09:38:52.228Z] [ERROR] Échec de la publication de l'événement plot.updated (plot:01M8V1Y05EM5XYRF29F7MHEF7P) : {
+  name: 'PrismaClientKnownRequestError',
+  message: '\n' +
+    'Invalid `prisma.domainEvent.create()` invocation:\n' +
+    '\n' +
+    '\n' +
+    'The table `public.domain_events` does not exist in the current database.',
+  code: 'P2021',
+  stack: 'PrismaClientKnownRequestError: \n' +
+    'Invalid `prisma.domainEvent.create()` invocation:\n' +
+    '\n' +
+    '\n' +
+    'The table `public.domain_events` does not exist in the current database.\n' +
+    '    at $n.handleRequestError (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:121:7315)\n' +
+    '    at $n.handleAndLogRequestError (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:121:6623)\n' +
+    '    at $n.request (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:121:6307)\n' +
+    '    at async l (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:130:9633)\n' +
+    '    at async publishDomainEvent (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/shared/domainEvents.js:55:5)\n' +
+    '    at async file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/modules/plots/plots.service.js:293:5\n' +
+    '    at async Proxy._transactionWithCallback (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:130:8000)\n' +
+    '    at async update (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/modules/plots/plots.controller.js:20:16)'
+}
+[2026-12-02T09:38:52.230Z] [ERROR] [60f81520-6c88-447e-b0b6-7cecccdacd72] PATCH /api/v1/plots/01M8V1Y05EM5XYRF29F7MHEF7P — {
+  name: 'PrismaClientKnownRequestError',
+  message: '\n' +
+    'Invalid `prisma.domainEvent.create()` invocation:\n' +
+    '\n' +
+    '\n' +
+    'The table `public.domain_events` does not exist in the current database.',
+  code: 'P2021',
+  stack: 'PrismaClientKnownRequestError: \n' +
+    'Invalid `prisma.domainEvent.create()` invocation:\n' +
+    '\n' +
+    '\n' +
+    'The table `public.domain_events` does not exist in the current database.\n' +
+    '    at $n.handleRequestError (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:121:7315)\n' +
+    '    at $n.handleAndLogRequestError (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:121:6623)\n' +
+    '    at $n.request (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:121:6307)\n' +
+    '    at async l (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:130:9633)\n' +
+    '    at async publishDomainEvent (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/shared/domainEvents.js:55:5)\n' +
+    '    at async file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/modules/plots/plots.service.js:293:5\n' +
+    '    at async Proxy._transactionWithCallback (D:\\AGRIKONNECT\\Soupabase\\Nouveau dossier\\V1\\agrikonnect-africa-final\\backend\\node_modules\\@prisma\\client\\runtime\\library.js:130:8000)\n' +
+    '    at async update (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/modules/plots/plots.controller.js:20:16)'
+}
+[0mPATCH /api/v1/plots/01M8V1Y05EM5XYRF29F7MHEF7P [31m500[0m 276.163 ms - 130[0m
+[0mPATCH /api/v1/plots/01M8V1Y05EM5XYRF29F7MHEF7P [32m200[0m 12.884 ms - 754[0m
+✔ 7 — atomicité en base réelle : sans outbox, la modification est entièrement annulée (350.0129ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 198654.3934

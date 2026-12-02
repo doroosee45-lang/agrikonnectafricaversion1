@@ -1,0 +1,146 @@
+./apps/Mobile/src/features/calls/background.ts:17: * backend/docs/APPELS_AUDIO.md §8.3. Rien n'est fait ici pour iOS.
+./apps/Mobile/src/features/calls/types.ts:1:/** Appels audio — contrat de l'API `/api/v1/calls` (voir backend/docs/APPELS_AUDIO.md). */
+./apps/Mobile/src/lib/phone.ts:22: * d'autre — voir `backend/docs/SMS-TWILIO.md` §4.2. On l'accepte quand même
+./apps/Mobile_src_backup_20261031_1901/lib/phone.ts:21: * d'autre — voir `backend/docs/SMS-TWILIO.md` §4.2. On l'accepte quand même
+./apps/web/src/features/calls/types.ts:1:/** Appels audio — contrat de l'API `/api/v1/calls` (voir backend/docs/APPELS_AUDIO.md). */
+./apps/web/src/lib/phone.ts:22: * d'autre — voir `backend/docs/SMS-TWILIO.md` §4.2. On l'accepte quand même
+./backend/.env.example:18:# CALLS_ENABLED=false l'emporte toujours. Voir backend/docs/APPELS_AUDIO.md.
+./backend/.env.example:33:# acceptées avec des \n échappés. Voir backend/docs/APPELS_AUDIO.md §8.
+./backend/.env.example:114:# Voir backend/docs/SUPABASE_AUTH_EMAILS.md.
+./backend/.env.example:124:# Voir backend/docs/SUPABASE_CONNEXIONS.md.
+./backend/docs/preuves/logs/03-revueContradictoireV1.log:44:⚠ A3 — traversée de chemin (`<org>/../<autre>/…`) refusée (34.7774ms) # ANOMALIE A3 — clé contenant « .. » acceptée et transmise à la signature (voir PREUVES_SECURITE_WEBSOCKET.md)
+./backend/docs/preuves/logs/03-revueContradictoireV1.log:216:⚠ A3 — traversée de chemin (`<org>/../<autre>/…`) refusée (34.7774ms) # ANOMALIE A3 — clé contenant « .. » acceptée et transmise à la signature (voir PREUVES_SECURITE_WEBSOCKET.md)
+./backend/docs/preuves/logs/17-non-regression-TX.log:151:⚠ A3 — traversée de chemin (`<org>/../<autre>/…`) refusée (144.6016ms) # ANOMALIE A3 — clé contenant « .. » acceptée et transmise à la signature (voir PREUVES_SECURITE_WEBSOCKET.md)
+./backend/docs/preuves/logs/17-non-regression-TX.log:397:⚠ A3 — traversée de chemin (`<org>/../<autre>/…`) refusée (144.6016ms) # ANOMALIE A3 — clé contenant « .. » acceptée et transmise à la signature (voir PREUVES_SECURITE_WEBSOCKET.md)
+./backend/docs/preuves/logs/21-non-regression-revocation.log:411:⚠ A3 — traversée de chemin (`<org>/../<autre>/…`) refusée (58.305ms) # ANOMALIE A3 — clé contenant « .. » acceptée et transmise à la signature (voir PREUVES_SECURITE_WEBSOCKET.md)
+./backend/docs/preuves/logs/21-non-regression-revocation.log:693:⚠ A3 — traversée de chemin (`<org>/../<autre>/…`) refusée (58.305ms) # ANOMALIE A3 — clé contenant « .. » acceptée et transmise à la signature (voir PREUVES_SECURITE_WEBSOCKET.md)
+./backend/docs/preuves/stabilisation-v1-modifies.patch:15:     "docs:requirements": "node scripts/check-requirements.mjs --md docs/REQUIREMENTS.md",
+./backend/docs/preuves/stabilisation-v1-modifies.patch:270:  * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/docs/preuves/stabilisation-v1-modifies.patch:1488:+ * Chaque test nomme le défaut qu'il verrouille ; voir docs/RAPPORT-STABILISATION-BACKEND-V1.md.
+./backend/docs/preuves/stabilisation-v1-modifies.patch:2215:+ * Voir docs/PREUVES_SECURITE_WEBSOCKET.md et docs/PREUVES_IDEMPOTENCE_SYNC.md.
+./backend/docs/preuves/stabilisation-v1-modifies.patch:2419:+  { todo: 'ANOMALIE A3 — clé contenant « .. » acceptée et transmise à la signature (voir PREUVES_SECURITE_WEBSOCKET.md)' },
+./backend/MANIFEST.md:52:- `docs/ACCEPTANCE.md`
+./backend/MANIFEST.md:53:- `docs/API.md`
+./backend/MANIFEST.md:54:- `docs/CDC-INVENTAIRE.md`
+./backend/MANIFEST.md:55:- `docs/DEPLOYMENT.md`
+./backend/MANIFEST.md:56:- `docs/GEOSPATIAL.md`
+./backend/MANIFEST.md:57:- `docs/NFR.md`
+./backend/MANIFEST.md:58:- `docs/REQUIREMENTS.md`
+./backend/MANIFEST.md:59:- `docs/TRACEABILITY.md`
+./backend/MANIFEST.md:101:docs/ACCEPTANCE.md
+./backend/MANIFEST.md:102:docs/API.md
+./backend/MANIFEST.md:103:docs/CDC-INVENTAIRE.md
+./backend/MANIFEST.md:104:docs/DEPLOYMENT.md
+./backend/MANIFEST.md:105:docs/GEOSPATIAL.md
+./backend/MANIFEST.md:106:docs/NFR.md
+./backend/MANIFEST.md:107:docs/REQUIREMENTS.md
+./backend/MANIFEST.md:108:docs/TRACEABILITY.md
+./backend/package.json:30:    "docs:requirements": "node scripts/check-requirements.mjs --md docs/REQUIREMENTS.md",
+./backend/prisma/migrations/20261125000000_academia_foundations/migration.sql:12:-- (docs/RAPPORT_MIGRATIONS_INTEGRITE_V1.md §4) ni autorisation explicite.
+./backend/prisma/schema.prisma:3356:// Voir backend/docs/ACADEMIA-01-AUDIT-ET-PLAN.md.
+./backend/README.md:29:Guide complet (Supabase, RLS, reverse proxy, exploitation, retour arrière) : [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+./backend/README.md:47:├── docs/API.md              # référence de tous les endpoints
+./backend/README.md:189:`docs/REQUIREMENTS.md` avec la même règle (source + preuve de test) :
+./backend/README.md:205:Détail complet : [`docs/GEOSPATIAL.md`](docs/GEOSPATIAL.md).
+./backend/README.md:268:| `npm run check:cdc` | ✅ **199 identifiants du cahier des charges** (149 fonctionnelles + 50 NFR) — chacun couvert par le catalogue ou par `docs/NFR.md`, **0 écart** |
+./backend/README.md:274:| `npm run docs:traceability` | ✅ `docs/TRACEABILITY.md` (familles CDC) |
+./backend/README.md:275:| `npm run docs:requirements` | ✅ `docs/REQUIREMENTS.md` (matrice **exigence par exigence**) |
+./backend/README.md:281:`docs/REQUIREMENTS.md` liste, pour chaque identifiant, le fichier d'implémentation **et** le fichier
+./backend/README.md:288:version). Ils sont transcrits dans [`docs/CDC-INVENTAIRE.md`](docs/CDC-INVENTAIRE.md),
+./backend/README.md:294:  dans [`docs/NFR.md`](docs/NFR.md) avec la cible du CDC, la réponse du backend,
+./backend/README.md:336:   Voir `docs/DEPLOYMENT.md` (RLS, RPO/RTO, proxy, supervision).
+./backend/scripts/check-cdc.mjs:5: * `docs/CDC-INVENTAIRE.md` est la transcription de tous les identifiants du
+./backend/scripts/check-cdc.mjs:11: *   - exigence non fonctionnelle (`V#:NFR-##`) → une ligne de `docs/NFR.md`
+./backend/scripts/check-cdc.mjs:29:const inventory = read('docs/CDC-INVENTAIRE.md');
+./backend/scripts/check-cdc.mjs:44:  const nfrSource = read('docs/NFR.md');
+./backend/scripts/check-cdc.mjs:49:  /* docs/NFR.md absent : aucune NFR couverte */
+./backend/scripts/check-hardware-doc.mjs:4: * docs/GEOSPATIAL_BACKEND_CONFIGURATION.md pointe bien sur le paramètre annoncé
+./backend/scripts/check-hardware-doc.mjs:25:const DOC = path.join(root, 'docs', 'GEOSPATIAL_BACKEND_CONFIGURATION.md');
+./backend/scripts/check-requirements.mjs:382:  ...['README.md', 'docs/API.md', 'docs/ACCEPTANCE.md']
+./backend/scripts/check-traceability.mjs:205: * Sortie Markdown : écrit `docs/TRACEABILITY.md` (matrice lisible par un tiers,
+./backend/scripts/check-traceability.mjs:252:  fs.writeFileSync(path.join(root, 'docs/TRACEABILITY.md'), lines.join('\n'));
+./backend/scripts/check-traceability.mjs:253:  console.log(`Matrice écrite : docs/TRACEABILITY.md (${covered}/${total} exigences)`);
+./backend/scripts/recalibrate-hardware-doc.mjs:3: * Recale les numéros de ligne cités dans docs/GEOSPATIAL_BACKEND_CONFIGURATION.md
+./backend/scripts/recalibrate-hardware-doc.mjs:22:const DOC = path.join(root, 'docs', 'GEOSPATIAL_BACKEND_CONFIGURATION.md');
+./backend/scripts/sms-verifier-config.mjs:250:    ligne('     (ngrok ou cloudflared) — voir docs/SMS-OTP-TEST-REEL.md.');
+./backend/src/app.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/config/env.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/config/env.js:451:  console.warn(`⚠️  ${avertissement} Voir backend/docs/SUPABASE_CONNEXIONS.md.`);
+./backend/src/config/messagingConfig.js:64:      + 'cloudflared) — voir docs/SMS-OTP-TEST-REEL.md.',
+./backend/src/jobs/index.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/middleware/auth.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/middleware/authorize.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/middleware/idempotency.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/middleware/rateLimit.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/middleware/tenant.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/middleware/validate.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/modules/auth/auth.service.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/modules/auth/auth.service.js:674:     * écrite dans `docs/PERIMETRE-BACKEND.md`.
+./backend/src/modules/cooperatives/cooperatives.service.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/modules/cooperatives/groupoffers.service.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/modules/countries/fx.service.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/modules/crops/crops.routes.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/modules/crops/crops.service.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/modules/farms/farms.service.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/modules/messaging/messaging.service.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/modules/notifications/notifications.service.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/modules/plots/plots.service.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/modules/productions/productions.service.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/modules/public/public.service.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/modules/soil/soil.service.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/modules/users/users.service.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/modules/verification/verification.service.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/shared/audit.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/shared/crypto.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/shared/errors/ApiError.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/shared/http/logger.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/shared/i18n/index.js:22: * livré à ce stade, voir docs/I18N.md).
+./backend/src/shared/money.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/shared/pagination.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/src/shared/startup/degradedServices.js:58:        + '(voir docs/SMS-TWILIO.md — l’envoi réel en RDC n’a jamais été exécuté ici)',
+./backend/src/shared/units.js:5: * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
+./backend/tests/e2e/geospatialQuota.e2e.test.mjs:26: * rien d'autre. Voir `docs/PERIMETRE-BACKEND.md`.
+./backend/tests/e2e/otpVerification.e2e.test.mjs:26: * `docs/SMS-OTP-TEST-REEL.md`.
+./backend/tests/e2e/revueContradictoireV1.e2e.test.mjs:21: * Voir docs/PREUVES_SECURITE_WEBSOCKET.md et docs/PREUVES_IDEMPOTENCE_SYNC.md.
+./backend/tests/e2e/twilioErrors.e2e.test.mjs:29: * par Twilio, pas vérifié ici — voir `docs/SMS-OTP-TEST-REEL.md`.
+./backend/tests/e2e/verifyEmail.e2e.test.mjs:19: * `docs/DEPLOYMENT.md`.
+./backend/tests/geospatialImport.test.mjs:11: * `docs/GEOSPATIAL-IMPORT.md` §« Ce qui n'est pas vérifié ».
+./backend/tests/stabilisationV1.test.mjs:19: * Chaque test nomme le défaut qu'il verrouille ; voir docs/RAPPORT-STABILISATION-BACKEND-V1.md.
+./flux/fix-doc-i5.mjs:16:    chemin: "docs/DOC-TECH-1.md",
+./flux/fix-doc-i5.mjs:24:    chemin: "docs/DOC-TECH-3.md",
+./flux/fix-i6-doc.mjs:14:  ["docs/DOC-TECH-1.md", "fc1664e255bd11be6451bdd37d6f88f4"],
+./flux/fix-i6-doc.mjs:15:  ["docs/DOC-TECH-3.md", "5d731b03d24e29da90fee297b4cc7e5f"],
+./flux/fix-i6-doc.mjs:19:  "docs/DOC-TECH-1.md": [
+./flux/fix-i6-doc.mjs:28:  "docs/DOC-TECH-3.md": [
+./flux/fix-m3-close.mjs:7: *  5 coutures exactes dans docs/DOC-TECH-3.md. Rien d'autre n'est touché.
+./flux/fix-m3-close.mjs:22:const chemin = 'docs/DOC-TECH-3.md';
+./flux/fix-m3-close.mjs:73:  ok('docs/DOC-TECH-3.md écrit');
+./flux/fix-m3-close.mjs:75:  deja('docs/DOC-TECH-3.md inchangé (déjà à jour)');
+./flux/fix-m3-close.mjs:78:console.log('SUITE : le bloc suivant régénère DOC-TECH-2 et reconstitue DOCUMENTATION_TECHNIQUE.md');
+./flux/fix-ui-doc.mjs:28:    chemin: "docs/DOC-TECH-1.md",
+./flux/fix-ui-doc.mjs:34:    chemin: "docs/DOC-TECH-3.md",
+./flux/generer-doc-routes.mjs:3: * GÉNÉRATEUR DE LA PIÈCE 2 — docs/DOCUMENTATION_TECHNIQUE.md (§4 Routes).
+./flux/generer-doc-routes.mjs:6: * Effet :  écrit docs/DOC-TECH-2.md (tables de routes régénérées depuis LE CODE
+./flux/generer-doc-routes.mjs:11: *   cat docs/DOC-TECH-1.md docs/DOC-TECH-2.md docs/DOC-TECH-3.md > docs/DOCUMENTATION_TECHNIQUE.md
+./flux/generer-doc-routes.mjs:23:const OUT = join(ROOT, 'docs', 'DOC-TECH-2.md');
+./flux/generer-doc-routes.mjs:68:  '> projet (documentées dans `docs/PAGES-PROJET.md`).',
+./flux/generer-doc-routes.mjs:88:console.log(`✅ docs/DOC-TECH-2.md régénéré — ${webRows.length} routes web · ${total} routes API`);
+./flux/LISEZ-MOI.md:22:| `backend/docs/COMPTE-RENDU-*.md` | Comptes rendus d'étape | **Ce qui a été fait, comment c'est testé, et surtout ce qui n'a été vu à l'écran par personne.** À lire avant de conclure qu'un écran fonctionne : `COMPTE-RENDU-ECRAN3-ALERTES.md` §6. |
+./flux/LISEZ-MOI.md:193:> dans `backend/docs/PERIMETRE-BACKEND.md`.
+./flux/LISEZ-MOI.md:234:> **Le périmètre du backend est décrit en détail dans `backend/docs/PERIMETRE-BACKEND.md`** :
+./flux/LISEZ-MOI.md:333:> cloudflared sous Windows, est dans `backend/docs/SMS-OTP-TEST-REEL.md`.
+./flux/LISEZ-MOI.md:404:  `backend/docs/ROUTES-SANS-APPELANT.md`. 12 sont des routes métier qu'un écran devrait
+./flux/LISEZ-MOI.md:427:| `backend/docs/PERIMETRE-BACKEND.md` | **À lire en premier.** Ce qui est fait, ce qui ne l'est pas, et ce qui dépend de vous. La section 2 corrige l'erreur précédente sur les adaptateurs satellite. |
+./flux/LISEZ-MOI.md:428:| `backend/docs/ROUTES-SANS-APPELANT.md` | Les **108 routes sans appelant client**, classées une par une avec la preuve (permission, garde, recette, statut anonyme). Aucune supprimée. |
+./flux/LISEZ-MOI.md:429:| `backend/docs/SMS-OTP-TEST-REEL.md` | **La procédure pour tester avec votre vrai téléphone** : variables, commandes exactes, réponses attendues, erreurs à reconnaître. Tant qu'elle n'a pas été menée, le parcours réel n'est pas validé. |
+./flux/LISEZMOI-DEMARRAGE.md:8:`COHERENCE-3-PARTIES.md`.
+./flux/LISEZMOI-DEMARRAGE.md:725:- `backend/docs/COMPTE-RENDU-ECRAN3-ALERTES.md` §6 — boîte d'alertes (le plus
+./flux/LISEZMOI-DEMARRAGE.md:727:- `backend/docs/COMPTE-RENDU-ECRAN2-LIVRAISON.md` §5 — recommandations, et les
+./flux/LISEZMOI-DEMARRAGE.md:729:- `backend/docs/COMPTE-RENDU-MFA-EMAIL.md` §4 — MFA et vérification d'adresse ;
+./flux/RAPPORT-AUDIT-FINAL.md:158:| Déploiement ngrok/cloudflared pour test webhook Twilio | Commandes documentées dans `docs/SMS-OTP-TEST-REEL.md` mais non exécutées (pas d'accès sortant) |
+./flux/RAPPORT-CONFORMITE-SUPER-ADMIN.md:25:| Routes web documentées | **171 routes** (`docs/DOC-TECH-2.md` régénéré depuis le code) | validation machine |
+./flux/RAPPORT-CONFORMITE-SUPER-ADMIN.md:171:| §5.1 routes web admin (spec) | ✅ | **171 routes** web montées et documentées (`docs/DOC-TECH-2.md` régénéré) — dont `/admin/operations` et `/admin/notifications` (I6) |
+./render.yaml:49:      # Voir backend/docs/APPELS_AUDIO.md (priorité CALLS_ENABLED / modules.appels).
+./scripts/construire-livraison.sh:60:  LISEZMOI-DEMARRAGE.md LISEZ-MOI.md COHERENCE-3-PARTIES.md \
+./scripts/verifier-livraison.py:284:        "backend/docs/SMS-TWILIO.md": f"exemple {SID_TWILIO_GABARIT}\n",  # exclu (doc)
+./scripts/verifier-livraison.py:334:    if any(d.startswith("backend/docs/SMS-TWILIO.md") for d in contenus):

@@ -20,7 +20,6 @@
     },
     "android": {
       "package": "com.agrikonnect.africa",
-      "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -40,6 +39,7 @@
     },
     "plugins": [
       "expo-router",
+      "expo-status-bar",
       "expo-secure-store",
       "expo-image",
       "expo-font",

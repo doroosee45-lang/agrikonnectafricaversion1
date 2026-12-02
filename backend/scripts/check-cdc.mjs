@@ -26,7 +26,7 @@ const read = (relative) => readFileSync(join(ROOT, relative), 'utf8');
 const ID_ROW = /^\|\s*`?([A-Z0-9]+:[A-Z0-9-]+|SEC-[0-9]+|[A-Z]{2,5}-[0-9]+)`?\s*\|/gm;
 
 /** 1. Inventaire du cahier des charges. */
-const inventory = read('docs/CDC-INVENTAIRE.md');
+const inventory = read('../medoc/CDC-INVENTAIRE.md') /* D1 : référentiel dans medoc/ */;
 const cdcIds = [...new Set([...inventory.matchAll(ID_ROW)].map((m) => m[1]))].sort();
 
 /** 2. Catalogue et alias. */
@@ -41,7 +41,7 @@ const aliasIds = new Set(
 /** 3. Matrice des exigences non fonctionnelles. */
 let nfrIds = new Set();
 try {
-  const nfrSource = read('docs/NFR.md');
+  const nfrSource = read('../medoc/NFR.md');
   nfrIds = new Set(
     [...nfrSource.matchAll(/\|\s*`?(V[1-5]:NFR-[0-9]+)`?\s*\|/g)].map((m) => m[1])
   );

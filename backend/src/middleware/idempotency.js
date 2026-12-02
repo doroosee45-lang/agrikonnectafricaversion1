@@ -225,7 +225,15 @@ export const idempotenceTransactionnelle = (scope) => async (req, res, next) => 
  */
 export const executerIdempotent = async (req, res, executer, { message, status = 201 }) => {
   if (!req.idempotence) {
-    return success(res, await executer(prisma), { status, message });
+    /*
+     * ID-10 — sans en-tête : comportement standard (deux envois = deux créations).
+     * Audit M1 (2026-12-02) — sans `Idempotency-Key`, la création reste
+     * atomique : donnée, audit et outbox sont écrits dans la même transaction
+     * (audit/outbox stricts en transaction), comme sur le chemin idempotent.
+     * Avant : `executer(prisma)`, soit trois écritures indépendantes.
+     */
+    const donnees = await prisma.$transaction((tx) => executer(tx), { maxWait: 10_000, timeout: 15_000 });
+    return success(res, donnees, { status, message });
   }
   const { cle, scope, empreinte } = req.idempotence;
   const where = { key_scope: { key: cle, scope } };

@@ -4356,6 +4356,53 @@
         "x-permission": "cooperatives.write"
       }
     },
+    "/api/v1/cooperatives/memberships/me": {
+      "get": {
+        "tags": [
+          "V1 — Coopératives"
+        ],
+        "summary": "GET /api/v1/cooperatives/memberships/me",
+        "description": "Permission requise : `cooperatives.read`. Isolation tenant : filtre sur l'organisation active.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "x-permission": "cooperatives.read"
+      }
+    },
     "/api/v1/cooperatives/:id/members": {
       "get": {
         "tags": [

@@ -8,7 +8,7 @@ import { Sidebar, useBreakpoint } from '@/design-system';
 import { cn } from '@/design-system/lib/utils';
 import type { SidebarGroup, SidebarItem, SidebarStatusCard } from '@/design-system';
 import { getActiveOrganizationId, getProfileRoute, resolveActiveContext, setActiveOrganizationId } from '@/lib/redirects';
-import { resolveEspace } from '@/lib/space-nav';
+import { filtrerCommunication, resolveEspace } from '@/lib/space-nav';
 import { CallOverlay } from '@/features/calls/CallOverlay';
 import { useAuthStore } from '@/store/auth';
 import { Footer } from './Footer';
@@ -206,20 +206,22 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   const groupesEspace: SidebarGroup[] = useMemo(() => {
     if (!espace) return [];
-    if (espace.id !== 'admin') return espace.groupes;
+    // D8 — Messages / Appels seulement avec messages.read / calls.join (tous les espaces).
+    const groupes = filtrerCommunication(espace.groupes, permissions);
+    if (espace.id !== 'admin') return groupes;
 
     const aDroitsAdmin = permissions.some((p) => p === '*' || p.startsWith('admin.'));
-    if (!aDroitsAdmin) return espace.groupes;
+    if (!aDroitsAdmin) return groupes;
 
     const canPerm = (perm: string) => permissions.includes('*') || permissions.includes(perm);
-    const filtres = espace.groupes
+    const filtres = groupes
       .map((groupe) => ({
         ...groupe,
         items: filtrerItemsAdmin(groupe.items, canPerm),
       }))
       .filter((groupe) => groupe.items.length > 0);
 
-    return filtres.length > 0 ? filtres : espace.groupes;
+    return filtres.length > 0 ? filtres : groupes;
     // `t` change avec la langue : les libellés (getters) sont relus après une bascule.
   }, [espace, permissions, t]);
 

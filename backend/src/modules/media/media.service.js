@@ -132,17 +132,22 @@ export const confirm = async (id, req) => {
     url = signed.data?.signedUrl ?? null;
   }
 
-  const updated = await prisma.media.update({ where: { id }, data: { url } });
+  // Audit M3 (2026-12-02) — confirmation et trace d'audit atomiques
+  // (l'URL signée est obtenue AVANT : aucun appel réseau dans la transaction).
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.media.update({ where: { id }, data: { url } });
 
-  await audit({
-    actorId: req.user.id,
-    action: 'media.confirm',
-    resource: 'media',
-    resourceId: media.id,
-    req,
+    await audit({
+      db: tx,
+      actorId: req.user.id,
+      action: 'media.confirm',
+      resource: 'media',
+      resourceId: media.id,
+      req,
+    });
+
+    return updated;
   });
-
-  return updated;
 };
 
 export const list = async (query, req) => {
@@ -167,7 +172,10 @@ export const remove = async (id, req) => {
     'Média',
   );
 
-  await prisma.media.update({ where: { id }, data: { deletedAt: new Date() } });
-  await audit({ actorId: req.user.id, action: 'media.delete', resource: 'media', resourceId: id, req });
+  // Audit M3 (2026-12-02) — suppression logique et trace d'audit atomiques.
+  await prisma.$transaction(async (tx) => {
+    await tx.media.update({ where: { id }, data: { deletedAt: new Date() } });
+    await audit({ db: tx, actorId: req.user.id, action: 'media.delete', resource: 'media', resourceId: id, req });
+  });
   return { deleted: true };
 };

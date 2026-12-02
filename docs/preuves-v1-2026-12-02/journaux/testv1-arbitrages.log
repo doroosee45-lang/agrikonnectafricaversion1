@@ -1,0 +1,799 @@
+
+> backend@0.1.0 test:v1
+> node scripts/test-v1.mjs
+
+
+━━ V1 — tests unitaires et d’intégration (base réelle inaccessible) (45 fichier(s)) ━━
+✔ buildDashboard : réponse complète, filtres échos, date de calcul ISO (82.1451ms)
+✔ dashboardCsv : en-tête, sections et échappement des guillemets (9831.7477ms)
+✔ dashboardCsv : un libellé contenant un guillemet est échappé (0.4063ms)
+✔ dashboardQuerySchema : accepte pays ISO et bornes AAAA-MM-JJ (1.1659ms)
+✔ dashboardQuerySchema : refuse les formats invalides (3.8897ms)
+✔ requireMfa : passe quand le second facteur est actif (25755.3831ms)
+✔ requireMfa : refuse sans MFA active (403 + details.mfaRequired) (46998.5792ms)
+✔ requireSuperAdmin : passe pour SUPER_ADMIN avec MFA (7.305ms)
+✔ requireSuperAdmin : refuse un ADMIN même avec MFA (séparation stricte) (37.0335ms)
+✔ requireSuperAdmin : refuse SUPER_ADMIN sans MFA (1.8812ms)
+✔ requireSuperAdmin : refuse sans session (req.user absent) (0.4091ms)
+✔ requireSuperAdmin : lit aussi les rôles du tenant (3.2136ms)
+✔ permissions admin.roles/.security/.flags/.maintenance = SUPER_ADMIN seul (27.3892ms)
+✔ GOVERNANCE_ROLES : rôles de nomination, jamais auto-attribués (1.3289ms)
+[2026-12-02T11:41:05.608Z] [ERROR] [job] notifications.purge en échec : panne simulée notifications
+[2026-12-02T11:41:05.609Z] [ERROR] [job] notifications.purge en échec : panne simulée notifications
+[2026-12-02T11:41:05.609Z] [ERROR] [job] notifications.purge en échec : panne simulée notifications
+[2026-12-02T11:41:05.611Z] [INFO] [job] notifications.purge terminé en 0 ms { deleted: 0, retentionDays: 90, unreadKept: true }
+[2026-12-02T11:41:05.614Z] [INFO] [job] notifications.purge terminé en 1 ms { deleted: 0, retentionDays: 90, unreadKept: true }
+[2026-12-02T11:41:05.615Z] [INFO] [job] notifications.purge terminé en 0 ms { deleted: 0, retentionDays: 90, unreadKept: true }
+[2026-12-02T11:41:05.616Z] [INFO] [job] notifications.purge terminé en 0 ms { deleted: 0, retentionDays: 90, unreadKept: true }
+✔ servicesState : évaluation en direct, identique au rapport de démarrage (4.4422ms)
+✔ healthState : DB, stockage, temps réel, usage API et jobs (27.4234ms)
+✔ supervisionAlerts : services dégradés, jobs en erreur, jobs en pause (3.9522ms)
+✔ pause/reprise : une tâche en pause n’est jamais exécutée (2.07ms)
+✔ runJobManually : audit `admin.job.run` avec motif, 404 si inconnu (2.1231ms)
+✔ RG-M5-2 : verrou — jamais deux exécutions simultanées du même job (1.0165ms)
+✔ jobsView : cadence, dernier passage et prochaine échéance (0.9062ms)
+✔ runJobSchema : motif validé mais facultatif ; jobNameParam borne le nom (0.8873ms)
+✔ broadcast par rôle : seuls les membres actifs porteurs du rôle sont touchés (37.458ms)
+✔ broadcast par pays, et combinaison rôle + pays (intersection) (1.8364ms)
+✔ broadcast : chaque diffusion est auditée avec ses compteurs (0.9087ms)
+✔ history : annonces, lots SMS et taux de délivrance calculé (0.8446ms)
+✔ history : taux nul et explicite sans message (0.4133ms)
+✔ négatifs : annonce sans cible refusée (schéma et garde service) (1.8974ms)
+﹣ listing.approve : statut PUBLISHED via le service métier, notification du producteur (1.952ms) # V2 — modération Marketplace gelée (hors périmètre V1)
+﹣ listing.reject/suspend : mapping HIDDEN/ARCHIVED (25.1959ms) # V2 — modération Marketplace gelée (hors périmètre V1)
+﹣ review : approuver = KEEP (PUBLISHED), refuser = REMOVE (HIDDEN), notif de l auteur (0.1771ms) # V2 — modération Marketplace gelée (hors périmètre V1)
+✔ verification : approve → APPROVED ; suspend → refus explicite (5.986ms)
+✔ file : liste filtrable et paginée par entité (1.981ms)
+✔ négatifs : motif requis, entité inconnue, élément absent (2.0381ms)
+✔ schéma annonce : ciblage obligatoire (rôle ou pays) (0.6618ms)
+✔ auditSeverity : classification déterministe des actions (3.9331ms)
+✔ severityWhere filtre exactement comme auditSeverity classe (partition) (154.1926ms)
+✔ listAuditLogs : filtres acteur (e-mail/nom), action, ressource, dates (1.6303ms)
+✔ schémas de recherche : dates calendrier et gravité validées (2.3606ms)
+✔ exportAudit : CSV/JSON borné, avec avant/après, et journalisé (3.7035ms)
+✔ securityOverview : connexions, verrous, MFA gouvernance, clés, sessions (3.7805ms)
+✔ getPolicy : section security du catalogue M3, lue telle quelle (0.7943ms)
+✔ updatePolicy : écriture via le service de paramètres (révision + audit + plages) (10.0477ms)
+✔ palier 2 : un ADMIN sans rôle SUPER_ADMIN ne modifie pas la politique (0.9285ms)
+✔ requireSuperAdmin : SUPER_ADMIN sans MFA → 403 `mfaRequired` (RG-S1) (1.176ms)
+✔ policyUpdateSchema : objet `values` requis (4.3285ms)
+✔ catalogue M3 : clés, sections, paliers, secrets et défauts cohérents (2.4746ms)
+✔ settingsUpdateSchema accepte les deux formes et refuse le reste (27.6692ms)
+✔ getSettingsView : sections documentées + compat `values` + maintenance (3.471ms)
+✔ écriture forme historique : valeur, révision avant→après et audit (2.6403ms)
+✔ écriture forme par sections : clés complètes, refus hors section et clé inconnue (2.2851ms)
+✔ palier 2 : security.* refusé à un ADMIN, accordé à un SUPER_ADMIN (4.1455ms)
+✔ RG-M3-1 : valeurs hors plage ou de mauvais type refusées (1.8474ms)
+✔ RG-M3-3 : secret chiffré au repos, masqué à la vue et dans les révisions (9.0591ms)
+✔ reset : retour au défaut + audit, clé inconnue en 404 (1.0496ms)
+✔ AC-M3 : module désactivé → 403 module_disabled sur ses routes, ailleurs OK (1.3306ms)
+✔ RG-M3-4 : maintenance → mutations refusées, lectures et exemptions ouvertes (0.6947ms)
+✔ effets : défaillant-libre (panne de lecture = requêtes admises) (0.3724ms)
+✔ régression : le service invalide seul le cache des effets (0.6885ms)
+✔ flags : écriture par lot dans zone_feature_flags + audit + lecture filtrée (1.2951ms)
+✔ flags : refusé sans la permission admin.flags (0.4729ms)
+✔ usersWhere : aucun filtre → compte vivants seulement (3.456ms)
+✔ usersWhere : terme q/recherche sur e-mail, nom, téléphone (85.6138ms)
+✔ usersWhere : filtre rôle → adhésion portant le rôle (0.3885ms)
+✔ usersWhere : statut, pays en majuscules, MFA, vérifications (0.2692ms)
+✔ usersWhere : période createdFrom/createdTo (0.6214ms)
+✔ fiche : compose profil, adhésions/rôles, sécurité et historique (4.8598ms)
+✔ fiche : utilisateur inconnu → 404 (1.2222ms)
+✔ statut : motif requis (3 caractères minimum) (1.061ms)
+✔ statut : jamais sur son propre compte, jamais un SUPER_ADMIN par un ADMIN (1.1108ms)
+✔ statut : RG-G2 — le dernier SUPER_ADMIN actif ne peut pas être suspendu (4.3178ms)
+✔ statut : suspension avec motif → mise à jour + audit avant/après (2.1871ms)
+✔ déverrouillage : compteur remis à zéro, verrou levé, audité (2.5681ms)
+✔ marquage vérifié : e-mail horodaté, motif journalisé (0.9223ms)
+✔ force-logout : révoque réellement les sessions GoTrue puis audit (RG-M2-2) (1.0782ms)
+✔ force-logout : si la révocation échoue, rien n'est prétendu révoqué (0.6876ms)
+✔ attribution MODERATOR : MFA réelle vérifiée, adhésion mise à jour, audit avant/après (11192.4266ms)
+✔ attribution : code MFA invalide → refus (RG-G1) (17.1403ms)
+✔ attribution : rôle déjà porté → 409, et adhésion manquante créée si organisationId fourni (2009.4467ms)
+✔ révocation : rôle retiré, audité ; RG-G2 protège le dernier SUPER_ADMIN (36.3652ms)
+✔ suppression : logique uniquement, sessions révoquées, auditée (24.1378ms)
+✔ portabilité : export complet, sans aucun secret, audité (12.935ms)
+✔ grantRoleSchema : RG-G3 — SUPER_ADMIN exige le mot de passe courant (5.1239ms)
+✔ matrice U-M2-6 : lue dans PERMISSIONS, palier 2 réservé SUPER_ADMIN (1.0459ms)
+✔ H-06 : passer la position en « privée » efface la position publique déjà publiée (29609.4671ms)
+✔ H-01 (partiel) : SUPPORT_AGENT ne publie plus ni taux de change ni prix de marché (24.533ms)
+✔ F-01 : PUT /countries/fx-rates authentifie la session avant de vérifier la permission (1.8968ms)
+✔ M-06 : le formulaire de contact public est limité (par IP et par ferme) (0.7875ms)
+✔ M-14 : comparaison des empreintes de clé d’API en temps constant (1.3698ms)
+✔ H-03 : un rôle métier d’une AUTRE organisation ne s’applique pas dans l’organisation active (6.0032ms)
+✔ H-03 : les rôles de plateforme restent valables quelle que soit l’organisation active (10779.6874ms)
+✔ H-03 : resolveTenant n’hérite pas des droits d’administrateur de A dans B (15.2128ms)
+✔ H-01 : agronome et agent d’appui ne s’obtiennent plus par inscription libre (54.2534ms)
+✔ H-01 : un Super Admin peut attribuer agronome et agent d’appui depuis l’administration (59.555ms)
+✔ H-02 : créer une organisation est réservé aux producteurs (jamais acheteur/investisseur) (0.6444ms)
+✔ H-02 / H-07 : POST et PATCH /organizations portent permission et compte vérifié (0.4736ms)
+✔ H-07 : lecture libre, écriture refusée tant que le compte n’est pas vérifié (2.0285ms)
+✔ H-07 : écriture sans session → 401 (pas de contournement par absence de jeton) (26.616ms)
+✔ M-01 : la même clé d’idempotence de deux utilisateurs ne se confond jamais (5.1774ms)
+✔ C-03 : la preuve est valable pour SON utilisateur et SA session uniquement (11.5105ms)
+✔ C-03 : une preuve expirée, falsifiée ou absente est refusée (13718.24ms)
+✔ C-03 : le session_id est lu dans le JWT d’accès (2.7231ms)
+✔ C-03 : requireMfa refuse une session sans preuve, même si la MFA est activée sur le compte (3.0256ms)
+✔ C-03 : requireSuperAdmin cumule rôle, MFA activée ET session à second facteur (1.2247ms)
+✔ H-04 : changer de mot de passe exige le mot de passe actuel, différent du nouveau (2.316ms)
+✔ M-02 : les routes qui vérifient un code portent le limiteur strict (1.3468ms)
+✔ D3 : limiteur global de production à 1 000 requêtes / 15 min / IP (NAT partagé) (13065.0092ms)
+✔ E1 : même IP, comptes visés différents → compteurs différents (4.0014ms)
+✔ E1 : l’identifiant est normalisé (casse, espaces) et jamais stocké en clair (0.9849ms)
+✔ E1 : même compte visé depuis deux IP → compteurs différents (0.3074ms)
+✔ E1 / M-02 : vérification de code comptée par utilisateur, repli IP sans session (0.7759ms)
+✔ E1 : routes publiques → plafond IP puis compteur (IP, compte) (0.5552ms)
+✔ E1 : /refresh a son propre limiteur, distinct de la connexion (0.1586ms)
+✔ E1 / M-02 : codes MFA/OTP → authLimiter monté APRÈS authenticate (comptage par compte) (0.2733ms)
+✔ E1 : deux comptes derrière la même IP ne se bloquent pas mutuellement (3381.3289ms)
+✔ structurel — `req.user` n’est écrit que dans src/middleware/auth.js (71089.1628ms)
+✔ structurel — toute écriture de `req.user` dérive du jeton, pas de la requête (170.3411ms)
+✔ structurel — le jeton ne vient que de l’en-tête Authorization (2.0052ms)
+✔ fonctionnel — forge par corps `user` : refusé en 401 (1.7781ms)
+✔ fonctionnel — forge par corps `userId` : refusé en 401 (1.5287ms)
+✔ fonctionnel — forge par query `user` : refusé en 401 (0.298ms)
+✔ fonctionnel — forge par params `user` : refusé en 401 (0.254ms)
+✔ fonctionnel — forge par cookies `user` : refusé en 401 (0.151ms)
+✔ fonctionnel — forge par en-tête x-user : refusé en 401 (0.2727ms)
+✔ fonctionnel — forge par en-tête x-user-id : refusé en 401 (0.4607ms)
+✔ fonctionnel — forge par en-tête x-authenticated : refusé en 401 (0.2211ms)
+✔ fonctionnel — forge par en-tête x-forwarded-user : refusé en 401 (0.1379ms)
+✔ fonctionnel — forge par tous en même temps : refusé en 401 (0.5475ms)
+✔ fonctionnel — Authorization sans schéma Bearer : refusé (0.3063ms)
+✔ fonctionnel — Authorization: Bearer vide : refusé (0.5501ms)
+✔ fonctionnel — le raccourci laisse passer un `req.user` déjà résolu (1.0571ms)
+✔ Appels : transitions d’appel autorisées et interdites (6.4075ms)
+✔ Appels : transitions de participant (reconnexion LEFT → JOINED permise) (4.3406ms)
+✔ Appels : aucun jeton pour un invité qui n’a pas accepté (0.5354ms)
+✔ Appels : refus collectif, fin après départ, sonnerie expirée (52.1069ms)
+✔ Appels : actifs seulement si CALLS_ENABLED, LiveKit et modules.appels le permettent (5.6103ms)
+✔ Jetons : micro seul, réception audio, ni vidéo, ni écran, ni données, ni administration (0.615ms)
+✔ Jetons : signés côté serveur, courts, limités à UNE salle et au micro (61.858ms)
+✔ Salles : nom généré par le serveur, imprévisible (60.1857ms)
+✔ Création : le client ne fournit ni nom de salle, ni rôle, ni statut (3.1414ms)
+✔ Câblage : drapeau `modules.appels` sur /calls, permissions alignées sur la messagerie (0.6077ms)
+✔ pooler Supabase en mode session (5432) : avertissement EMAXCONNSESSION (2.7289ms)
+✔ mode transaction complet (6543 + pgbouncer + connection_limit) : aucun avertissement (10.9488ms)
+✔ mode transaction sans pgbouncer=true : avertissement (0.7912ms)
+✔ base locale (hors pooler Supabase) : aucun avertissement (0.3198ms)
+✔ l'avertissement ne contient jamais l'adresse ni le mot de passe (0.3806ms)
+[2026-12-02T11:45:46.562Z] [WARN] [req-test] GET /test — 422 un message
+✔ contrat — chaque fabrique ApiError porte un code et le bon statut (2.0657ms)
+✔ contrat — aucune fabrique ne renvoie un code vide (0.933ms)
+[2026-12-02T11:45:46.770Z] [WARN] [req-test] GET /test — 401 un message
+[2026-12-02T11:45:46.771Z] [WARN] [req-test] GET /test — 403 un message
+[2026-12-02T11:45:46.771Z] [WARN] [req-test] GET /test — 404 un message
+[2026-12-02T11:45:46.771Z] [WARN] [req-test] GET /test — 409 un message
+[2026-12-02T11:45:46.772Z] [WARN] [req-test] GET /test — 413 un message
+[2026-12-02T11:45:46.772Z] [WARN] [req-test] GET /test — 429 un message
+[2026-12-02T11:45:46.772Z] [ERROR] [req-test] GET /test — {
+  name: 'ApiError',
+  message: 'un message',
+  code: 'INTERNAL_ERROR',
+  stack: 'ApiError: un message\n' +
+    '    at ApiError.internal (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/shared/errors/ApiError.js:76:12)\n' +
+    '    at TestContext.<anonymous> (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/tests/errorCodeContract.test.mjs:84:67)\n' +
+    '    at async Test.run (node:internal/test_runner/test:1409:7)\n' +
+    '    at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)'
+}
+[2026-12-02T11:45:46.800Z] [WARN] [req-test] GET /test — 418 théière
+✔ contrat — le corps d’erreur expose `code`, sans rien retirer (260.3738ms)
+[2026-12-02T11:45:46.807Z] [WARN] [req-test] GET /test — 422 Validation error
+✔ contrat — `code` est présent même quand l’erreur n’en porte pas (4.9806ms)
+[2026-12-02T11:45:46.810Z] [WARN] [req-test] GET /test — 422 Corps de requête JSON invalide
+✔ contrat — une erreur Zod normalisée porte un code (3.6787ms)
+[2026-12-02T11:45:46.811Z] [WARN] [req-test] GET /test — 413 Corps de requête trop volumineux
+✔ contrat — un corps JSON invalide normalisé porte un code (1.3824ms)
+[2026-12-02T11:45:46.813Z] [ERROR] [req-test] GET /test — {
+  name: 'Error',
+  message: 'secret de la pile',
+  code: null,
+  stack: 'Error: secret de la pile\n' +
+    '    at TestContext.<anonymous> (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/tests/errorCodeContract.test.mjs:136:44)\n' +
+    '    at Test.runInAsyncScope (node:async_hooks:226:14)\n' +
+    '    at Test.run (node:internal/test_runner/test:1402:25)\n' +
+    '    at Test.processPendingSubtests (node:internal/test_runner/test:974:18)\n' +
+    '    at Test.postRun (node:internal/test_runner/test:1542:19)\n' +
+    '    at Test.run (node:internal/test_runner/test:1467:12)\n' +
+    '    at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)'
+}
+✔ contrat — un corps trop volumineux normalisé porte PAYLOAD_TOO_LARGE (1.5151ms)
+✔ contrat — une erreur inconnue devient INTERNAL_ERROR, sans fuite de détail (6.1737ms)
+✔ contrat — les limiteurs de débit exposent `code` à la racine (81.727ms)
+✔ contrat — l’OpenAPI déclare `code` comme requis dans ErrorEnvelope (79.0099ms)
+✔ contrat — le 413 est documenté (3.8868ms)
+[2026-12-02T11:46:08.301Z] [WARN] [req-test] GET /test — 401 Code de double authentification requis
+✔ contrat — aucune fabrique ApiError ne reçoit plus d’arguments qu’elle n’en déclare (21309.9545ms)
+✔ contrat — unauthorized et forbidden portent bien `details` quand on leur en donne (4.031ms)
+✔ contrat — `details.mfaRequired` atteint le corps de la réponse 401 (4.6348ms)
+✔ AUTH-01 : le contrat d’inscription refuse un email invalide et un mot de passe faible (7.2016ms)
+✔ AUTH-02 : un pays hors référentiel ISO est refusé au contrat (30313.279ms)
+✔ PROF-03 : les permissions effectives découlent du rôle, jamais du client (8.6035ms)
+✔ CROP-01 : le référentiel des cultures est lisible par tous, modifiable par l’administration seule (1.6343ms)
+✔ CROP-02 : l’administration ne peut pas écrire le référentiel sans être authentifiée comme telle (1.8961ms)
+✔ PLOT-01 : une parcelle d’une autre exploitation est introuvable (404, pas 403) (33.1903ms)
+✔ PROD-01 : une parcelle rattachée à une autre exploitation est refusée (59.9091ms)
+✔ PROD-02 : une culture hors référentiel ne peut pas être déclarée (2.2042ms)
+✔ PROD-05 : le contrat marque éditables seulement les récoltes déclarées par l’utilisateur (5.4963ms)
+✔ COOP-02 : un membre inexistant ne peut pas être ajouté à une coopérative (4.7294ms)
+✔ COOP-05 : un membre ne voit que ses propres adhésions coopératives (2.8894ms)
+✔ MAP-01 : la carte publique n’expose que les coordonnées arrondies (2.3539ms)
+✔ MAP-02 : une bbox malformée est refusée explicitement (1.8928ms)
+✔ PUB-01 : un profil public non publié reste introuvable (1.6317ms)
+✔ VER-01 : une seconde demande de vérification en attente est refusée (1.8847ms)
+✔ NOTIF-03 : un canal désactivé par l’utilisateur ne reçoit rien (2.7286ms)
+✔ NOTIF-01 : une notification est créée sur un canal activé, avec sa préférence respectée (1.7784ms)
+✔ FX-01 : un taux nul ou négatif est refusé (2.334ms)
+✔ FX-02 : une date de cotation future est refusée (0.8217ms)
+✔ FX-03 : une cotation identique rejouée ne crée pas de doublon (9.9907ms)
+✔ fileMagic — chaque signature connue est reconnue (7.7619ms)
+✔ fileMagic — le type est rattaché à la bonne famille de dépôt (0.4521ms)
+✔ fileMagic — un contenu inconnu n’est reconnu comme aucun type (2.1704ms)
+✔ fileMagic — une extension .jpg sur un contenu PNG est refusée (0.5437ms)
+✔ fileMagic — un relevé GPR déclaré DRONE_IMAGE est refusé (1.687ms)
+✔ fileMagic — une image déclarée GPR est refusée (0.2677ms)
+✔ fileMagic — un contenu sans signature est refusé quel que soit le type déclaré (0.2681ms)
+✔ fileMagic — SEG-Y est signalé comme contrôle faible (0.2529ms)
+✔ fileMagic — un ZIP accepté comme GPR est signalé contrôle faible (0.3354ms)
+✔ fileMagic — JPEG, PNG et TIFF restent des contrôles pleins (0.4536ms)
+✔ fileMagic — les deux conventions SEG-Y (EBCDIC et ASCII) sont acceptées (0.3429ms)
+✔ assainirNom — les séparateurs de chemin sont neutralisés (8.5501ms)
+✔ assainirNom — l’octet nul et les caractères de contrôle sont retirés (0.3504ms)
+✔ assainirNom — accents et espaces produisent un nom stable (20.1223ms)
+✔ assainirNom — un nom entièrement invalide retombe sur « fichier » (1.1347ms)
+✔ assainirNom — la longueur est bornée (10.1069ms)
+✔ extensionDe — renvoie l’extension en minuscules, sans point (0.3401ms)
+✔ stockage — refuse un dossier public (1.2752ms)
+✔ stockage — accepte un dossier hors racine publique (0.386ms)
+✔ stockage — exige une racine pour le pilote local (0.2298ms)
+✔ stockage — un pilote inconnu est une erreur, pas un repli sur local (151.5401ms)
+✔ stockage — la clé ne peut pas sortir de la racine (0.5629ms)
+✔ PNG — dimensions, profondeur et type de couleur sont lus (7.0554ms)
+✔ PNG — la résolution au sol vient de pHYs, pas d’une estimation (2.292ms)
+✔ PNG — un texte tEXt est rapporté, un bloc eXIf est signalé (2.1131ms)
+✔ PNG — un fichier tronqué est une erreur explicite, pas une exception (2.9117ms)
+✔ JPEG — largeur et hauteur ne sont pas inversées (19.7519ms)
+✔ JPEG — un encodage progressif est signalé (0.319ms)
+✔ JPEG — sans trame SOF, aucune dimension n’est inventée (0.6894ms)
+✔ GeoTIFF — ancrage et résolution sont lus, et le coin est déduit (38.9617ms)
+✔ GeoTIFF — sans ancrage, aucune coordonnée n’est supposée (11.3456ms)
+✔ TIFF — plusieurs valeurs d’une étiquette restent un tableau (10.9839ms)
+✔ TIFF — le BigTIFF est refusé explicitement, pas lu à moitié (0.7529ms)
+✔ TIFF — un ordre d’octets invalide est refusé (1.141ms)
+✔ SEG-Y — les paramètres d’acquisition sont lus en grand boutisme (29.2887ms)
+✔ SEG-Y — la durée de trace est marquée comme calculée (0.3521ms)
+✔ SEG-Y — un en-tête EBCDIC est reconnu comme tel (0.2049ms)
+✔ SEG-Y — un en-tête binaire incomplet est refusé (1.1795ms)
+✔ analyse — une archive ZIP est conservée mais non ouverte, et c’est dit (0.2327ms)
+✔ analyse — un format sans lecteur est signalé, pas ignoré (0.1556ms)
+✔ analyse — aucune exception ne remonte, quel que soit le contenu (0.3699ms)
+✔ AUTH V1 requires each identity, contact, confirmation and terms field (97.9312ms)
+✔ ORG V1 validates required location, ISO currency and optional profile fields (3.3752ms)
+✔ FARM V1 requires farm type and administrative location and validates GPS pairs (1.2398ms)
+✔ PLOT V1 accepts required closed GeoJSON and rejects open rings (9.0896ms)
+✔ HARV V1 validates positive quantity, normalized unit and optional nonnegative losses (1.5653ms)
+✔ CROP V1 validates all catalog fields and profile edits accept address and language (0.6031ms)
+[2026-12-02T11:46:27.107Z] [WARN] [req-i18n] GET /t — 404 Parcelle introuvable
+[2026-12-02T11:46:27.121Z] [WARN] [req-i18n] GET /t — 404 Parcelle introuvable
+✔ Accept-Language — choix de la langue prise en charge, repli français (2.0495ms)
+✔ catalogue — aucun doublon, paramètres identiques, traductions non vides (5.2476ms)
+✔ traduction — messages simples, gabarits, repli et français inchangé (115.3066ms)
+✔ errorHandler — français par défaut identique, anglais sur demande, code machine inchangé (17.027ms)
+✔ validation — code inchangé, message ajouté et localisé (défauts Zod compris) (2.4193ms)
+✔ middleware validate — erreurs par champ dans la langue de la requête (0.6378ms)
+✔ success() — message traduit selon la langue de la requête ou du contexte (0.4739ms)
+[2026-12-02T11:46:52.066Z] [INFO] [job] notifications.purge terminé en 22597 ms { deleted: 1, retentionDays: 90, unreadKept: true }
+[2026-12-02T11:46:52.744Z] [INFO] [job] notifications.purge terminé en 3 ms { deleted: 0, retentionDays: 90, unreadKept: true }
+[2026-12-02T11:46:52.746Z] [INFO] [job] notifications.purge terminé en 1 ms { deleted: 0, retentionDays: 90, unreadKept: true }
+[2026-12-02T11:46:52.752Z] [ERROR] [job] notifications.purge en échec : échec de test
+[2026-12-02T11:46:52.756Z] [INFO] [jobs] planificateur démarré : 3 tâche(s)
+✔ NOTIF-02 : seules les notifications lues et anciennes sont purgées (23281.3404ms)
+✔ Supervision : chaque tâche est listée avec sa cadence et son dernier résultat (5.9006ms)
+✔ Supervision : le déclenchement manuel est audité, un nom inconnu renvoie null (5.0512ms)
+✔ Verrou scheduler : PostgreSQL acquiert un verrou de transaction (libéré au COMMIT) en cas de succès (2.7358ms)
+✔ Verrou scheduler : échec du job → la transaction est annulée (verrou libéré au ROLLBACK) (4.8614ms)
+✔ Verrou scheduler : un verrou détenu par un autre processus saute le job (1.1414ms)
+✔ Planificateur : démarrage et arrêt sans laisser de minuteur actif (1.7068ms)
+prisma:error 
+Invalid `prisma.callSession.findMany()` invocation:
+
+
+Can't reach database server at `127.0.0.1:1`
+
+Please make sure your database server is running at `127.0.0.1:1`.
+[2026-12-02T11:48:07.715Z] [ERROR] [job] calls.expireRinging en échec : 
+Invalid `prisma.callSession.findMany()` invocation:
+
+
+Can't reach database server at `127.0.0.1:1`
+
+Please make sure your database server is running at `127.0.0.1:1`.
+prisma:error 
+Invalid `prisma.idempotencyKey.deleteMany()` invocation:
+
+
+Can't reach database server at `127.0.0.1:1`
+
+Please make sure your database server is running at `127.0.0.1:1`.
+[2026-12-02T11:48:16.823Z] [ERROR] [job] idempotency.purge en échec : 
+Invalid `prisma.idempotencyKey.deleteMany()` invocation:
+
+
+Can't reach database server at `127.0.0.1:1`
+
+Please make sure your database server is running at `127.0.0.1:1`.
+[2026-12-02T11:48:16.825Z] [INFO] [job] notifications.purge terminé en 1 ms { deleted: 0, retentionDays: 90, unreadKept: true }
+✔ Robustesse : un job en échec n’interrompt pas les autres (84072.107ms)
+✔ matching : chaque critère est expliqué, jamais un score opaque (3.6926ms)
+✔ matching : un volume insuffisant fait échouer le critère volume (0.6249ms)
+✔ matching : une culture différente fait échouer le critère produit (0.3088ms)
+✔ convert : refuse un taux non daté ou non sourcé (0.392ms)
+✔ convert : même devise = pas de conversion (0.2691ms)
+✔ validFxRate : exige valeur, date et source (0.3893ms)
+✔ round : évite les erreurs de flottants (0.2644ms)
+✔ RBAC : un producteur ne peut pas modérer une annonce (0.3253ms)
+✔ RBAC : les transitions de commande sont réservées aux parties (0.2737ms)
+✔ RBAC : un investisseur n'écrit pas de projet (0.3951ms)
+✔ RBAC : toute permission déclarée a au moins un rôle (0.8505ms)
+✔ distanceKm : ordre de grandeur correct et valeurs manquantes gérées (3.1375ms)
+✔ approximate : la position publique est dégradée (0.4477ms)
+✔ parseBbox : refuse une bbox invalide (1.7862ms)
+✔ isClientId / isUlid : validation stricte des ids clients (2.0013ms)
+✔ resolveId : honore un id client valide, sinon génère (0.4925ms)
+✔ slugify : accents retirés et caractères nettoyés (2.178ms)
+✔ uniqueSlug : ajoute un suffixe en cas de collision (0.515ms)
+✔ MSG-01 : une conversation doit être rattachée à un dossier dont on est partie (37376.7199ms)
+✔ MSG-01 : les participants doivent tous être parties au dossier (7.4761ms)
+✔ MSG-01 : un seul fil par dossier — le second appel réutilise (10.7051ms)
+✔ MSG-02 : message posté, notifié au destinataire, visible des deux parties (6.5919ms)
+✔ MSG-02 : accusés de lecture et compteur de non-lus (6.2345ms)
+✔ MSG-02 : pièce jointe invalide refusée (URL http(s) ou clé de stockage) (632.2849ms)
+✔ MSG-03 : un message signalé est conservé (jamais supprimé) (3.436ms)
+✔ MSG-02 : un fil archivé ou bloqué refuse les nouveaux messages (1.3758ms)
+✔ MSG-02 : le blocage de modération ferme le fil aux deux parties (2.2319ms)
+✔ MSG-01 : un tiers ne peut pas lire un fil dont il n'est pas partie (2.0409ms)
+✔ MSG-02 : pagination par curseur (before) sans doublon ni perte (53.1388ms)
+✔ senderId : un identifiant conforme est accepté (2.7615ms)
+✔ senderId : plus de 11 caractères est refusé (0.4593ms)
+✔ senderId : uniquement numérique est refusé (0.1434ms)
+✔ senderId : un identifiant générique est signalé (1.5015ms)
+✔ senderId : vide est refusé (0.3736ms)
+✔ senderId : caractère non autorisé est refusé (0.2252ms)
+✔ expéditeur : un identifiant alphanumérique est accepté comme tel (0.2835ms)
+✔ expéditeur : un numéro E.164 est accepté comme numéro, pas comme identifiant (0.1772ms)
+✔ expéditeur : des chiffres sans « + » restent un identifiant, et sont refusés (0.1841ms)
+✔ expéditeur : un « + » suivi d’un numéro malformé est refusé comme numéro (0.3543ms)
+✔ expéditeur : vide est refusé (0.1614ms)
+✔ accountSid : le préfixe AC et 32 hexadécimaux sont attendus (0.1737ms)
+✔ isLocalUrl : localhost, boucle locale et réseaux privés sont détectés (0.5222ms)
+✔ isLocalUrl : une URL publique n’est pas locale (0.1196ms)
+✔ isLocalUrl : une URL invalide ne lève pas et n’est pas déclarée locale (0.4469ms)
+✔ SMS : une configuration Twilio complète ne produit aucune erreur (0.2195ms)
+✔ SMS : provider console n’exige rien (0.0553ms)
+✔ SMS : SID manquant bloque le démarrage (0.0681ms)
+✔ SMS : un SID qui ne commence pas par AC bloque, en nommant la cause probable (0.3209ms)
+✔ SMS : jeton manquant bloque le démarrage (0.1016ms)
+✔ SMS : expéditeur manquant ou non conforme bloque (0.1153ms)
+✔ SMS : URL de rappel en localhost avertit sans bloquer (0.7085ms)
+✔ SMS : URL de rappel absente avertit (0.2145ms)
+✔ SMS : une URL publique ne produit aucun avertissement de rappel (0.1422ms)
+✔ SMS : le repli numérique exige un E.164 valide (0.1971ms)
+✔ SMS : sans TWILIO_FALLBACK_FROM, aucun repli n’est annoncé (0.0901ms)
+✔ SMS : provider webhook sans URL bloque (0.0779ms)
+✔ e-mail : provider console n’exige rien (0.1439ms)
+✔ e-mail : resend sans clé bloque, en expliquant la conséquence (0.1799ms)
+✔ e-mail : sendgrid sans clé bloque aussi (0.114ms)
+✔ e-mail : expéditeur absent ou malformé bloque (0.3683ms)
+✔ e-mail : un domaine d’exemple avertit (0.1237ms)
+✔ e-mail : EMAIL_VERIFIED_DOMAINS valide le domaine (0.0839ms)
+✔ e-mail : un domaine d’exemple reste refusé même s’il est déclaré vérifié (0.0568ms)
+✔ e-mail : webhook sans URL bloque, URL locale avertit (0.0977ms)
+✔ messagerie : le rapport consolidé cumule SMS et e-mail (0.1999ms)
+✔ messagerie : une configuration complète ne produit aucune erreur (0.0999ms)
+✔ messagerie : aucun message ne contient une valeur de secret (0.1706ms)
+✔ codes de secours — les deux écrans rendent bien les codes renvoyés par `confirm` (1.4305ms)
+✔ codes de secours — la seule sortie est la fermeture, aucun bouton de ré-affichage (0.4267ms)
+✔ structurel — aucun `console.*` ne porte les codes de secours (0.7773ms)
+✔ structurel — les codes de secours ne sont pas persistés (0.7113ms)
+✔ structurel — `backupCodes` n’est renvoyé que par `confirm` côté serveur (49.7811ms)
+✔ structurel — l’audit de `confirm` ne journalise pas les codes eux-mêmes (1.6658ms)
+✔ écrans — le secret TOTP n’est rendu dans aucun écran (52767.9773ms)
+✔ écrans — le QR code est bien utilisé à la place du secret (144.2049ms)
+✔ clients — aucun `console.*` ne porte le secret, l’otpauthUrl ni le code MFA (34627.8308ms)
+✔ backend — le service MFA ne journalise pas le secret (62.1992ms)
+✔ backend — l’audit MFA n’enregistre pas la valeur du secret (4.8735ms)
+✔ contrat — verify-email et mfa/verify sont appelés par les deux clients (251.6907ms)
+✔ contrat — les écrans appellent bien ces wrappers (554.2088ms)
+✔ multipart — la frontière est extraite, avec ou sans guillemets (13.6009ms)
+✔ multipart — champs texte et fichiers sont séparés (4.894ms)
+✔ multipart — les octets binaires ne sont pas altérés (0.8ms)
+✔ multipart — le CRLF du délimiteur n’est pas compté dans le fichier (0.5657ms)
+✔ multipart — un nom de fichier vide reste une partie fichier (0.5178ms)
+✔ multipart — un corps sans frontière est refusé (1.484ms)
+✔ multipart — le plafond est appliqué pendant la lecture, pas après (3.6243ms)
+✔ multipart — un Content-Type absent est refusé avant toute lecture (1.1847ms)
+✔ multipart — lireCorpsPlafonne rend les octets intacts sous le plafond (1.1569ms)
+✔ SigV4 — la signature reproduit le vecteur officiel AWS (25.8141ms)
+✔ SigV4 — le profil S3 signe l’empreinte du corps (0.663ms)
+✔ SigV4 — les paramètres sont triés après encodage, comme l’exige la norme (61.3904ms)
+✔ SigV4 — un chemin à segments réservés n’encode pas les barres obliques (0.4258ms)
+✔ S3 — une configuration incomplète refuse de démarrer (0.6312ms)
+✔ S3 — l’écriture envoie un PUT signé avec l’empreinte du corps (91.4671ms)
+✔ S3 — la lecture partielle envoie un en-tête Range (12.9578ms)
+✔ S3 — l’adressage virtual-host met le panier dans l’hôte signé (1.2544ms)
+✔ S3 — le style path-style garde le panier dans le chemin (0.9562ms)
+✔ S3 — virtual-host sur une adresse IP est une erreur explicite (2.217ms)
+✔ S3 — l’existence d’un objet est un HEAD, pas un téléchargement (31.0492ms)
+✔ S3 — un refus du serveur est une erreur nommée, sans corps brut (7.1525ms)
+✔ S3 — la suppression envoie un DELETE (6.1758ms)
+✔ OpenAPI : chaque note sémantique vise une opération qui existe (6.4616ms)
+✔ OpenAPI : chaque note apparaît bien dans la description générée (0.5104ms)
+✔ OpenAPI (D2) : /seasons/stats, non monté, est absent du contrat servi (0.2555ms)
+✔ OpenAPI : /seasons/stats documente la séparation des kilos (archive historique hors V1) (589.7282ms)
+✔ E.164 : le backend valide exactement +, 1-9, puis 6 à 14 chiffres (1.709ms)
+✔ E.164 : les trois implémentations portent la même regex (715.5263ms)
+✔ E.164 : les écrans web et mobile ne divergent pas l’un de l’autre (2.3543ms)
+✔ E.164 : le bouton « donner mon accord » ne s’active que sur un numéro valide (0.6729ms)
+✔ E.164 : le retrait reste possible même sans numéro valide (0.4066ms)
+✔ professional profile accepts optional individual career fields (2.2965ms)
+✔ individual profile update rejects organization legal fields (1.7427ms)
+✔ organization settings are distinct and validated independently (2.7581ms)
+✔ organization update does not accept person-only professional fields (0.2916ms)
+✔ account communication preferences remain separate from notification matrix (0.2286ms)
+✔ URL web publique — hors production, la valeur locale par défaut est acceptée (2.1651ms)
+✔ URL web publique — en production, une adresse https publique est acceptée (0.3169ms)
+✔ URL web publique — en production, localhost, http, un chemin ou une valeur vide sont refusés (1.0668ms)
+✖ URL web publique — le démarrage en production s’arrête vraiment sur la valeur par défaut (1113.171ms)
+✔ FCM : assertion OAuth RS256 vérifiable, portée firebase.messaging, 1 h, clé PEM échappée acceptée (53.9158ms)
+✔ APNs : jeton fournisseur ES256 (P1363), kid et iss attendus, vérifiable (7977.4413ms)
+✔ FCM : appel entrant = message de DONNÉES priorité haute, TTL = sonnerie, valeurs en chaînes (5.3229ms)
+✔ APNs : VoIP sur <bundle>.voip, priorité 10, expiration courte, charge sans aps (4.2632ms)
+✔ Révocation : seulement sur refus DÉFINITIF du fournisseur (2.5249ms)
+✔ Plan d’envoi : VoIP iOS UNIQUEMENT pour un appel entrant ; jamais de VoIP pour arrêter une sonnerie (1.4176ms)
+✔ Configuration : désactivé par défaut, fournisseur incomplet = inutilisé, contradiction signalée (1.5575ms)
+✔ Journaux : jeton d’appareil masqué (1.7671ms)
+✔ Enregistrement d’appareil : entrée stricte (pas d’utilisateur ni de statut fournis par le client) (7.5676ms)
+✔ heureLocale — la conversion se fait vers le fuseau du destinataire (87.9424ms)
+✔ heureLocale — un fuseau inconnu est refusé, pas remplacé (2.2551ms)
+✔ heureLocale — une date invalide est refusée (0.8432ms)
+✔ fenêtre traversant minuit — 21:00 à 06:00 (1.6046ms)
+✔ fenêtre dans la même journée — 09:00 à 17:00 (0.947ms)
+✔ fenêtre — début égal à fin ne coupe pas tout le canal (0.6059ms)
+✔ fenêtre — la réponse dit quoi a été appliqué (0.3136ms)
+✔ fenêtre — les deux fuseaux de la RDC ne donnent pas la même réponse (0.4439ms)
+✔ enMinutes — HH:MM en minutes depuis minuit (0.2708ms)
+✔ débit — les requêtes passent sous le plafond, puis refus 429 au plafond (763.2034ms)
+✔ débit — le compteur est par adresse IP, pas global (794.8611ms)
+[2026-12-02T11:50:45.945Z] [INFO] [EMAIL:console] → awa@test.cd | AGRIKONNECT — Ton profil est vérifié
+Ta demande de vérification a été approuvée. Le statut est désormais visible sur ton profil public.
+✔ PROF-01 : le profil se lit et se met à jour, toute modification est auditée (18498.0454ms)
+✔ PROF-01 : un changement de numéro invalide la vérification précédente (6.8914ms)
+✔ PROF-02 : la visibilité par champ décide ce qui sort en public (téléphone masqué par défaut) (6.0799ms)
+✔ PROF-04 : aucune donnée personnelle dans une vue publique (5.3656ms)
+✔ AUTH-07 : la vérification d’email est un jeton à usage unique, jamais un simple drapeau (5.925ms)
+✔ FARM-03 : l’archivage est logique (aucune suppression physique) (2.5689ms)
+✔ FARM-04 : publier un profil exige une identité vérifiée (4.9948ms)
+✔ PLOT-02 : l’historique cultural est conservé et borné au tenant (3.0164ms)
+✔ PLOT-03 : la mise à jour est protégée par une version (écriture concurrente refusée) (2.1812ms)
+✔ PLOT-04 : la parcelle est archivée, jamais supprimée (2.0827ms)
+✔ CROP-02 : le référentiel des cultures n’est pas modifiable par un producteur (3.4988ms)
+✔ CROP-03 : les noms sont localisés, la langue demandée est servie quand elle existe (1.1605ms)
+✔ PROD-03 : les statistiques de production sont agrégées par culture, sans invention (4.5353ms)
+✔ PROD-04 : la provenance d’une production est portée par la ligne, pas déduite (23.7773ms)
+✔ COOP-01 : une coopérative est rattachée à une organisation unique (0.6709ms)
+✔ COOP-03 : l’import CSV de membres dispose d’un essai à blanc (2.0889ms)
+✔ COOP-04 : le consentement du membre est porté par périmètre (1.3653ms)
+✔ COOP-05 : la vue d’ensemble n’agrège que les membres consentants (1.6637ms)
+✔ PUB-02 : un ancien slug redirige vers le profil courant (jamais de lien mort) (1.2279ms)
+✔ PUB-04 : le partage social expose des balises Open Graph complètes (1.3655ms)
+✔ PUB-06 : le formulaire de contact n’expose jamais l’adresse du producteur (3.3582ms)
+✔ MAP-02 : la carte publique filtre par bbox et publie des coordonnées arrondies (3.2234ms)
+✔ MAP-03 : la carte filtre aussi par culture et par pays (13.3473ms)
+✔ VER-02 : la vérification est instruite par un tiers, avec motif obligatoire (14.1922ms)
+✔ VER-03 : la décision se répercute sur la ressource vérifiée, avec la provenance (1.5037ms)
+✔ VER-04 : aucune note globale de confiance n’est calculée ni exposée (3.9577ms)
+✔ VER-05 : une demande déjà traitée ne peut pas être rejouée (1.5742ms)
+✔ SOIL-02 : le rapport de laboratoire est rattaché au relevé, jamais recopié en clair (2.4373ms)
+✔ SOIL-03 : S1 ne produit aucun conseil automatique (1.5821ms)
+✔ SEC-01 : la limitation de débit coupe les tentatives d’authentification (1315.7303ms)
+prisma:error 
+Invalid `prisma.setting.findMany()` invocation:
+
+
+Can't reach database server at `127.0.0.1:1`
+
+Please make sure your database server is running at `127.0.0.1:1`.
+[2026-12-02T11:51:13.312Z] [WARN] [4e18d00c-4b23-4ec4-b59a-2bd2bde86339] GET /api/v1/me — 401 Token d'authentification manquant
+[0mGET /api/v1/me [33m401[0m 25665.210 ms - 136[0m
+✔ SEC-02 : un jeton absent est refusé par l’authentification (26064.3404ms)
+✔ SEC-03 : l’autorisation refuse un rôle sans la permission demandée (6.5114ms)
+✔ SEC-04 : le tenant effectif provient de l’appartenance, jamais d’un en-tête libre (4.4811ms)
+✔ SEC-05 : les opérateurs de requête sont rejetés (anti-injection) (0.6136ms)
+[2026-12-02T11:51:13.384Z] [WARN] [b7f9c3fc-58f2-42e7-9671-364e11a5651a] GET /health — 404 Route introuvable : GET /health
+[0mGET /health [33m404[0m 0.819 ms - 131[0m
+✔ SEC-06 : les en-têtes de sécurité HTTP sont posés par l’application (25.9765ms)
+[2026-12-02T11:51:13.397Z] [WARN] [null] GET /health — 403 Origine non autorisée par CORS : https://evil.example
+[2026-12-02T11:51:13.400Z] [WARN] [726c3b16-75d2-491d-a009-2a23dca7100f] GET /health — 404 Route introuvable : GET /health
+[0mGET /health [33m404[0m 0.420 ms - 131[0m
+✔ SEC-07 : le CORS n’ouvre que les origines déclarées (14.3313ms)
+[2026-12-02T11:51:15.224Z] [WARN] [587ae4c9-5c56-49fe-bb9f-49c2dfa33777] POST /api/v1/auth/login — 413 Corps de requête trop volumineux
+✔ SEC-08 : un corps trop volumineux est refusé en 413, pas en 500 (1827.8141ms)
+✔ SEC-09 : les secrets sont hachés, jamais stockés en clair (1.9748ms)
+✔ SEC-10 : le journal d’audit est append-only (aucune API de mise à jour) (163.4944ms)
+✔ SEC-11 : aucune donnée sensible dans les journaux (0.5256ms)
+prisma:error 
+Invalid `prisma.setting.findMany()` invocation:
+
+
+Can't reach database server at `127.0.0.1:1`
+
+Please make sure your database server is running at `127.0.0.1:1`.
+[2026-12-02T11:51:36.661Z] [WARN] [82031644-4c41-4476-bd94-42f0f300a923] POST /api/v1/orders — 404 Route introuvable : POST /api/v1/orders
+[0mPOST /api/v1/orders [33m404[0m 21258.373 ms - 139[0m
+[2026-12-02T11:51:36.698Z] [INFO] [jobs] planificateur démarré : 3 tâche(s)
+✔ SEC-12 : l’idempotence est appliquée par un middleware dédié (21286.8064ms)
+✔ NFR-02 : la pagination est bornée (page ≥ 1, limite plafonnée) (6.8314ms)
+✔ NFR-03 : les écritures multi-tables passent par une transaction (4.2968ms)
+✔ NFR-05 : les journaux portent un horodatage et un niveau exploitables (1.0072ms)
+✔ NFR-06 : les tâches planifiées exposent leur état de supervision (2.8602ms)
+✔ NFR-07 : le temps réel ne fait que diffuser, jamais écrire (292.8987ms)
+[2026-12-02T11:51:37.011Z] [WARN] [req-erreur-1] GET /boom — 404 introuvable
+✔ NFR-11 : chaque requête porte un identifiant de corrélation, repris dans les erreurs (27.9072ms)
+✔ I18N-01 : le français est la langue de référence du produit (0.4847ms)
+✔ I18N-02 : les erreurs sont structurées et lisibles, jamais des traces techniques (0.2418ms)
+✔ I18N-03 : unités et devises sont explicites, jamais implicites (0.3718ms)
+✔ F2 : en production, l’absence de SETTINGS_SECRET_KEY bloque le démarrage (1.9211ms)
+✔ F2 : hors production, l’absence de clé n’empêche pas de démarrer (1.3141ms)
+✔ F2 : aucun repli sur la clé de service en production (0.3322ms)
+✔ F2 : le message d’erreur cite la variable, jamais une valeur (0.3413ms)
+[2026-12-02T11:50:04.968Z] [ERROR] Échec de l'écriture du journal d'audit : {
+  name: 'Error',
+  message: 'audit indisponible',
+  code: null,
+  stack: 'Error: audit indisponible\n' +
+    '    at fake.auditLog.create (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/tests/socleV1Consolidation.test.mjs:153:48)\n' +
+    '    at audit (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/shared/audit.js:44:23)\n' +
+    '    at file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/modules/productions/productions.service.js:263:11'
+}
+[2026-12-02T11:50:04.987Z] [ERROR] Échec de la publication de l'événement harvest.archived (harvest:prod_a_000001) : {
+  name: 'Error',
+  message: 'outbox indisponible',
+  code: null,
+  stack: 'Error: outbox indisponible\n' +
+    '    at fake.domainEvent.create (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/tests/socleV1Consolidation.test.mjs:164:51)\n' +
+    '    at publishDomainEvent (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/shared/domainEvents.js:55:26)\n' +
+    '    at file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/modules/productions/productions.service.js:308:11\n' +
+    '    at async Module.archive (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/src/modules/productions/productions.service.js:302:3)\n' +
+    '    at async waitForActual (node:assert:615:5)\n' +
+    '    at async strict.rejects (node:assert:738:25)\n' +
+    '    at async TestContext.<anonymous> (file:///D:/AGRIKONNECT/Soupabase/Nouveau%20dossier/V1/agrikonnect-africa-final/backend/tests/socleV1Consolidation.test.mjs:165:5)\n' +
+    '    at async Test.run (node:internal/test_runner/test:1409:7)\n' +
+    '    at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)'
+}
+✔ Codes traçables : format pays + aléa Crockford, lot daté par l'année de récolte (15.9914ms)
+✔ API d'intégration : jetons courts ou mal formés ignorés, correspondance par service (14877.7885ms)
+✔ Récolte : rattacher à l'exploitation d'une autre organisation est refusé (404) (14.1001ms)
+✔ Récolte : mise à jour légitime → événement harvest.updated sans donnée personnelle (2.8918ms)
+✔ Récolte : déclaration → code de lot, pays d'origine et événement harvest.declared (2.7781ms)
+✔ Événements : curseur exclusif, filtre par type, nextAfter = dernière séquence (4.5273ms)
+✔ Atomicité : un audit en échec dans la transaction fait échouer la mise à jour (jamais avalé) (24.78ms)
+✔ Atomicité : un événement en échec dans la transaction fait échouer l'archivage (3.1855ms)
+✔ R1 — socket : un compte non vérifié ne peut pas envoyer (7.2177ms)
+✔ R1 — socket : hors du fil, réponse NOT_FOUND (comme le REST) (21000.0239ms)
+✔ R1 — socket : l’organisation retenue est celle qui participe au fil, pas la première (3.4816ms)
+✔ R1 — socket : sans `messages.write` dans l’organisation du fil, refus (0.7876ms)
+✔ R1 — socket : charge utile validée comme en REST (4.273ms)
+✔ H-07 — seule la synchronisation (lecture en POST) est exemptée (0.5942ms)
+✔ M1 — un tiers ne récupère jamais un message existant via `localTempId` (12.7031ms)
+✔ M1 — identifiant déjà pris dans un autre fil : 409, pas 500 (0.947ms)
+✔ M1 — même expéditeur, même fil : la réémission renvoie le message d’origine (0.5938ms)
+✔ M1 — `localTempId` mal formé : 422 (0.9527ms)
+✔ Pièces jointes — une clé de stockage d’une autre organisation est refusée (3.5953ms)
+✔ A3 — URL externe refusée pour un nouveau message (décision d’architecture) (0.4888ms)
+✔ Pièces jointes — `attachmentUrls` aligné ; jamais de signature pour une clé étrangère ni une ancienne URL (A3) (1.2375ms)
+✔ M2 — au-delà d’une page, aucun message n’est perdu (22.102ms)
+✔ M2 — la coupure ne sépare jamais deux messages de la même milliseconde (20.8081ms)
+✔ VER-01 — le sujet d’une demande est borné à soi ou à l’organisation active (0.4637ms)
+✔ Médias — `IMAGE` accepté comme `PHOTO` ; AUDIO/DOCUMENT stockés dans l’énumération existante (1.0116ms)
+✔ Médias — le bucket se déduit de la clé, au dépôt comme à la confirmation (0.2924ms)
+✔ RBAC — statut de vérification lisible par tous ; pièce jointe sans droit producteur (0.3799ms)
+✔ RBAC — plus aucune clé de permission déclarée deux fois (297.6418ms)
+✔ démarrage — la configuration locale par défaut signale chaque service dégradé (1.2047ms)
+✔ démarrage — chaque finding nomme la conséquence, pas seulement le mode (0.1938ms)
+✔ démarrage — le mode console dit explicitement que rien n’est délivré (1.0479ms)
+✔ démarrage — une configuration de production complète ne signale rien (1.4509ms)
+✔ démarrage — twilio sans identifiants est « incomplet », pas « ok » (0.6369ms)
+✔ démarrage — sans clé de service Supabase, l’inscription est annoncée impossible (0.2973ms)
+✔ démarrage — périmètre V1 : aucun service des blocs 2/3 n’est annoncé (0.3754ms)
+✔ formatage — liste les services à signaler et renvoie null si tout va bien (0.8168ms)
+✔ formatage — les services opérationnels ne sont pas listés par défaut (0.4451ms)
+✔ A3 — toute clé générée par le serveur est conforme, pour chaque type MIME autorisé (23.8577ms)
+✔ A3 — variantes malveillantes ou mal formées : toutes refusées (0.8605ms)
+✔ A3 — le préfixe d’organisation garde le même assainissement que `storageKey` (0.2305ms)
+✔ codes Twilio : les 10 codes exigés sont tous gérés (1.5328ms)
+✔ codes Twilio : chaque code exigé a un résumé qui nomme le problème (1.5116ms)
+✔ codes Twilio : chaque code donne une cause ET une action (0.1842ms)
+✔ codes Twilio : 20003 nomme les deux variables à vérifier (0.1104ms)
+✔ codes Twilio : 63016 nomme la RDC et le réglage à changer (0.1331ms)
+✔ codes Twilio : 21608 explique la limite du compte d’essai (0.1576ms)
+✔ codes Twilio : 21614 dit de ne pas réessayer (0.1404ms)
+✔ codes Twilio : seuls 30003 et 30005 sont rejouables (0.1304ms)
+✔ codes Twilio : un code inconnu reste nommé, pas muet (0.1691ms)
+✔ codes Twilio : un code inconnu mais connu de nom reprend le motif du fournisseur (0.2377ms)
+✔ codes Twilio : aucun message ne contient de Markdown (0.1941ms)
+✔ codes Twilio : le message tient sur une seule ligne (0.1875ms)
+✔ codes Twilio : le message commence toujours par le code (0.0963ms)
+✔ codes Twilio : un code absent ou vide ne lève pas (0.1041ms)
+⚠️  Messagerie : TWILIO_ACCOUNT_SID a une forme inhabituelle (22 caractères au lieu de 34). L’envoi peut échouer en 20003.
+⚠️  Messagerie : TWILIO_FALLBACK_FROM est renseigné : en cas de refus de l’identifiant alphanumérique, l’envoi repartira depuis ce numéro. Les identifiants numériques ne sont pas remis par Airtel en RDC.
+⚠️  Messagerie : TWILIO_WEBHOOK_BASE_URL est vide : la signature des accusés de remise sera reconstruite depuis les en-têtes de la requête, ce qui est fragile derrière un mandataire. Renseigne l'URL publique du backend (un tunnel ngrok ou cloudflared en développement).
+⚠️  Messagerie : TWILIO_STATUS_CALLBACK_URL est vide : Twilio n'enverra aucun accusé de remise. Renseigne l'URL publique du backend (un tunnel ngrok ou cloudflared en développement).
+✔ Repli : TWILIO_FALLBACK_FROM est bien lu au démarrage (2220.7275ms)
+[2026-12-02T11:51:41.603Z] [WARN] [SMS:twilio] identifiant « AGRIKONNECT » refusé (code 30040) — repli explicite sur TWILIO_FALLBACK_FROM (+243•••77)
+[2026-12-02T11:51:41.609Z] [INFO] [SMS:twilio] soumis vers +243•••11 — 1 segment(s) GSM7
+✔ Repli : un refus de l’alphanumérique repart depuis le numéro configuré (950.5507ms)
+[2026-12-02T11:51:41.615Z] [WARN] [SMS] échec définitif (code 21211) vers +243•••22 — aucune nouvelle tentative
+[2026-12-02T11:51:41.615Z] [ERROR] [SMS] échec d'envoi vers +243•••22 après 1 tentative(s) : Twilio a refusé l'envoi vers +243•••22 : HTTP 400 — Invalid To
+✔ Repli : un code de destinataire ne déclenche pas le repli (4.7922ms)
+[2026-12-02T11:51:41.618Z] [WARN] [SMS:twilio] identifiant « AGRIKONNECT » refusé (code 30040) — repli explicite sur TWILIO_FALLBACK_FROM (+243•••77)
+[2026-12-02T11:51:41.621Z] [WARN] [SMS] échec définitif (code 30040) vers +243•••33 — aucune nouvelle tentative
+[2026-12-02T11:51:41.621Z] [ERROR] [SMS] échec d'envoi vers +243•••33 après 1 tentative(s) : Twilio a refusé l'envoi vers +243•••33 : HTTP 400 — Sender ID not supported
+✔ Repli : si le numéro de repli échoue aussi, l’échec final est celui du repli (6.2588ms)
+[2026-12-02T11:51:41.626Z] [WARN] [SMS] échec définitif (code 20003) vers +243•••44 — aucune nouvelle tentative
+[2026-12-02T11:51:41.626Z] [ERROR] [SMS] échec d'envoi vers +243•••44 après 1 tentative(s) : Twilio a refusé l'envoi vers +243•••44 : HTTP 401 — Authenticate
+✔ Repli : aucun secret n’apparaît dans le résultat (5.2771ms)
+✔ SMS : un texte ASCII tient dans un segment (1.335ms)
+✔ SMS : exactement 160 caractères GSM font encore un segment (0.2357ms)
+✔ SMS : un accent hors GSM fait basculer tout le message en UCS-2 (0.8049ms)
+✔ SMS : les signes typographiques français usuels font basculer en UCS-2 (0.2077ms)
+✔ SMS : en UCS-2, 70 caractères font un segment et 71 en font deux (0.135ms)
+✔ SMS : un texte vide compte comme un segment, pas zéro (0.0985ms)
+✔ SMS : les emoji comptent pour ce qu’ils coûtent (0.1221ms)
+✔ SMS : un message long en GSM coûte moins de segments qu’en UCS-2 (0.1545ms)
+✔ Expéditeur : AGRIKONNECT est valide (11 caractères, avec lettres) (0.2781ms)
+✔ Expéditeur : plus de 11 caractères est refusé (0.3377ms)
+✔ Expéditeur : un identifiant uniquement numérique est refusé (0.7705ms)
+✔ Expéditeur : un identifiant générique est signalé (0.1998ms)
+✔ Expéditeur : les caractères non autorisés sont refusés (0.0783ms)
+✔ Expéditeur : un identifiant absent est refusé (0.0689ms)
+✔ Numéro : seul le format E.164 est accepté (0.1306ms)
+✔ URL : l’URL d’envoi est construite à partir de la base configurable (0.1319ms)
+✔ Signature : la signature calculée correspond au calcul de référence (3.6784ms)
+✔ Signature : les paramètres sont triés par clé avant d’être signés (0.1769ms)
+✔ Signature : une requête Twilio valide est acceptée (0.2839ms)
+✔ Signature : une signature forgée est refusée (0.2436ms)
+✔ Signature : un paramètre modifié invalide la signature (0.1164ms)
+✔ Signature : une URL différente invalide la signature (0.1569ms)
+✔ Signature : un paramètre ajouté par Twilio ne casse pas la validation (0.1211ms)
+✔ Signature : le port par défaut est accepté avec ou sans (0.153ms)
+✔ Signature : un jeton ou une signature absent est refusé, pas ignoré (0.0807ms)
+✔ Signature : une signature vide ne peut pas valider une signature vide (0.0517ms)
+✔ bodySHA256 : le hachage du corps brut est hexadécimal (1.4382ms)
+✔ Signature JSON : un corps intact et bien signé est accepté (0.2809ms)
+✔ Signature JSON : un corps modifié est refusé même si la signature est valide (0.105ms)
+✔ Signature JSON : un bodySHA256 falsifié est refusé (0.1011ms)
+✔ Webhook : l’URL est reconstruite depuis la requête (0.101ms)
+✔ Webhook : X-Forwarded-Proto et X-Forwarded-Host sont honorés (0.1018ms)
+✔ Webhook : une URL imposée par configuration l’emporte (0.084ms)
+✔ Webhook : les en-têtes de mandataire sont ignorés si on ne leur fait pas confiance (0.07ms)
+✔ liens web — chaque chemin construit par le backend existe dans le routeur (52.6792ms)
+﹣ QR lot — le point d’accès est monté sous le même préfixe public que la fiche (0.3758ms) # V3 — traçabilité publique non montée dans la V1
+✔ liens web — plus aucune URL web construite en dur hors `links.js` (17924.7086ms)
+✔ liens web — `lienWeb` encode les segments et refuse un paramètre manquant (6.7712ms)
+✔ liens web — une barre oblique finale dans PUBLIC_WEB_URL ne double pas le séparateur (2.5125ms)
+✔ lien profond mobile — état réel, vérifié et non supposé (296.4108ms)
+ℹ tests 535
+ℹ suites 0
+ℹ pass 530
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 4
+ℹ todo 0
+ℹ duration_ms 749616.9266
+
+✖ failing tests:
+
+test at tests\publicWebUrl.test.mjs:43:1
+✖ URL web publique — le démarrage en production s’arrête vraiment sur la valeur par défaut (1113.171ms)
+  Error: Command failed: node --input-type=module -e import('./src/config/env.js').then(() => { console.log('DEMARRE'); process.exit(0); });
+  
+  ❌ Configuration de sécurité incomplète pour la production :
+  
+     • SETTINGS_SECRET_KEY est requise en production (chiffrement des paramètres secrets).
+  
+  👉 Renseigne SETTINGS_SECRET_KEY dans l'environnement (Render → Environment).
+  
+  
+      at genericNodeError (node:internal/errors:999:15)
+      at wrappedFn (node:internal/errors:544:14)
+      at ChildProcess.exithandler (node:child_process:420:12)
+      at ChildProcess.emit (node:events:514:20)
+      at maybeClose (node:internal/child_process:1156:16)
+      at ChildProcess._handle.onexit (node:internal/child_process:334:5) {
+    code: 1,
+    killed: false,
+    signal: null,
+    cmd: "node --input-type=module -e import('./src/config/env.js').then(() => { console.log('DEMARRE'); process.exit(0); });",
+    stdout: '',
+    stderr: "\n❌ Configuration de sécurité incomplète pour la production :\n\n   • SETTINGS_SECRET_KEY est requise en production (chiffrement des paramètres secrets).\n\n👉 Renseigne SETTINGS_SECRET_KEY dans l'environnement (Render → Environment).\n\n"
+  }
+
+━━ V1 — parcours de bout en bout (PostgreSQL embarqué) (2 fichier(s)) ━━
+✖ E2 — deux révocations simultanées ne retirent jamais le dernier SUPER_ADMIN (300121.3604ms)
+✖ E2 — un échec d’outbox annule entièrement la révocation de rôle (16.1094ms)
+✖ D12 — suspensions successives ou simultanées : il reste toujours un SUPER_ADMIN actif (2.2127ms)
+✖ M1 — sans Idempotency-Key, un échec d’outbox annule la création d’exploitation (0.4104ms)
+✖ M2 — décision KYC : deux décisions simultanées, une seule appliquée (0.7048ms)
+✖ M3 — signalement : création et audit atomiques ; décision conditionnelle (0.2464ms)
+✖ 1 — inscription, connexion et organisation (province, devise) (300123.504ms)
+✖ 2 — création d’une exploitation (audit + farm.created) (19.2128ms)
+✖ 3 — parcelle polygonale : surface calculée et code traçable PLT-CD-… (5.3721ms)
+✖ 4 — bornage modifié : audit ancienne + nouvelle géométrie, événement plot.boundary_changed (0.2224ms)
+✖ 5 — récolte : code LOT-CD-…, lue par l’API d’intégration avec jeton de service (1.7197ms)
+✖ 6 — un producteur d’une autre organisation : 404 sur chaque ressource (isolation) (0.7193ms)
+✖ 7 — atomicité en base réelle : sans outbox, la modification est entièrement annulée (0.1469ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 0
+ℹ fail 13
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 629907.1359
+
+✖ failing tests:
+
+test at tests\e2eCorrectionsAuditV1.test.mjs:84:1
+✖ E2 — deux révocations simultanées ne retirent jamais le dernier SUPER_ADMIN (300121.3604ms)
+  'test timed out after 300000ms'
+
+test at tests\e2eCorrectionsAuditV1.test.mjs:110:1
+✖ E2 — un échec d’outbox annule entièrement la révocation de rôle (16.1094ms)
+  'test timed out after 300000ms'
+
+test at tests\e2eCorrectionsAuditV1.test.mjs:131:1
+✖ D12 — suspensions successives ou simultanées : il reste toujours un SUPER_ADMIN actif (2.2127ms)
+  'test timed out after 300000ms'
+
+test at tests\e2eCorrectionsAuditV1.test.mjs:166:1
+✖ M1 — sans Idempotency-Key, un échec d’outbox annule la création d’exploitation (0.4104ms)
+  'test timed out after 300000ms'
+
+test at tests\e2eCorrectionsAuditV1.test.mjs:190:1
+✖ M2 — décision KYC : deux décisions simultanées, une seule appliquée (0.7048ms)
+  'test timed out after 300000ms'
+
+test at tests\e2eCorrectionsAuditV1.test.mjs:212:1
+✖ M3 — signalement : création et audit atomiques ; décision conditionnelle (0.2464ms)
+  'test timed out after 300000ms'
+
+test at tests\e2eV1Flow.test.mjs:93:1
+✖ 1 — inscription, connexion et organisation (province, devise) (300123.504ms)
+  'test timed out after 300000ms'
+
+test at tests\e2eV1Flow.test.mjs:132:1
+✖ 2 — création d’une exploitation (audit + farm.created) (19.2128ms)
+  'test timed out after 300000ms'
+
+test at tests\e2eV1Flow.test.mjs:156:1
+✖ 3 — parcelle polygonale : surface calculée et code traçable PLT-CD-… (5.3721ms)
+  'test timed out after 300000ms'
+
+test at tests\e2eV1Flow.test.mjs:176:1
+✖ 4 — bornage modifié : audit ancienne + nouvelle géométrie, événement plot.boundary_changed (0.2224ms)
+  'test timed out after 300000ms'
+
+test at tests\e2eV1Flow.test.mjs:197:1
+✖ 5 — récolte : code LOT-CD-…, lue par l’API d’intégration avec jeton de service (1.7197ms)
+  'test timed out after 300000ms'
+
+test at tests\e2eV1Flow.test.mjs:251:1
+✖ 6 — un producteur d’une autre organisation : 404 sur chaque ressource (isolation) (0.7193ms)
+  'test timed out after 300000ms'
+
+test at tests\e2eV1Flow.test.mjs:294:1
+✖ 7 — atomicité en base réelle : sans outbox, la modification est entièrement annulée (0.1469ms)
+  'test timed out after 300000ms'
+
+Résultat test:v1 — unitaires : ÉCHEC · bout en bout : ÉCHEC
+EXIT 1

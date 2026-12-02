@@ -5,13 +5,21 @@
  * et l'isolation tenant sont vérifiées séparément (middleware + services).
  */
 
+/**
+ * D13-F1 (arbitrage du 2026-12-02) — SUPPORT_AGENT ne fait plus partie des
+ * producteurs (moindre privilège) : il n'écrit plus d'exploitations, parcelles
+ * ni récoltes. Il garde explicitement la messagerie et les appels (décision V1
+ * du 2026-12-01 pour les 8 rôles V1), et les permissions ouvertes à tous.
+ */
 const PRODUCER = [
   'FARMER',
   'COOPERATIVE_ADMIN',
   'COOPERATIVE_MEMBER',
   'AGRICULTURAL_COMPANY',
-  'SUPPORT_AGENT',
 ];
+
+/** Acteurs de la messagerie et des appels (V1). */
+const COMMUNICATION = [...PRODUCER, 'SUPPORT_AGENT', 'BUYER', 'SUPPLIER', 'TRANSPORTER', 'AGRONOMIST', 'LAB_PARTNER', 'MODERATOR', 'ADMIN', 'SUPER_ADMIN'];
 
 const ADMIN_ROLES = ['ADMIN', 'SUPER_ADMIN'];
 const MODERATION = ['MODERATOR', 'ADMIN', 'SUPER_ADMIN'];
@@ -173,16 +181,16 @@ export const PERMISSIONS = {
   'inventory.write': COMMERCE,
   'transport.read': TRANSPORT,
   'transport.write': TRANSPORT,
-  'messages.read': [...PRODUCER, 'BUYER', 'SUPPLIER', 'TRANSPORTER', 'AGRONOMIST', 'LAB_PARTNER', ...MODERATION],
-  'messages.write': [...PRODUCER, 'BUYER', 'SUPPLIER', 'TRANSPORTER', 'AGRONOMIST', 'LAB_PARTNER', ...MODERATION],
+  'messages.read': COMMUNICATION,
+  'messages.write': COMMUNICATION,
   'messages.moderate': MODERATION,
   /**
    * Appels audio : mêmes acteurs que la messagerie (un appel naît dans une
    * conversation). La permission ne suffit pas : le service vérifie en plus
    * l'appartenance ACTIVE aux organisations de la conversation, et l'invitation.
    */
-  'calls.start': [...PRODUCER, 'BUYER', 'SUPPLIER', 'TRANSPORTER', 'AGRONOMIST', 'LAB_PARTNER', ...MODERATION],
-  'calls.join': [...PRODUCER, 'BUYER', 'SUPPLIER', 'TRANSPORTER', 'AGRONOMIST', 'LAB_PARTNER', ...MODERATION],
+  'calls.start': COMMUNICATION,
+  'calls.join': COMMUNICATION,
   'notifications.read': EVERYONE,
   'notifications.write': EVERYONE,
   'invoices.read': [...COMMERCE, ...ADMIN_ROLES],

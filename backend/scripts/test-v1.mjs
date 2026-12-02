@@ -28,6 +28,8 @@ export const TESTS_UNITAIRES_V1 = [
   // Identité, profil, authentification, MFA
   'tests/profileSettings.test.mjs',
   'tests/authShortcut.test.mjs',
+  'tests/authRateLimitV1.test.mjs',
+  'tests/settingsKeyV1.test.mjs',
   'tests/mfaBackupCodes.test.mjs',
   'tests/mfaSecretExposure.test.mjs',
   'tests/phoneE164Alignment.test.mjs',
@@ -76,7 +78,7 @@ export const TESTS_UNITAIRES_V1 = [
   'tests/twilioSms.test.mjs',
 ];
 
-export const TESTS_E2E_V1 = ['tests/e2eV1Flow.test.mjs'];
+export const TESTS_E2E_V1 = ['tests/e2eV1Flow.test.mjs', 'tests/e2eCorrectionsAuditV1.test.mjs'];
 
 /** Base volontairement injoignable : port 1, jamais ouvert. */
 const BASE_ISOLEE = 'postgresql://isolation:isolation@127.0.0.1:1/test_v1_isole';

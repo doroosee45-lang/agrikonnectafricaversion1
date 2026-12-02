@@ -1,0 +1,3 @@
+# SHA-256 — apps/Mobile/package-lock.json (montée Expo SDK 58.1, non commitée, hors de mon fait)
+instantané initial : fb4335af5365120b57c59d79e21239758e5819dab7882b36fdd6ff472683c9d0
+copie de travail   : fb4335af5365120b57c59d79e21239758e5819dab7882b36fdd6ff472683c9d0

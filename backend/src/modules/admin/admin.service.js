@@ -290,12 +290,21 @@ export const assertActorMayTouch = (req, target, { allowSelf = false } = {}) => 
  * laisser la gouvernance **sans aucun** SUPER_ADMIN actif (révocation,
  * suspension ou suppression du dernier titulaire).
  */
-export const assertNotLastSuperAdmin = async (userId) => {
-  const porteurs = await prisma.membership.findMany({
+export const assertNotLastSuperAdmin = async (userId, db = prisma) => {
+  const porteurs = await db.membership.findMany({
     where: { status: 'ACTIVE', roles: { has: 'SUPER_ADMIN' } },
     select: { userId: true },
   });
-  const actifs = new Set(porteurs.map((m) => m.userId));
+  /*
+   * D12 (2026-12-02) — un titulaire n'est « actif » que si son COMPTE l'est :
+   * suspendre un compte ne retire pas son rôle. Avant, A suspendu restait
+   * compté, et la suspension de B (dernier titulaire réellement actif) passait.
+   */
+  const ids = [...new Set(porteurs.map((m) => m.userId))];
+  const profilsActifs = ids.length
+    ? await db.profile.findMany({ where: { id: { in: ids }, status: 'ACTIVE', deletedAt: null }, select: { id: true } })
+    : [];
+  const actifs = new Set(profilsActifs.map((p) => p.id));
   if (actifs.has(userId) && actifs.size <= 1) {
     throw ApiError.conflict(
       'Opération refusée : il s\'agit du dernier SUPER_ADMIN actif (RG-G2)',
@@ -319,23 +328,32 @@ export const updateUserStatus = async (id, { status, reason }, req) => {
     throw ApiError.badRequest('Motif requis (3 caractères minimum)');
   }
 
-  // RG-G2 : ne jamais suspendre le dernier SUPER_ADMIN actif.
-  if (status === 'SUSPENDED') await assertNotLastSuperAdmin(id);
+  /*
+   * D12 (2026-12-02) — même protection que E2 : verrou de gouvernance, garde
+   * RG-G2 (ne jamais suspendre le dernier SUPER_ADMIN actif) évaluée APRÈS le
+   * verrou, statut et audit dans la même transaction.
+   */
+  const updated = await prisma.$transaction(async (tx) => {
+    await verrouGouvernanceRoles(tx);
+    if (status === 'SUSPENDED') await assertNotLastSuperAdmin(id, tx);
 
-  const updated = await prisma.profile.update({
-    where: { id },
-    data: { status },
-    select: { id: true, email: true, status: true },
-  });
+    const profil = await tx.profile.update({
+      where: { id },
+      data: { status },
+      select: { id: true, email: true, status: true },
+    });
 
-  await audit({
-    actorId: req.user.id,
-    action: 'admin.user.status',
-    resource: 'profiles',
-    resourceId: id,
-    req,
-    oldValue: { status: target.status },
-    newValue: { status, reason: motif },
+    await audit({
+      db: tx,
+      actorId: req.user.id,
+      action: 'admin.user.status',
+      resource: 'profiles',
+      resourceId: id,
+      req,
+      oldValue: { status: target.status },
+      newValue: { status, reason: motif },
+    });
+    return profil;
   });
 
   // W12 : compte rendu inactif, coupure immédiate de ses sockets sur cette instance.
@@ -687,20 +705,30 @@ export const rolesMatrix = () => ({
 });
 
 /**
+ * Audit E2 — verrou transactionnel (relâché au COMMIT/ROLLBACK) qui sérialise
+ * les mutations de rôles de gouvernance. Volume très faible : aucun coût
+ * notable, et il rend sûres les gardes « rôle déjà porté » et « dernier
+ * SUPER_ADMIN ».
+ */
+export const CLE_VERROU_ROLES = 'agrikonnect:gouvernance:roles';
+const verrouGouvernanceRoles = (tx) =>
+  tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${CLE_VERROU_ROLES}, 0))`;
+
+/**
  * U-M2-3 — résout l'adhésion cible d'une mutation de rôle.
  * `organizationId` fourni → l'adhésion à cette organisation, **créée si elle
  * manque** (« créer une adhésion manquante ») ; sinon l'adhésion principale
  * de l'utilisateur (première active, sinon la première).
  */
-const resolveTargetMembership = async (req, userId, organizationId) => {
-  const memberships = await prisma.membership.findMany({ where: { userId } });
+const resolveTargetMembership = async (req, userId, organizationId, db = prisma) => {
+  const memberships = await db.membership.findMany({ where: { userId } });
 
   if (organizationId) {
     const trouvee = memberships.find((m) => m.organizationId === organizationId);
     if (trouvee) return trouvee;
-    const organisation = await prisma.organization.findUnique({ where: { id: organizationId } });
+    const organisation = await db.organization.findUnique({ where: { id: organizationId } });
     if (!organisation || organisation.deletedAt) throw ApiError.notFound('Organisation introuvable');
-    return prisma.membership.create({
+    return db.membership.create({
       data: {
         userId,
         organizationId,
@@ -757,33 +785,44 @@ export const grantRole = async (id, { role, organizationId, mfaCode, password, r
     await verifyCurrentPassword(req.user.email, password);
   }
 
-  const membership = await resolveTargetMembership(req, id, organizationId);
-  const avant = [...(membership.roles ?? [])];
-  if (avant.includes(role)) throw ApiError.conflict('Ce rôle est déjà attribué à cet utilisateur');
-  const apres = [...new Set([...avant, role])];
+  /*
+   * Audit E2 (2026-12-02) — adhésion, rôles, audit et outbox dans UNE
+   * transaction, sérialisée par verrou : un échec d'audit ou d'outbox annule le
+   * changement de privilège, et deux mutations simultanées ne peuvent plus
+   * s'écraser (lecture des rôles APRÈS le verrou).
+   */
+  return prisma.$transaction(async (tx) => {
+    await verrouGouvernanceRoles(tx);
+    const membership = await resolveTargetMembership(req, id, organizationId, tx);
+    const avant = [...(membership.roles ?? [])];
+    if (avant.includes(role)) throw ApiError.conflict('Ce rôle est déjà attribué à cet utilisateur');
+    const apres = [...new Set([...avant, role])];
 
-  await prisma.membership.update({ where: { id: membership.id }, data: { roles: apres } });
+    await tx.membership.update({ where: { id: membership.id }, data: { roles: apres } });
 
-  await audit({
-    actorId: req.user.id,
-    action: role === 'SUPER_ADMIN' ? 'admin.superadmin.granted' : 'admin.role.granted',
-    resource: 'memberships',
-    resourceId: membership.id,
-    req,
-    oldValue: { roles: avant },
-    newValue: { roles: apres, reason },
+    await audit({
+      db: tx,
+      actorId: req.user.id,
+      action: role === 'SUPER_ADMIN' ? 'admin.superadmin.granted' : 'admin.role.granted',
+      resource: 'memberships',
+      resourceId: membership.id,
+      req,
+      oldValue: { roles: avant },
+      newValue: { roles: apres, reason },
+    });
+
+    await publishDomainEvent({
+      db: tx,
+      type: DOMAIN_EVENTS.MEMBERSHIP_ROLES_CHANGED,
+      aggregateType: 'membership',
+      aggregateId: membership.id,
+      organizationId: membership.organizationId,
+      actorId: req.user.id,
+      payload: { userId: id, rolesBefore: avant, rolesAfter: apres },
+    });
+
+    return { userId: id, organizationId: membership.organizationId, roles: apres };
   });
-
-  await publishDomainEvent({
-    type: DOMAIN_EVENTS.MEMBERSHIP_ROLES_CHANGED,
-    aggregateType: 'membership',
-    aggregateId: membership.id,
-    organizationId: membership.organizationId,
-    actorId: req.user.id,
-    payload: { userId: id, rolesBefore: avant, rolesAfter: apres },
-  });
-
-  return { userId: id, organizationId: membership.organizationId, roles: apres };
 };
 
 /**
@@ -799,40 +838,52 @@ export const revokeRole = async (id, role, req) => {
   // « dernier SUPER_ADMIN » qui décide, pas un garde générique.
   await assertActorMayTouch(req, target, { allowSelf: true });
 
-  const porteurs = await prisma.membership.findMany({
-    where: { userId: id, roles: { has: role } },
+  /*
+   * Audit E2 (2026-12-02) — une seule transaction sérialisée : la garde RG-G2
+   * (dernier SUPER_ADMIN) est évaluée APRÈS le verrou, donc deux révocations
+   * simultanées ne peuvent plus retirer le dernier titulaire ; audit et outbox
+   * sont atomiques avec la mutation.
+   */
+  const resultats = await prisma.$transaction(async (tx) => {
+    await verrouGouvernanceRoles(tx);
+    const porteurs = await tx.membership.findMany({
+      where: { userId: id, roles: { has: role } },
+    });
+    if (porteurs.length === 0) throw ApiError.notFound('Ce rôle n\'est pas attribué à cet utilisateur');
+
+    if (role === 'SUPER_ADMIN') await assertNotLastSuperAdmin(id, tx);
+
+    const lignes = [];
+    for (const membership of porteurs) {
+      const avant = [...membership.roles];
+      const apres = avant.filter((r) => r !== role);
+      // eslint-disable-next-line no-await-in-loop
+      await tx.membership.update({ where: { id: membership.id }, data: { roles: apres } });
+      lignes.push({ organizationId: membership.organizationId, roles: apres });
+      // eslint-disable-next-line no-await-in-loop
+      await audit({
+        db: tx,
+        actorId: req.user.id,
+        action: role === 'SUPER_ADMIN' ? 'admin.superadmin.revoked' : 'admin.role.revoked',
+        resource: 'memberships',
+        resourceId: membership.id,
+        req,
+        oldValue: { roles: avant },
+        newValue: { roles: apres },
+      });
+      // eslint-disable-next-line no-await-in-loop
+      await publishDomainEvent({
+        db: tx,
+        type: DOMAIN_EVENTS.MEMBERSHIP_ROLES_CHANGED,
+        aggregateType: 'membership',
+        aggregateId: membership.id,
+        organizationId: membership.organizationId,
+        actorId: req.user.id,
+        payload: { userId: id, rolesBefore: avant, rolesAfter: apres },
+      });
+    }
+    return lignes;
   });
-  if (porteurs.length === 0) throw ApiError.notFound('Ce rôle n\'est pas attribué à cet utilisateur');
-
-  if (role === 'SUPER_ADMIN') await assertNotLastSuperAdmin(id);
-
-  const resultats = [];
-  for (const membership of porteurs) {
-    const avant = [...membership.roles];
-    const apres = avant.filter((r) => r !== role);
-    // eslint-disable-next-line no-await-in-loop
-    await prisma.membership.update({ where: { id: membership.id }, data: { roles: apres } });
-    resultats.push({ organizationId: membership.organizationId, roles: apres });
-    // eslint-disable-next-line no-await-in-loop
-    await audit({
-      actorId: req.user.id,
-      action: role === 'SUPER_ADMIN' ? 'admin.superadmin.revoked' : 'admin.role.revoked',
-      resource: 'memberships',
-      resourceId: membership.id,
-      req,
-      oldValue: { roles: avant },
-      newValue: { roles: apres },
-    });
-    // eslint-disable-next-line no-await-in-loop
-    await publishDomainEvent({
-      type: DOMAIN_EVENTS.MEMBERSHIP_ROLES_CHANGED,
-      aggregateType: 'membership',
-      aggregateId: membership.id,
-      organizationId: membership.organizationId,
-      actorId: req.user.id,
-      payload: { userId: id, rolesBefore: avant, rolesAfter: apres },
-    });
-  }
 
   // W11 : droits réduits, sortie des rooms non autorisées (sans coupure).
   await reajusterDroitsUtilisateur(id);
@@ -851,27 +902,39 @@ export const deleteUser = async (id, { reason }, req) => {
   await assertActorMayTouch(req, target);
 
   const membres = await prisma.membership.findMany({ where: { userId: id }, select: { roles: true } });
-  if (membres.some((m) => m.roles.includes('SUPER_ADMIN'))) {
-    await assertNotLastSuperAdmin(id);
-  }
+  const estSuperAdmin = membres.some((m) => m.roles.includes('SUPER_ADMIN'));
+  // Contrôle anticipé : refus immédiat, avant toute révocation de session.
+  if (estSuperAdmin) await assertNotLastSuperAdmin(id);
 
   // Sessions fermées d'abord : si la révocation échoue, rien n'est supprimé.
   await revokeSessions(id);
 
-  const updated = await prisma.profile.update({
-    where: { id },
-    data: { status: 'DELETED', deletedAt: new Date() },
-    select: { id: true, email: true, status: true, deletedAt: true },
-  });
+  /*
+   * D12 (2026-12-02) — la garde RG-G2 est REJOUÉE sous le verrou de
+   * gouvernance, dans la transaction qui supprime et audite : deux suppressions
+   * simultanées ne peuvent plus retirer le dernier SUPER_ADMIN actif.
+   */
+  const updated = await prisma.$transaction(async (tx) => {
+    await verrouGouvernanceRoles(tx);
+    if (estSuperAdmin) await assertNotLastSuperAdmin(id, tx);
 
-  await audit({
-    actorId: req.user.id,
-    action: 'admin.user.deleted',
-    resource: 'profiles',
-    resourceId: id,
-    req,
-    oldValue: { status: target.status },
-    newValue: { status: 'DELETED', reason },
+    const profil = await tx.profile.update({
+      where: { id },
+      data: { status: 'DELETED', deletedAt: new Date() },
+      select: { id: true, email: true, status: true, deletedAt: true },
+    });
+
+    await audit({
+      db: tx,
+      actorId: req.user.id,
+      action: 'admin.user.deleted',
+      resource: 'profiles',
+      resourceId: id,
+      req,
+      oldValue: { status: target.status },
+      newValue: { status: 'DELETED', reason },
+    });
+    return profil;
   });
 
   // W12 : compte supprimé, coupure immédiate de ses sockets.

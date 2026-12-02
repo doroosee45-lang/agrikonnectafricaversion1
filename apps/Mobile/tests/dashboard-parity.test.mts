@@ -43,8 +43,7 @@ const PAIRES: Array<{ web: string; mobile: string; exclus?: string[] }> = [
   { web: 'apps/web/src/pages/app/Profile.tsx', mobile: 'apps/Mobile/src/app/profil.tsx' },
   // Mes vérifications : /app/verification (Web) ↔ /verification (Mobile).
   { web: 'apps/web/src/pages/app/Verification.tsx', mobile: 'apps/Mobile/src/app/verification.tsx' },
-  // SuperAdmin : non-régression du tableau de bord.
-  { web: 'apps/web/src/pages/admin/Dashboard.tsx', mobile: 'apps/Mobile/src/app/admin/dashboard.tsx' },
+  // SuperAdmin / Admin : volontairement HORS parité — cockpit exécutif compact (D9, voir plus bas).
   { web: 'apps/web/src/pages/farmer/index.tsx', mobile: 'apps/Mobile/src/app/farmer/(tabs)/index.tsx' },
 ];
 
@@ -124,3 +123,29 @@ describe('tableaux de bord — tuiles de GET /dashboard lues correctement', () =
     assert.doesNotMatch(s, /dashboard\.data\?\.tiles \?\? \{\};\n\s*const convItems/);
   });
 });
+
+/**
+ * D9 (arbitrage du 2026-12-02) — orientation produit « Web-first » pour
+ * l'administration lourde : le Mobile garde un COCKPIT EXÉCUTIF COMPACT
+ * (SUPER_ADMIN, ADMIN), validé le 2026-12-01 (commit 2c0fa38). Il n'est donc
+ * plus tenu de reprendre tout le tableau de bord Web ; ce test garde à la
+ * place le contenu minimal du cockpit et liste EXPLICITEMENT ce qui reste
+ * réservé au Web (rien n'est exclu en silence).
+ */
+describe('tableau de bord Admin Mobile — cockpit exécutif compact (Web-first)', () => {
+  const WEB = 'apps/web/src/pages/admin/Dashboard.tsx';
+  const MOBILE = 'apps/Mobile/src/app/admin/dashboard.tsx';
+  const COCKPIT = ['adminApi.dashboard', 'verificationApi.adminQueue', 'adminApi.audit'];
+  const RESERVES_AU_WEB = ['adminApi.dashboardExport', 'farmApi.list', 'referenceApi.countries'];
+
+  it('le cockpit Mobile lit ses sources (indicateurs, file de vérification, audit récent)', () => {
+    const presents = appels(lire(MOBILE));
+    for (const a of COCKPIT) assert.ok(presents.has(a), `cockpit : ${a} absent`);
+  });
+  it('tout appel du tableau de bord Web est soit dans le cockpit, soit explicitement réservé au Web', () => {
+    const presents = appels(lire(MOBILE));
+    const nonTraites = [...appels(lire(WEB))].filter((a) => !presents.has(a) && !RESERVES_AU_WEB.includes(a));
+    assert.deepEqual(nonTraites, [], `appels Web ni dans le cockpit ni réservés au Web : ${nonTraites.join(', ')}`);
+  });
+});
+

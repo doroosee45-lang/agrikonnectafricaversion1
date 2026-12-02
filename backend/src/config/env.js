@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { verifierConfigMessagerie } from './messagingConfig.js';
 import { verifierUrlWebPublique } from './publicWebUrl.js';
 import { verifierUrlBase } from './databaseUrl.js';
+import { verifierCleParametres } from './settingsKey.js';
 
 /** Variable facultative laissée vide = « non configurée », pas « mal configurée ». */
 const emptyToUndefined = (value) => (value === '' ? undefined : value);
@@ -443,6 +444,19 @@ if (rapportUrlWeb.erreurs.length > 0) {
   console.error('\n❌ Adresse publique du site invalide pour la production :\n');
   for (const erreur of rapportUrlWeb.erreurs) console.error(`   • ${erreur}`);
   console.error('\n👉 Renseigne PUBLIC_WEB_URL avec l\'adresse https du site web.\n');
+  process.exit(1);
+}
+
+/*
+ * D13-F2 — clé de chiffrement des paramètres secrets obligatoire en
+ * production (voir `settingsKey.js`). Le nom de la variable est cité, jamais
+ * sa valeur.
+ */
+const rapportCleParametres = verifierCleParametres(process.env);
+if (rapportCleParametres.erreurs.length > 0) {
+  console.error('\n❌ Configuration de sécurité incomplète pour la production :\n');
+  for (const erreur of rapportCleParametres.erreurs) console.error(`   • ${erreur}`);
+  console.error('\n👉 Renseigne SETTINGS_SECRET_KEY dans l\'environnement (Render → Environment).\n');
   process.exit(1);
 }
 

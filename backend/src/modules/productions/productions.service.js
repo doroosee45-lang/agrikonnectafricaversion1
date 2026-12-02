@@ -103,6 +103,7 @@ export const list = async (query, req) => {
     items: items.map((item) => ({
       ...item,
       yieldPerHa: item.plot?.areaHa > 0 ? item.quantity / item.plot.areaHa : null,
+      // PROD-05 — seules les récoltes déclarées par l'utilisateur sont éditables.
       canEdit: item.source === 'declared' && item.createdBy === req.user.id,
     })),
     total,

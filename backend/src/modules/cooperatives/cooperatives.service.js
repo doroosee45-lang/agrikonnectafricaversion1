@@ -87,27 +87,31 @@ export const updateCurrent = async (payload, req) => {
     req.tenant.organizationId,
   );
 
-  const updated = await prisma.cooperative.update({
-    where: { id: cooperative.id },
-    data: {
-      ...(payload.legalStatus !== undefined ? { legalStatus: payload.legalStatus } : {}),
-      ...(payload.foundedYear !== undefined ? { foundedYear: payload.foundedYear } : {}),
-      ...(payload.description !== undefined ? { description: payload.description } : {}),
-      ...(payload.province !== undefined ? { province: payload.province } : {}),
-      ...(payload.territory !== undefined ? { territory: payload.territory } : {}),
-    },
-  });
+  // Audit M3 (2026-12-02) — modification et trace d'audit atomiques.
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.cooperative.update({
+      where: { id: cooperative.id },
+      data: {
+        ...(payload.legalStatus !== undefined ? { legalStatus: payload.legalStatus } : {}),
+        ...(payload.foundedYear !== undefined ? { foundedYear: payload.foundedYear } : {}),
+        ...(payload.description !== undefined ? { description: payload.description } : {}),
+        ...(payload.province !== undefined ? { province: payload.province } : {}),
+        ...(payload.territory !== undefined ? { territory: payload.territory } : {}),
+      },
+    });
 
-  await audit({
-    actorId: req.user.id,
-    action: 'cooperative.update',
-    resource: 'cooperatives',
-    resourceId: cooperative.id,
-    req,
-    newValue: payload,
-  });
+    await audit({
+      db: tx,
+      actorId: req.user.id,
+      action: 'cooperative.update',
+      resource: 'cooperatives',
+      resourceId: cooperative.id,
+      req,
+      newValue: payload,
+    });
 
-  return updated;
+    return updated;
+  });
 };
 
 export const listMembers = async (cooperativeId, query, req) => {
@@ -180,29 +184,33 @@ export const addMember = async (cooperativeId, payload, req) => {
   });
   if (existing) throw ApiError.conflict('Ce producteur est déjà membre ou invité');
 
-  // COOP-02 : invitation avec consentement enregistré
-  const member = await prisma.cooperativeMember.create({
-    data: {
-      cooperativeId,
-      memberUserId: profile.id,
-      status: 'INVITED',
-      consentScopes: payload.consentScopes,
-      invitedBy: req.user.id,
-      joinedAt: payload.joinedAt ?? null,
-      consentRecordedAt: new Date(),
-    },
-  });
+  // COOP-02 : invitation avec consentement enregistré.
+  // Audit M3 (2026-12-02) — invitation et trace d'audit atomiques.
+  return prisma.$transaction(async (tx) => {
+    const member = await tx.cooperativeMember.create({
+      data: {
+        cooperativeId,
+        memberUserId: profile.id,
+        status: 'INVITED',
+        consentScopes: payload.consentScopes,
+        invitedBy: req.user.id,
+        joinedAt: payload.joinedAt ?? null,
+        consentRecordedAt: new Date(),
+      },
+    });
 
-  await audit({
-    actorId: req.user.id,
-    action: 'cooperative.member.invite',
-    resource: 'cooperative_members',
-    resourceId: member.id,
-    req,
-    newValue: { cooperativeId, memberUserId: profile.id, consentScopes: payload.consentScopes },
-  });
+    await audit({
+      db: tx,
+      actorId: req.user.id,
+      action: 'cooperative.member.invite',
+      resource: 'cooperative_members',
+      resourceId: member.id,
+      req,
+      newValue: { cooperativeId, memberUserId: profile.id, consentScopes: payload.consentScopes },
+    });
 
-  return member;
+    return member;
+  });
 };
 
 export const updateMember = async (cooperativeId, memberId, payload, req) => {
@@ -213,26 +221,46 @@ export const updateMember = async (cooperativeId, memberId, payload, req) => {
     throw ApiError.notFound('Membre introuvable');
   }
 
-  const updated = await prisma.cooperativeMember.update({
-    where: { id: memberId },
-    data: {
-      ...(payload.status ? { status: payload.status } : {}),
-      ...(payload.consentScopes ? { consentScopes: payload.consentScopes, consentRecordedAt: new Date() } : {}),
-      ...(payload.status === 'ACTIVE' && !member.joinedAt ? { joinedAt: new Date() } : {}),
-    },
-  });
-
-  if (payload.status === 'REMOVED') {
-    await audit({
-      actorId: req.user.id,
-      action: 'cooperative.member.remove',
-      resource: 'cooperative_members',
-      resourceId: memberId,
-      req,
+  // Audit M3 (2026-12-02) — modification et trace d'audit (retrait) atomiques.
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.cooperativeMember.update({
+      where: { id: memberId },
+      data: {
+        ...(payload.status ? { status: payload.status } : {}),
+        ...(payload.consentScopes ? { consentScopes: payload.consentScopes, consentRecordedAt: new Date() } : {}),
+        ...(payload.status === 'ACTIVE' && !member.joinedAt ? { joinedAt: new Date() } : {}),
+      },
     });
-  }
 
-  return updated;
+    if (payload.status === 'REMOVED') {
+      await audit({
+        db: tx,
+        actorId: req.user.id,
+        action: 'cooperative.member.remove',
+        resource: 'cooperative_members',
+        resourceId: memberId,
+        req,
+      });
+    } else if (payload.status || payload.consentScopes) {
+      /*
+       * D11 (arbitrage du 2026-12-02) — un changement de statut ou de
+       * consentement ouvre ou ferme l'accès aux données du membre (COOP-05) :
+       * il est tracé, avec l'état avant/après, dans la même transaction.
+       */
+      await audit({
+        db: tx,
+        actorId: req.user.id,
+        action: 'cooperative.member.update',
+        resource: 'cooperative_members',
+        resourceId: memberId,
+        req,
+        oldValue: { status: member.status, consentScopes: member.consentScopes },
+        newValue: { status: updated.status, consentScopes: updated.consentScopes },
+      });
+    }
+
+    return updated;
+  });
 };
 
 /**
@@ -253,99 +281,111 @@ export const importMembers = async (cooperativeId, { csv, dryRun }, req) => {
     throw ApiError.badRequest('Colonne « email » ou « phone » requise dans l\'en-tête');
   }
 
-  const results = [];
-  const seen = new Set();
-  let createdCount = 0;
+  /*
+   * Audit M3 (2026-12-02) — import TOUT-OU-RIEN : hors essai à blanc, lectures,
+   * créations et audit sont dans une seule transaction. Avant, une erreur à la
+   * ligne N laissait les N-1 premières invitations créées sans trace d'audit.
+   */
+  const executer = (fn) => (dryRun
+    ? fn(prisma)
+    : prisma.$transaction(fn, { maxWait: 10_000, timeout: 60_000 }));
 
-  for (let i = 1; i < lines.length; i += 1) {
-    const values = lines[i].split(/[,;]/).map((v) => v.trim());
-    const row = Object.fromEntries(headers.map((h, idx) => [h, values[idx] ?? '']));
-    const line = i + 1;
+  return executer(async (db) => {
+    const results = [];
+    const seen = new Set();
+    let createdCount = 0;
 
-    const identifier = (row.email || row.phone || '').toLowerCase();
-    if (!identifier) {
-      results.push({ line, status: 'error', message: 'Email ou téléphone manquant' });
-      continue;
-    }
+    for (let i = 1; i < lines.length; i += 1) {
+      const values = lines[i].split(/[,;]/).map((v) => v.trim());
+      const row = Object.fromEntries(headers.map((h, idx) => [h, values[idx] ?? '']));
+      const line = i + 1;
 
-    if (seen.has(identifier)) {
-      results.push({ line, status: 'duplicate', message: 'Doublon dans le fichier', identifier });
-      continue;
-    }
-    seen.add(identifier);
+      const identifier = (row.email || row.phone || '').toLowerCase();
+      if (!identifier) {
+        results.push({ line, status: 'error', message: 'Email ou téléphone manquant' });
+        continue;
+      }
 
-    // eslint-disable-next-line no-await-in-loop
-    const profile = await prisma.profile.findFirst({
-      where: {
-        ...(headers.includes('email') ? { email: identifier } : { phone: identifier }),
-        deletedAt: null,
-      },
-      select: { id: true },
-    });
+      if (seen.has(identifier)) {
+        results.push({ line, status: 'duplicate', message: 'Doublon dans le fichier', identifier });
+        continue;
+      }
+      seen.add(identifier);
 
-    if (!profile) {
-      results.push({
-        line,
-        status: 'error',
-        message: 'Aucun compte AGRIKONNECT pour cet identifiant',
-        identifier,
+      // eslint-disable-next-line no-await-in-loop
+      const profile = await db.profile.findFirst({
+        where: {
+          ...(headers.includes('email') ? { email: identifier } : { phone: identifier }),
+          deletedAt: null,
+        },
+        select: { id: true },
       });
-      continue;
+
+      if (!profile) {
+        results.push({
+          line,
+          status: 'error',
+          message: 'Aucun compte AGRIKONNECT pour cet identifiant',
+          identifier,
+        });
+        continue;
+      }
+
+      // eslint-disable-next-line no-await-in-loop
+      const existing = await db.cooperativeMember.findUnique({
+        where: { cooperativeId_memberUserId: { cooperativeId, memberUserId: profile.id } },
+      });
+
+      if (existing) {
+        results.push({ line, status: 'duplicate', message: 'Déjà membre de la coopérative', identifier });
+        continue;
+      }
+
+      const scopes = (row.consentscopes || 'profile')
+        .split('|')
+        .map((s) => s.trim())
+        .filter((s) => ['profile', 'plots', 'productions', 'soil'].includes(s));
+
+      if (!dryRun) {
+        // eslint-disable-next-line no-await-in-loop
+        await db.cooperativeMember.create({
+          data: {
+            cooperativeId,
+            memberUserId: profile.id,
+            status: 'INVITED',
+            consentScopes: scopes.length ? scopes : ['profile'],
+            invitedBy: req.user.id,
+            consentRecordedAt: new Date(),
+          },
+        });
+      }
+
+      createdCount += 1;
+      results.push({ line, status: 'ok', identifier });
     }
 
-    // eslint-disable-next-line no-await-in-loop
-    const existing = await prisma.cooperativeMember.findUnique({
-      where: { cooperativeId_memberUserId: { cooperativeId, memberUserId: profile.id } },
-    });
-
-    if (existing) {
-      results.push({ line, status: 'duplicate', message: 'Déjà membre de la coopérative', identifier });
-      continue;
-    }
-
-    const scopes = (row.consentscopes || 'profile')
-      .split('|')
-      .map((s) => s.trim())
-      .filter((s) => ['profile', 'plots', 'productions', 'soil'].includes(s));
+    const summary = {
+      totalLines: lines.length - 1,
+      created: createdCount,
+      duplicates: results.filter((r) => r.status === 'duplicate').length,
+      errors: results.filter((r) => r.status === 'error').length,
+      dryRun,
+    };
 
     if (!dryRun) {
-      // eslint-disable-next-line no-await-in-loop
-      await prisma.cooperativeMember.create({
-        data: {
-          cooperativeId,
-          memberUserId: profile.id,
-          status: 'INVITED',
-          consentScopes: scopes.length ? scopes : ['profile'],
-          invitedBy: req.user.id,
-          consentRecordedAt: new Date(),
-        },
+      await audit({
+        db,
+        actorId: req.user.id,
+        action: 'cooperative.members.import',
+        resource: 'cooperative_members',
+        resourceId: cooperativeId,
+        req,
+        newValue: summary,
       });
     }
 
-    createdCount += 1;
-    results.push({ line, status: 'ok', identifier });
-  }
-
-  const summary = {
-    totalLines: lines.length - 1,
-    created: createdCount,
-    duplicates: results.filter((r) => r.status === 'duplicate').length,
-    errors: results.filter((r) => r.status === 'error').length,
-    dryRun,
-  };
-
-  if (!dryRun) {
-    await audit({
-      actorId: req.user.id,
-      action: 'cooperative.members.import',
-      resource: 'cooperative_members',
-      resourceId: cooperativeId,
-      req,
-      newValue: summary,
-    });
-  }
-
-  return { summary, results };
+    return { summary, results };
+  });
 };
 
 /**

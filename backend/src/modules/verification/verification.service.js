@@ -72,31 +72,35 @@ export const submit = async (payload, req) => {
   });
   if (pending) throw ApiError.conflict('Une demande est déjà en cours d\'examen pour ce niveau');
 
-  const verification = await prisma.verification.create({
-    data: {
-      id: resolveId(),
-      subjectType: payload.subjectType,
-      subjectId,
-      organizationId: req.tenant.organizationId,
-      level: payload.level,
-      status: 'PENDING',
-      documents: payload.documentIds.length
-        ? { create: payload.documentIds.map((documentId) => ({ documentId })) }
-        : undefined,
-    },
-    include: { documents: { include: { document: true } } },
-  });
+  // Audit M3 (2026-12-02) — dépôt de la demande et trace d'audit atomiques.
+  return withTransaction(async (tx) => {
+    const verification = await tx.verification.create({
+      data: {
+        id: resolveId(),
+        subjectType: payload.subjectType,
+        subjectId,
+        organizationId: req.tenant.organizationId,
+        level: payload.level,
+        status: 'PENDING',
+        documents: payload.documentIds.length
+          ? { create: payload.documentIds.map((documentId) => ({ documentId })) }
+          : undefined,
+      },
+      include: { documents: { include: { document: true } } },
+    });
 
-  await audit({
-    actorId: req.user.id,
-    action: 'verification.submit',
-    resource: 'verifications',
-    resourceId: verification.id,
-    req,
-    newValue: { level: payload.level, subjectType: payload.subjectType, documents: payload.documentIds.length },
-  });
+    await audit({
+      db: tx,
+      actorId: req.user.id,
+      action: 'verification.submit',
+      resource: 'verifications',
+      resourceId: verification.id,
+      req,
+      newValue: { level: payload.level, subjectType: payload.subjectType, documents: payload.documentIds.length },
+    });
 
-  return verification;
+    return verification;
+  });
 };
 
 export const listMine = async (req) => {
@@ -197,8 +201,14 @@ export const review = async (id, { status, reason }, req) => {
 
   // NFR-03 — décision + répercussion sur la ressource : une seule transaction.
   const updated = await withTransaction(async (tx) => {
-    const result = await tx.verification.update({
-      where: { id },
+    /*
+     * Audit M2 (2026-12-02) — décision CONDITIONNELLE : seule une demande
+     * encore PENDING peut être tranchée. Deux instructeurs simultanés : le
+     * second ne trouve plus de ligne PENDING et reçoit 409, au lieu d'écraser
+     * la première décision.
+     */
+    const decision = await tx.verification.updateMany({
+      where: { id, status: 'PENDING' },
       data: {
         status,
         reason: reason ?? null,
@@ -206,6 +216,8 @@ export const review = async (id, { status, reason }, req) => {
         reviewedAt: new Date(),
       },
     });
+    if (decision.count !== 1) throw ApiError.conflict('Cette demande a déjà été traitée');
+    const result = await tx.verification.findUnique({ where: { id } });
 
     if (status === 'APPROVED') {
       // Répercussion sur la ressource vérifiée
@@ -220,6 +232,18 @@ export const review = async (id, { status, reason }, req) => {
         });
       }
     }
+
+    // Audit M2 — la trace de la décision est atomique avec la décision.
+    await audit({
+      db: tx,
+      actorId: req.user.id,
+      action: status === 'APPROVED' ? 'verification.approve' : 'verification.reject',
+      resource: 'verifications',
+      resourceId: id,
+      req,
+      oldValue: { status: 'PENDING' },
+      newValue: { status, reason: reason ?? null },
+    });
 
     return result;
   });
@@ -238,16 +262,6 @@ export const review = async (id, { status, reason }, req) => {
     const tpl = templates.verificationDecision({ approved: status === 'APPROVED', reason, locale: profile.locale });
     await sendEmail({ to: profile.email, ...tpl });
   }
-
-  await audit({
-    actorId: req.user.id,
-    action: status === 'APPROVED' ? 'verification.approve' : 'verification.reject',
-    resource: 'verifications',
-    resourceId: id,
-    req,
-    oldValue: { status: 'PENDING' },
-    newValue: { status, reason: reason ?? null },
-  });
 
   return updated;
 };

@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DOC = path.join(root, 'docs', 'GEOSPATIAL_BACKEND_CONFIGURATION.md');
+const DOC = path.join(root, '..', 'medoc', 'GEOSPATIAL_BACKEND_CONFIGURATION.md') // D1 : référentiel dans medoc/;
 const CODE = path.join(root, 'src', 'config', 'hardware.js');
 
 /**

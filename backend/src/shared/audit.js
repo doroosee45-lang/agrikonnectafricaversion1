@@ -34,10 +34,12 @@ export const audit = async ({
    */
   const strict = db !== prisma;
   try {
-    const ip =
-      req?.headers?.['x-forwarded-for']?.split(',')[0]?.trim() ??
-      req?.ip ??
-      null;
+    /*
+     * Audit M4 (2026-12-02) — `req.ip` (résolu par Express avec `trust proxy`)
+     * et non le premier élément de X-Forwarded-For, que le client choisit
+     * librement : le journal d'audit ne doit pas enregistrer une IP falsifiée.
+     */
+    const ip = req?.ip ?? null;
 
     await db.auditLog.create({
       data: {

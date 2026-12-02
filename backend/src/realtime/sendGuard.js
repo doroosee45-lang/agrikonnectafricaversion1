@@ -5,6 +5,10 @@ import { rolesEffectifs } from '../middleware/tenant.js';
 /**
  * Envoi de message par WebSocket (`send_message`) — mêmes règles que le REST.
  *
+ * NFR-07 (amendée, arbitrage D10-e du 2026-12-02) : la couche temps réel
+ * n'écrit jamais directement en base ; l'envoi par socket, conservé pour le
+ * mode hors ligne mobile, passe par ce garde puis par le service REST.
+ *
  * Avant ce garde, l'événement appelait `postMessage` sans permission, sans
  * validation et au nom de la PREMIÈRE organisation de l'utilisateur, quelle
  * que soit la conversation. Il contournait ainsi `authorize('messages.write')`,

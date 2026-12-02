@@ -49,8 +49,9 @@ const REQUIREMENTS = [
   { family: 'ORD', version: 'V2', title: 'Commandes, machine à états, journal', module: 'market/orders', perm: 'orders', mount: '/orders', count: 5 },
   { family: 'STK', version: 'V2', title: 'Stock dérivé du journal de mouvements', module: 'market/inventory', perm: 'inventory', mount: '/inventory', count: 2 },
   { family: 'TRA', version: 'V2', title: 'Transport, suivi et preuve de livraison', module: 'transport', perm: 'transport', mount: '/transport', count: 3 },
-  { family: 'MSG', version: 'V2', title: 'Messagerie rattachée à un objet métier', module: 'messaging', perm: 'messages', mount: '/messaging', count: 4 },
-  { family: 'NOTIF', version: 'V2', title: 'Notifications et préférences par canal', module: 'notifications', perm: 'notifications', mount: '/notifications', count: 4 },
+  // D10-b (arbitrage du 2026-12-02) : messagerie, appels et notifications en V1 (CHARTE §1).
+  { family: 'MSG', version: 'V1', title: 'Messagerie rattachée à un objet métier', module: 'messaging', perm: 'messages', mount: '/messaging', count: 4 },
+  { family: 'NOTIF', version: 'V1', title: 'Notifications et préférences par canal', module: 'notifications', perm: 'notifications', mount: '/notifications', count: 4 },
   { family: 'BIL', version: 'V2', title: 'Facturation déclarative, numérotation, devises', module: 'billing', perm: 'invoices', mount: '/billing', count: 4 },
   { family: 'REV', version: 'V2', title: 'Avis et réputation après livraison', module: 'market/reviews', perm: 'reviews', mount: '/reviews', count: 3 },
   { family: 'DISP', version: 'V2', title: 'Litiges et décision de modération', module: 'market/orders', perm: 'disputes', mount: '/orders', count: 2 },
@@ -79,7 +80,8 @@ const REQUIREMENTS = [
   { family: 'FUND', version: 'V4', title: 'Demandes de financement avec consentement', module: 'funding', perm: 'funding', mount: '/funding', count: 3 },
   { family: 'INV', version: 'V4', title: 'Profils investisseurs vérifiés et MFA', module: 'investors', perm: 'investors', mount: '/investors', count: 3 },
   { family: 'INVH', version: 'V4', title: 'INV-02/03 — exploration, suivi, matching sans score', module: 'investors', perm: 'investors', mount: '/investment', count: 2 },
-  { family: 'MFA', version: 'V4', title: 'NFR-01 — MFA TOTP obligatoire', module: 'auth', perm: null, mount: '/auth', count: 1 },
+  // D10-c (arbitrage du 2026-12-02) : MFA en V1 (V1.md §3.2, STRAT §4.3 A).
+  { family: 'MFA', version: 'V1', title: 'NFR-01 — MFA TOTP obligatoire', module: 'auth', perm: null, mount: '/auth', count: 1 },
   { family: 'PREC', aliases: ['PRE'], version: 'V4', title: 'Zones de gestion et rapports de précision versionnés', module: 'precision', perm: 'precision', mount: '/precision', count: 3 },
 
   // ─── V5 — GLOBAL ──────────────────────────────────────────────────────────
@@ -131,14 +133,15 @@ const moduleFiles = (relative) => {
  */
 const rootMountedSegments = () => {
   const segments = new Set();
-  const mounts = [...routerIndexSource.matchAll(/router\.use\(\s*'(\/?)'\s*,\s*(\w+)\s*\)/g)];
+  // Audit M5 : guillemets simples ou doubles (routes/index.js utilise les doubles depuis 0fbbc2a).
+  const mounts = [...routerIndexSource.matchAll(/router\.use\(\s*["'](\/?)["']\s*,\s*(\w+)\s*\)/g)];
 
   for (const [, prefix, variable] of mounts) {
     if (prefix !== '/') continue;
-    const file = [...routerIndexSource.matchAll(new RegExp(`import\\s+${variable}\\s+from\\s+'([^']+)'`, 'g'))];
+    const file = [...routerIndexSource.matchAll(new RegExp(`import\\s+${variable}\\s+from\\s+["']([^"']+)["']`, 'g'))];
     if (file.length === 0) continue;
     const source = read(path.posix.join('src/routes', file[0][1]));
-    for (const match of source.matchAll(/router\.(?:get|post|patch|put|delete)\(\s*'\/([\w-]+)/g)) {
+    for (const match of source.matchAll(/router\.(?:get|post|patch|put|delete)\(\s*["']\/([\w-]+)/g)) {
       segments.add(match[1]);
     }
   }
@@ -154,7 +157,20 @@ const testFiles = fs
   .filter((file) => file.endsWith('.mjs'))
   .map((file) => ({ file, source: read(`tests/${file}`) }));
 
-const results = REQUIREMENTS.map((requirement) => {
+/**
+ * Audit M5 — `--scope=V1` (ou V2…V5) limite le contrôle aux familles de cette
+ * version : sans cela, le contrôle échoue par construction sur les modules
+ * V2–V5 volontairement absents de la V1.
+ */
+const scopeArg = process.argv.find((arg) => arg.startsWith('--scope='));
+const scope = scopeArg ? scopeArg.slice('--scope='.length).toUpperCase() : null;
+const familles = scope ? REQUIREMENTS.filter((requirement) => requirement.version === scope) : REQUIREMENTS;
+if (scope && familles.length === 0) {
+  console.error(`Périmètre inconnu : ${scope}`);
+  process.exit(2);
+}
+
+const results = familles.map((requirement) => {
   const files = moduleFiles(`src/modules/${requirement.module}`);
   const routeFiles = files.filter((file) => file.endsWith('.routes.js'));
 
@@ -172,8 +188,8 @@ const results = REQUIREMENTS.map((requirement) => {
     .filter(Boolean)
     .every(
       (segment) =>
-        routerIndex.includes(`'/${segment}`) ||
-        routerIndex.includes(`/${segment}'`) ||
+        // Audit M5 : indépendant du type de guillemets.
+        ['\'', '"'].some((q) => routerIndex.includes(`${q}/${segment}`) || routerIndex.includes(`/${segment}${q}`)) ||
         rootSegments.has(segment),
     );
 
@@ -249,8 +265,9 @@ if (markdown) {
     lines.push('');
   }
 
-  fs.writeFileSync(path.join(root, 'docs/TRACEABILITY.md'), lines.join('\n'));
-  console.log(`Matrice écrite : docs/TRACEABILITY.md (${covered}/${total} exigences)`);
+  // D1 (arbitrage du 2026-12-02) : le référentiel documentaire est dans medoc/.
+  fs.writeFileSync(path.join(root, '../medoc/TRACEABILITY.md'), lines.join('\n'));
+  console.log(`Matrice écrite : medoc/TRACEABILITY.md (${covered}/${total} exigences)`);
   process.exit(results.some((result) => result.gaps.length > 0) ? 1 : 0);
 }
 

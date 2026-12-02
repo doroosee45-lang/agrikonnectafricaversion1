@@ -38,6 +38,8 @@ verify-*.log
 # Exception : journaux de preuve de la V1, conservés pour la traçabilité.
 !docs/preuves/**/*.log
 !backend/docs/preuves/**/*.log
+# Rapports d'audit et de recette dans docs/ (arbitrage D1 du 2026-12-02) : journaux de preuve conservés.
+!docs/preuves-*/**/*.log
 npm-debug.log*
 tmp/
 
@@ -46,3 +48,5 @@ tmp/
 
 # Captures d'écran de preuve (parité des rôles) — conservées hors dépôt.
 docs/captures-parite-roles/
+# Même règle après le déplacement du référentiel documentaire vers medoc/ (arbitrage D1).
+medoc/captures-parite-roles/

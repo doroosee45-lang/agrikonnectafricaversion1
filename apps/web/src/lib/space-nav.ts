@@ -247,6 +247,27 @@ export const ESPACES: EspaceDef[] = [
   },
 ];
 
+/**
+ * D8 (arbitrage du 2026-12-02) — entrées de communication affichées seulement
+ * si le serveur les autorisera : un rôle sans `messages.read` / `calls.join`
+ * (ex. INVESTOR, API_CLIENT, PUBLIC_USER) ne reçoit plus un lien menant à 403.
+ * Même table que le Mobile (`apps/Mobile/src/lib/space-nav.ts`).
+ */
+export const PERMISSIONS_COMMUNICATION: Readonly<Record<string, string>> = {
+  '/app/messages': 'messages.read',
+  '/app/calls': 'calls.join',
+};
+
+export function filtrerCommunication(groupes: GroupeEspace[], permissions: readonly string[]): GroupeEspace[] {
+  const autorise = (to: string) => {
+    const requise = PERMISSIONS_COMMUNICATION[to];
+    return !requise || permissions.includes('*') || permissions.includes(requise);
+  };
+  return groupes
+    .map((groupe) => ({ ...groupe, items: groupe.items.filter((item) => autorise(item.to)) }))
+    .filter((groupe) => groupe.items.length > 0);
+}
+
 export function resolveEspace(pathname: string, espaceDuRole?: string): EspaceDef | null {
   const roleSpecific = espaceDuRole && !['app', 'organization'].includes(espaceDuRole);
   if (pathname.startsWith('/admin')) return ESPACES.find((e) => e.id === (espaceDuRole === 'super-admin' ? 'super-admin' : 'admin')) ?? null;

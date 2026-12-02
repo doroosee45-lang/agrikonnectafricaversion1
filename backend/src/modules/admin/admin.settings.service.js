@@ -4,6 +4,7 @@ import { prisma } from '../../config/prisma.js';
 import { ApiError } from '../../shared/errors/ApiError.js';
 import { auditAs } from '../../shared/audit.js';
 import { can } from '../../shared/permissions.js';
+import { materiauCleParametres } from '../../config/settingsKey.js';
 import {
   SETTINGS_SECTIONS,
   SETTINGS_CATALOG,
@@ -55,7 +56,8 @@ const SECRET_MASK = '••••••••';
 const estSecret = (key) => SETTINGS_CATALOG[key]?.secret === true;
 
 const secretKey = () => {
-  const brut = process.env.SETTINGS_SECRET_KEY?.trim() || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  // D13-F2 : clé dédiée obligatoire en production (aucun repli sur la clé de service).
+  const brut = materiauCleParametres(process.env);
   if (!brut) {
     throw ApiError.internal('Aucune clé de chiffrement disponible (SETTINGS_SECRET_KEY)');
   }

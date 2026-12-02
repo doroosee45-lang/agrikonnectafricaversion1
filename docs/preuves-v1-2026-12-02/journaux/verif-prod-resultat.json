@@ -1,0 +1,344 @@
+{
+  "session": {
+    "tx_read_only": "on",
+    "default_read_only": "off",
+    "role": "postgres",
+    "bypass_rls": true,
+    "pg_version": "17.12"
+  },
+  "empreinte": {
+    "crops_total": 10,
+    "crops_publiables": 10,
+    "countries_par_statut": {
+      "PLANNED": 1,
+      "PILOT": 1
+    },
+    "countries_total": 2,
+    "blog_total": 0,
+    "blog_publies": 0,
+    "farms_actives": 2,
+    "profiles_total": 9
+  },
+  "blogPublies": [],
+  "migrations": {
+    "locales": 27,
+    "lignesTable": 26,
+    "terminees": 26,
+    "manquantes": [
+      "20260919000000_v1_form_parity"
+    ],
+    "inconnuesEnLocal": [],
+    "echoueesOuAnnulees": [],
+    "derniere": "20261201000000_socle_v1_consolidation"
+  },
+  "socle": [
+    {
+      "colonne": "domain_events.id",
+      "present": true,
+      "type": "text",
+      "nullable": "NO",
+      "defaut": null
+    },
+    {
+      "colonne": "domain_events.sequence",
+      "present": true,
+      "type": "bigint",
+      "nullable": "NO",
+      "defaut": "nextval('…'::regclass)"
+    },
+    {
+      "colonne": "domain_events.type",
+      "present": true,
+      "type": "text",
+      "nullable": "NO",
+      "defaut": null
+    },
+    {
+      "colonne": "domain_events.aggregate_type",
+      "present": true,
+      "type": "text",
+      "nullable": "NO",
+      "defaut": null
+    },
+    {
+      "colonne": "domain_events.aggregate_id",
+      "present": true,
+      "type": "text",
+      "nullable": "NO",
+      "defaut": null
+    },
+    {
+      "colonne": "domain_events.organization_id",
+      "present": true,
+      "type": "text",
+      "nullable": "YES",
+      "defaut": null
+    },
+    {
+      "colonne": "domain_events.payload",
+      "present": true,
+      "type": "jsonb",
+      "nullable": "NO",
+      "defaut": null
+    },
+    {
+      "colonne": "domain_events.occurred_at",
+      "present": true,
+      "type": "timestamp without time zone",
+      "nullable": "NO",
+      "defaut": "CURRENT_TIMESTAMP"
+    },
+    {
+      "colonne": "plots.code",
+      "present": true,
+      "type": "text",
+      "nullable": "NO",
+      "defaut": "agk_trace_code('…'::text)"
+    },
+    {
+      "colonne": "plots.country_code",
+      "present": true,
+      "type": "character",
+      "nullable": "YES",
+      "defaut": null
+    },
+    {
+      "colonne": "plots.province",
+      "present": true,
+      "type": "text",
+      "nullable": "YES",
+      "defaut": null
+    },
+    {
+      "colonne": "productions.lot_code",
+      "present": true,
+      "type": "text",
+      "nullable": "NO",
+      "defaut": "agk_trace_code('…'::text)"
+    },
+    {
+      "colonne": "productions.country_code",
+      "present": true,
+      "type": "character",
+      "nullable": "YES",
+      "defaut": null
+    },
+    {
+      "colonne": "organizations.currency",
+      "present": true,
+      "type": "character",
+      "nullable": "YES",
+      "defaut": null
+    },
+    {
+      "colonne": "organizations.province",
+      "present": true,
+      "type": "text",
+      "nullable": "YES",
+      "defaut": null
+    }
+  ],
+  "indexSocle": [
+    "domain_events_aggregate_type_aggregate_id_sequence_idx",
+    "domain_events_organization_id_sequence_idx",
+    "domain_events_sequence_key",
+    "domain_events_type_sequence_idx",
+    "plots_code_key",
+    "productions_lot_code_key"
+  ],
+  "fonctionTraceCode": 1,
+  "qualiteSocle": {
+    "plots_sans_code": 0,
+    "plots_code_hors_format": 0,
+    "prod_sans_lot": 0,
+    "prod_lot_hors_format": 0,
+    "evenements_outbox": 7
+  },
+  "derive": {
+    "modelesPrisma": 111,
+    "tablesPublicEnBase": 112,
+    "tablesPrismaAbsentesEnBase": [],
+    "colonnesPrismaAbsentesEnBase": [
+      "farms.farm_type",
+      "farms.manager_name",
+      "farms.photos",
+      "plots.soil_type",
+      "plots.description",
+      "productions.losses_quantity",
+      "productions.observations"
+    ],
+    "tablesEnBaseHorsPrisma": []
+  },
+  "academia": [
+    "academic_affiliations",
+    "academic_institutions",
+    "academic_profiles",
+    "academic_units"
+  ],
+  "rls": {
+    "tables": 112,
+    "rlsActive": 112,
+    "sansRls": [],
+    "forceRls": 0,
+    "proprietaires": [
+      "postgres"
+    ],
+    "tablesV1Verifiees": 30,
+    "tablesV1Absentes": [],
+    "tablesV1SansRls": []
+  },
+  "politiques": [],
+  "droitsApi": [],
+  "droitsSequencesApi": 0,
+  "droitsParDefaut": [
+    {
+      "role": "postgres",
+      "schema": "public",
+      "type": "f",
+      "anonOuAuthenticated": true
+    },
+    {
+      "role": "supabase_admin",
+      "schema": "public",
+      "type": "S",
+      "anonOuAuthenticated": true
+    },
+    {
+      "role": "supabase_admin",
+      "schema": "public",
+      "type": "r",
+      "anonOuAuthenticated": true
+    },
+    {
+      "role": "supabase_admin",
+      "schema": "public",
+      "type": "f",
+      "anonOuAuthenticated": true
+    },
+    {
+      "role": "postgres",
+      "schema": "storage",
+      "type": "r",
+      "anonOuAuthenticated": true
+    },
+    {
+      "role": "postgres",
+      "schema": "storage",
+      "type": "f",
+      "anonOuAuthenticated": true
+    },
+    {
+      "role": "postgres",
+      "schema": "storage",
+      "type": "S",
+      "anonOuAuthenticated": true
+    },
+    {
+      "role": "supabase_auth_admin",
+      "schema": "auth",
+      "type": "r",
+      "anonOuAuthenticated": false
+    },
+    {
+      "role": "supabase_auth_admin",
+      "schema": "auth",
+      "type": "S",
+      "anonOuAuthenticated": false
+    },
+    {
+      "role": "supabase_auth_admin",
+      "schema": "auth",
+      "type": "f",
+      "anonOuAuthenticated": false
+    },
+    {
+      "role": "supabase_admin",
+      "schema": "graphql_public",
+      "type": "S",
+      "anonOuAuthenticated": true
+    },
+    {
+      "role": "supabase_admin",
+      "schema": "graphql_public",
+      "type": "r",
+      "anonOuAuthenticated": true
+    },
+    {
+      "role": "supabase_admin",
+      "schema": "graphql_public",
+      "type": "f",
+      "anonOuAuthenticated": true
+    },
+    {
+      "role": "supabase_admin",
+      "schema": "extensions",
+      "type": "r",
+      "anonOuAuthenticated": false
+    },
+    {
+      "role": "supabase_admin",
+      "schema": "extensions",
+      "type": "f",
+      "anonOuAuthenticated": false
+    },
+    {
+      "role": "supabase_admin",
+      "schema": "extensions",
+      "type": "S",
+      "anonOuAuthenticated": false
+    },
+    {
+      "role": "supabase_admin",
+      "schema": "graphql",
+      "type": "r",
+      "anonOuAuthenticated": true
+    },
+    {
+      "role": "supabase_admin",
+      "schema": "graphql",
+      "type": "f",
+      "anonOuAuthenticated": true
+    },
+    {
+      "role": "supabase_admin",
+      "schema": "graphql",
+      "type": "S",
+      "anonOuAuthenticated": true
+    },
+    {
+      "role": "supabase_admin",
+      "schema": "realtime",
+      "type": "S",
+      "anonOuAuthenticated": false
+    },
+    {
+      "role": "supabase_admin",
+      "schema": "realtime",
+      "type": "f",
+      "anonOuAuthenticated": false
+    },
+    {
+      "role": "supabase_admin",
+      "schema": "realtime",
+      "type": "r",
+      "anonOuAuthenticated": false
+    },
+    {
+      "role": "postgres",
+      "schema": "public",
+      "type": "r",
+      "anonOuAuthenticated": false
+    },
+    {
+      "role": "postgres",
+      "schema": "public",
+      "type": "S",
+      "anonOuAuthenticated": false
+    }
+  ],
+  "schemaPublicUsage": {
+    "anon_usage": true,
+    "auth_usage": true
+  },
+  "fonctionsExecutablesParApi": 2
+}

@@ -79,8 +79,10 @@ describe('chaque rôle — espace, tableau de bord, profil (permissions réelles
       assert.equal(raccourciAutorise('plots.read', permissionsDe(role)), false, role);
       assert.equal(raccourciAutorise('productions.read', permissionsDe(role)), false, role);
     }
-    // L'agent d'appui (droits producteur, espace membre) garde l'accès réel à ses parcelles.
-    assert.equal(raccourciAutorise('plots.read', permissionsDe('SUPPORT_AGENT')), true);
+    // D13-F1 (arbitrage du 2026-12-02) : l'agent d'appui n'a plus les droits producteur
+    // (moindre privilège) — aucun raccourci vers des parcelles ou des récoltes.
+    assert.equal(raccourciAutorise('plots.read', permissionsDe('SUPPORT_AGENT')), false);
+    assert.equal(raccourciAutorise('productions.read', permissionsDe('SUPPORT_AGENT')), false);
   });
 
   it('rôles sans espace métier : atterrissent sur le profil (= Web), « Espace » ouvre le tableau de bord /espace', () => {

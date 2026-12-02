@@ -1,0 +1,80 @@
+ M apps/Mobile/app.json
+ M apps/Mobile/package-lock.json
+ M apps/Mobile/package.json
+ D backend/docs/ACADEMIA-01-AUDIT-ET-PLAN.md
+ D backend/docs/ACCEPTANCE.md
+ D backend/docs/AGRONOMIC-RANGES.md
+ D backend/docs/ANALYSE_COMPLEMENTAIRE_V1.md
+ D backend/docs/API.md
+ D backend/docs/APPELS_AUDIO.md
+ D backend/docs/CDC-INVENTAIRE.md
+ D backend/docs/COMPTE-RENDU-ECRAN2-LIVRAISON.md
+ D backend/docs/COMPTE-RENDU-ECRAN3-ALERTES.md
+ D backend/docs/COMPTE-RENDU-MFA-EMAIL.md
+ D backend/docs/COMPTE-RENDU-SEASONS-APIUSAGE.md
+ D backend/docs/DEPLOYMENT.md
+ D backend/docs/DOC-TECH-1.md
+ D backend/docs/DOSSIER_S2_CURSEUR_STABLE.md
+ D backend/docs/ECOCROP-AUDIT.md
+ D backend/docs/GEOSPATIAL-IMPORT.md
+ D backend/docs/GEOSPATIAL.md
+ D backend/docs/GEOSPATIAL_BACKEND_CONFIGURATION.md
+ D backend/docs/GEOSPATIAL_WRITE_AUDIT.md
+ D backend/docs/I18N.md
+ D backend/docs/INVENTAIRE_COMMITS_ET_MODIFICATIONS.md
+ D backend/docs/LECTURES_SUPABASE_A_AUTORISER_V1.md
+ D backend/docs/NFR.md
+ D backend/docs/PERIMETRE-BACKEND.md
+ D backend/docs/PLAN_MIGRATION_STAGING_APPELS.md
+ D backend/docs/PLAN_RETRAIT_V2_V5.md
+ D backend/docs/PREUVES_IDEMPOTENCE_SYNC.md
+ D backend/docs/PREUVES_SECURITE_WEBSOCKET.md
+ D backend/docs/PROPOSITION_CORRECTIFS_V1.md
+ D backend/docs/RAPPORT-STABILISATION-BACKEND-V1.md
+ D backend/docs/RAPPORT_CORRECTION_CONSOLIDE_V1.md
+ D backend/docs/RAPPORT_MIGRATIONS_INTEGRITE_V1.md
+ D backend/docs/RAPPORT_TRANSACTIONS_V1.md
+ D backend/docs/REQUIREMENTS.md
+ D backend/docs/REVUE_CONTRADICTOIRE_BACKEND_V1.md
+ D backend/docs/REVUE_FINALE_V1.md
+ D backend/docs/ROUTES-SANS-APPELANT.md
+ D backend/docs/ROUTES-SANS-ECRAN.md
+ D backend/docs/SCORING-ENGINE.md
+ D backend/docs/SEASONS.md
+ D backend/docs/SMS-OTP-TEST-REEL.md
+ D backend/docs/SMS-TWILIO.md
+ D backend/docs/SUPABASE_AUTH_EMAILS.md
+ D backend/docs/SUPABASE_CONNEXIONS.md
+ D backend/docs/TRACEABILITY.md
+ D docs/AUDIT_PARITE_ROLES_ESPACES_WEB_MOBILE_V1.md
+ D docs/AUDIT_PARITE_WEB_MOBILE_V1.md
+ D docs/AUDIT_SUPABASE_READONLY_SCOPE_V1.md
+ D docs/COHERENCE-3-PARTIES.md
+ D docs/DOC-TECH-1.md
+ D docs/DOC-TECH-2.md
+ D docs/DOC-TECH-3.md
+ D docs/DOCUMENTATION_TECHNIQUE.md
+ D docs/DOSSIER_CORRECTIONS_TX1_TX3_V1.md
+ D docs/DOSSIER_PREUVES_STABILISATION_V1.md
+ D docs/GUIDE_RECETTE_V1.md
+ D docs/MATRICE_DECISIONS_D1_D7_BACKEND_V1.md
+ D docs/NETTOYAGE_V1_LISTE_EXACTE.tsv
+ D docs/PAGES-PROJET.md
+ D docs/PLAN_NETTOYAGE_V1.md
+ D docs/POST_CORRECTION_TX1_TX3_BACKEND_V1.md
+ D docs/PREUVES_TESTS_TX1_TX3_V1.md
+ D docs/PROPOSITION_ECRAN_MESSAGERIE_V1.md
+ D docs/RAPPORT_CONSOLIDATION_SOCLE_V1.md
+ D docs/RAPPORT_FINAL_STABILISATION_BACKEND_V1.md
+ D docs/RAPPORT_STABILISATION_V1_COMPLEMENTAIRE.md
+ D docs/REGISTRE_RISQUES_BACKEND_V1_TX1_TX3.md
+ D docs/REVUE_CONTRADICTOIRE_POST_CORRECTION_TX1_TX3_V1.md
+ D docs/docs.md
+ D docs/nettoyage-v1-classer.mjs
+?? AGRIKONNECT_ARCHITECTURE_CHARTER.md
+?? CLAUDE.md
+?? app.json
+?? archi.md
+?? audittableau.md
+?? backend/scripts/seed-v1-pilote-rdc.mjs
+?? medoc/

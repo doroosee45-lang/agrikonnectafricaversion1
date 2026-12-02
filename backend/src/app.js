@@ -25,8 +25,7 @@ const openapiSpec = JSON.parse(
   readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'docs/openapi.json'), 'utf8'),
 );
 import { requestId } from './shared/http/requestId.js';
-import { globalLimiter, writeLimiter } from './middleware/rateLimit.js';
-import { authenticate } from './middleware/auth.js';
+import { globalLimiter } from './middleware/rateLimit.js';
 import { rejectOperators } from './middleware/validate.js';
 import { notFound } from './shared/http/notFound.js';
 import { errorHandler } from './shared/http/errorHandler.js';
@@ -80,64 +79,10 @@ export const createApp = () => {
   });
 
   /*
-   * Le dépôt de fichiers géospatiaux passe par un corps base64 : 1 Mo de
-   * plafond global le rendrait inutilisable. On fait donc bifurquer le
-   * parseur sur ce chemin précis, **sans** relever la limite des autres
-   * routes — les relever toutes exposerait l'ensemble de l'API.
-   *
-   * ## L'authentification précède la lecture du corps
-   *
-   * Un parseur à 100 Mo qui tourne avant toute authentification est un vecteur
-   * d'épuisement : n'importe qui peut faire allouer 100 Mo par requête, sans
-   * identité, en boucle. Sur ce chemin, on applique donc **d'abord** une limite
-   * de débit stricte, **puis** l'authentification, et seulement ensuite le
-   * parseur. Une requête sans jeton est refusée en 401 sans que son corps soit
-   * lu.
-   *
-   * `rawBody` n'est pas conservé ici : il n'y a pas de signature à vérifier, et
-   * doubler en mémoire un corps de plusieurs dizaines de Mo n'aurait aucun
-   * intérêt.
-   *
-   * Le plafond du corps borne ce que le dépôt base64 peut transporter. Un
-   * fichier de 64 Mo devient ~85 Mo une fois encodé ; le défaut de 100 Mo
-   * laisse la marge, et il est réglable par `GEOSPATIAL_JSON_MAX_BYTES`.
-   *
-   * Ce chemin base64 reste pour la compatibilité. Le téléversement de fichiers
-   * volumineux passe par `POST /geospatial/imports/upload` en
-   * `multipart/form-data`, qui n'encode rien et n'a donc pas ce surcoût de 33 %.
+   * D13-M6 (arbitrage du 2026-12-02) : les parseurs dédiés au dépôt géospatial
+   * (`/geospatial/imports`, 100 Mo) sont retirés — ce module (Bloc 2) n'est pas
+   * monté dans la V1. Toutes les routes passent par le parseur JSON global (1 Mo).
    */
-  const jsonDepotGeospatial = express.json({ limit: env.GEOSPATIAL_JSON_MAX_BYTES });
-  const CHEMIN_DEPOT = `${env.apiPrefix}/geospatial/imports`;
-  const CHEMIN_DEPOT_MULTIPART = `${CHEMIN_DEPOT}/upload`;
-
-  /** Enchaîne des middlewares sans imbriquer les callbacks. */
-  const chainer =
-    (...etapes) =>
-    (req, res, next) => {
-      let i = 0;
-      const suivant = (erreur) => {
-        if (erreur) return next(erreur);
-        const etape = etapes[i++];
-        return etape ? etape(req, res, suivant) : next();
-      };
-      suivant();
-    };
-
-  const gardeDepot = chainer(writeLimiter, authenticate, jsonDepotGeospatial);
-
-  /*
-   * Téléversement multipart : **aucun parseur de corps** ne doit tourner ici.
-   *
-   * `express.json` lirait le flux jusqu'au bout pour conclure que ce n'est pas
-   * du JSON, et la route ne trouverait plus rien à lire. Le flux est donc laissé
-   * intact, et c'est la route qui le lit avec son propre plafond
-   * (`GEOSPATIAL_MULTIPART_MAX_BYTES`), octet par octet.
-   *
-   * L'ordre reste le même que pour le dépôt base64 : limite de débit puis
-   * authentification **avant** toute lecture de corps. Sans cela, une requête
-   * anonyme pourrait faire allouer 64 Mo en boucle.
-   */
-  const gardeDepotMultipart = chainer(writeLimiter, authenticate);
 
   /*
    * Webhook LiveKit : corps BRUT indispensable à la vérification officielle
@@ -157,9 +102,6 @@ export const createApp = () => {
         return next();
       });
     }
-    if (req.method !== 'POST') return jsonGlobal(req, res, next);
-    if (req.path === CHEMIN_DEPOT_MULTIPART) return gardeDepotMultipart(req, res, next);
-    if (req.path === CHEMIN_DEPOT) return gardeDepot(req, res, next);
     return jsonGlobal(req, res, next);
   });
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
@@ -175,25 +117,27 @@ export const createApp = () => {
     res.json({
       success: true,
       data: {
+        // D13-M6 (arbitrage du 2026-12-02) : métadonnées alignées sur la V1 réellement montée.
         openapi: '3.0.3',
-        version: '5.0.0',
+        version: '1.0.0-V1',
         specUrl: `${env.apiPrefix}/docs/openapi.json`,
-        scope: 'V1 FARM · V2 MARKET · V3 INTELLIGENCE · V4 INVEST · V5 GLOBAL',
+        scope: 'V1 FONDATION',
         publicRoutes: [
           '/public/map',
           '/public/farms',
+          '/public/farms/:slug',
+          '/public/farms/:slug/qr.:format',
+          '/public/farms/:slug/contact',
+          '/public/organizations/:slug',
+          '/public/soil-stats',
           '/public/blog-posts',
           '/public/blog-posts/:slug',
-          '/public/lots/:code',
-          '/public/lots/:code/qr.png',
           '/crops',
           '/countries',
         ],
-        apiKeyRoutes: ['/public-api/v1/products', '/public-api/v1/products/:id/aggregates', '/public-api/v1/prices'],
         authHeader: 'Authorization: Bearer <token Supabase>',
-        apiKeyHeader: 'X-API-Key (API publique de données)',
         tenantHeader: 'X-Organization-Id (optionnel : organisation active)',
-        idempotencyHeader: 'Idempotency-Key (commandes, stock, analyses IA)',
+        idempotencyHeader: 'Idempotency-Key (créations : exploitations, parcelles, historique cultural, récoltes)',
       },
     });
   });
@@ -208,8 +152,8 @@ export const createApp = () => {
       success: true,
       data: {
         name: 'AGRIKONNECT AFRICA API',
-        version: '5.0.0',
-        scope: 'V1 FARM · V2 MARKET · V3 INTELLIGENCE · V4 INVEST · V5 GLOBAL',
+        version: '1.0.0-V1',
+        scope: 'V1 FONDATION',
         docs: `${env.apiPrefix}/docs`,
         health: `${env.apiPrefix}/health`,
       },
