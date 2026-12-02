@@ -1,5 +1,11 @@
 #!/usr/bin/env node
 /**
+ * HORS PÉRIMÈTRE V1 — contrôle du BLOC 2 (décision du 2026-12-02).
+ * La couche capteurs / satellites / matériel relève des microservices externes
+ * du Bloc 2. Ce contrôle ne fait pas partie de la validation V1 (`test:v1`,
+ * `check:*:v1`) ; il est conservé pour le Bloc 2. Son document cible
+ * (`medoc/GEOSPATIAL_BACKEND_CONFIGURATION.md`) n'est pas recalibré en V1.
+ *
  * Vérifie que chaque numéro de ligne cité dans
  * docs/GEOSPATIAL_BACKEND_CONFIGURATION.md pointe bien sur le paramètre annoncé
  * dans src/config/hardware.js.

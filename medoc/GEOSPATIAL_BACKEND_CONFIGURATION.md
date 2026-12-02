@@ -1,3 +1,9 @@
+> **HORS PÉRIMÈTRE V1 — document archivé pour le Bloc 2** (décision du 2026-12-02).
+> La couche capteurs, satellites et matériel relève des microservices externes du Bloc 2
+> (NASA POWER, ISRIC SoilGrids, Sentinel-2, Open-Meteo, TTS). Les numéros de ligne cités
+> ci-dessous ne sont **plus tenus à jour** depuis le 2026-12-01 (76 références invalides au 2026-12-02)
+> et le contrôle `backend/scripts/check-hardware-doc.mjs` ne fait pas partie de la validation V1.
+
 # Configuration du matériel — backend RDC
 
 **Fichier unique : `src/config/hardware.js`** (1086 lignes, version `1.0.0`,
