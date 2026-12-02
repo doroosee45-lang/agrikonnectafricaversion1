@@ -37,7 +37,7 @@ export function BlogNewsSection() {
         <Card tone="white"><Text preset="bodyMd" color={COLORS.slateGray}>{t('ui.aucunArticlePubliePourLeMoment_2b942')}</Text></Card>
       ) : null}
       {posts.data && posts.data.length > 0 ? (
-        <div className="home-card-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 20 }}>
+        <div className="services-grid">
           {posts.data.slice(0, ACTUALITES_ACCUEIL).map((post) => <CarteActualite key={post.id} article={post} />)}
         </div>
       ) : null}

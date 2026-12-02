@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 
 import { Card, EmptyState, ErrorState, LoadingState, Section, Text } from '@/components/ui';
-import { ImageActualite } from '@/components/public/CarteActualite';
-import { PublicPageHero } from '@/components/public/PublicPageHero';
+import { IMAGE_REPLI_AGRICOLE } from '@/components/public/CartePhoto';
+import { HeroCarousel } from '@/components/hero/HeroCarousel';
 import { publicApi } from '@/services/endpoints';
 import { queryKeys } from '@/services/query';
 import { COLORS } from '@/theme';
@@ -14,7 +14,7 @@ const estIntrouvable = (error: unknown) =>
   typeof error === 'object' && error !== null && 'status' in error && (error as { status?: number }).status === 404;
 
 /**
- * Page 2 — Lire l'actualité (`/public/blog/:slug`) : Hero compact (rubrique,
+ * Page 2 — Lire l'actualité (`/public/blog/:slug`) : Hero officiel (rubrique,
  * date, titre, retour aux actualités), image grand format, métadonnées,
  * texte intégral, retour en fin d'article ; pied de page public (AppLayout).
  * Le modèle d'article n'a pas de champ « catégorie » : la rubrique affichée
@@ -36,10 +36,19 @@ export default function PublicBlogPostPage() {
 
   return (
     <div className="public-home">
-      <PublicPageHero
+      {/* Hero officiel des pages publiques : photo de l'article + voile vert forêt + « Retour aux actualités ». */}
+      <HeroCarousel
+        className="home-hero"
+        height={440}
+        intervalMs={0}
         surtitre={date ? `${t('ui.actuRubrique')} · ${date}` : t('ui.actuRubrique')}
-        titre={post.data?.title ?? (post.isError && estIntrouvable(post.error) ? t('ui.actuIntrouvable') : t('ui.actuHeroTitre'))}
-        retour={retour}
+        slides={[{
+          image: post.data?.imageUrl || IMAGE_REPLI_AGRICOLE,
+          titre: post.data?.title ?? (post.isError && estIntrouvable(post.error) ? t('ui.actuIntrouvable') : t('ui.actuHeroTitre')),
+          sousTitre: post.data?.authorName ?? '',
+          ctaHref: retour.vers,
+          ctaLabel: retour.libelle,
+        }]}
       />
       <Section dense contentStyle={{ maxWidth: 880 }}>
         {post.isLoading ? <LoadingState count={2} height={180} /> : null}
@@ -53,7 +62,15 @@ export default function PublicBlogPostPage() {
           <article>
             <Card tone="white" style={{ padding: 0, overflow: 'hidden', marginBottom: 20 }}>
               <div style={{ aspectRatio: '16 / 9', maxHeight: 520, overflow: 'hidden' }}>
-                <ImageActualite src={post.data.imageUrl} alt={post.data.title} hauteur="100%" />
+                <img
+                  src={post.data.imageUrl || IMAGE_REPLI_AGRICOLE}
+                  alt={post.data.title}
+                  decoding="async"
+                  onError={(event) => {
+                    if (event.currentTarget.src !== IMAGE_REPLI_AGRICOLE) event.currentTarget.src = IMAGE_REPLI_AGRICOLE;
+                  }}
+                  style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
+                />
               </div>
             </Card>
             <p style={{ color: COLORS.slateGray, margin: '0 0 16px', lineHeight: 1.7 }}>

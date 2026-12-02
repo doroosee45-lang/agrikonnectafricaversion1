@@ -68,9 +68,55 @@ const projectPublicOwner = (owner) => {
   };
 };
 
-const projectFarm = (farm, { owner, plotsCount = 0, crops = [], media = [] }) => ({
+/*
+ * Fiche publique enrichie (décision du 2026-12-02 : « parcelles + lots,
+ * minimal »). Liste blanche stricte, construite champ par champ :
+ * - parcelle : code traçable, superficie, culture en cours, statut —
+ *   JAMAIS la géométrie, les coordonnées, le nom libre ni la description ;
+ * - lot : code traçable, culture, MOIS de récolte, campagne, code parcelle —
+ *   JAMAIS la quantité, la qualité, les pertes, la destination ni les observations ;
+ * - organisation de rattachement : nom, type et lien, seulement pour une
+ *   coopérative ou une entreprise dont le profil public est activé.
+ */
+const PUBLIC_PLOTS_MAX = 50;
+const PUBLIC_LOTS_MAX = 5;
+const PUBLIC_PLOT_SELECT = {
+  code: true,
+  areaHa: true,
+  status: true,
+  currentCrop: { select: { slug: true, names: true } },
+};
+const PUBLIC_LOT_SELECT = {
+  lotCode: true,
+  harvestedAt: true,
+  season: true,
+  crop: { select: { slug: true, names: true } },
+  plot: { select: { code: true } },
+};
+const projectCrop = (crop) => (crop ? { slug: crop.slug, name: crop.names?.fr ?? crop.slug } : null);
+const projectPublicPlot = (plot) => ({
+  code: plot.code,
+  areaHa: plot.areaHa ?? null,
+  status: plot.status ?? null,
+  crop: projectCrop(plot.currentCrop),
+});
+const projectPublicLot = (lot) => ({
+  code: lot.lotCode,
+  crop: projectCrop(lot.crop),
+  harvestedMonth: lot.harvestedAt ? new Date(lot.harvestedAt).toISOString().slice(0, 7) : null,
+  season: lot.season ?? null,
+  plotCode: lot.plot?.code ?? null,
+});
+const projectAffiliation = (organization) => {
+  if (!organization || !['COOPERATIVE', 'COMPANY'].includes(organization.type)) return null;
+  if (organization.settings?.publicProfile !== true) return null;
+  return { name: organization.name, type: organization.type, slug: organization.slug ?? null };
+};
+
+const projectFarm = (farm, { owner, plotsCount = 0, crops = [], media = [], plots = [], productions = [], organization = null }) => ({
   slug: farm.slug,
   name: farm.name,
+  farmType: farm.farmType ?? null,
   description: farm.description,
   countryCode: farm.countryCode,
   adminPath: {
@@ -95,6 +141,9 @@ const projectFarm = (farm, { owner, plotsCount = 0, crops = [], media = [] }) =>
   crops: crops.map((c) => ({ slug: c.crop.slug, name: c.crop.names?.fr ?? c.crop.slug })),
   gallery: media.map((m) => ({ url: m.url, caption: m.caption, kind: m.kind })),
   plotsCount,
+  plots: plots.map(projectPublicPlot),
+  recentLots: productions.map(projectPublicLot),
+  organization: projectAffiliation(organization),
   contact: resolveContact(farm, owner),
   /**
    * VER-04 : provenance affichée séparément.
@@ -134,7 +183,9 @@ export const getFarmBySlug = async (slug, req) => {
       crops: { include: { crop: { select: { slug: true, names: true } } } },
       media: { where: { deletedAt: null }, orderBy: { position: 'asc' }, take: 24 },
       organization: { include: { memberships: { where: { status: 'ACTIVE' }, take: 1 } } },
-      _count: { select: { plots: true } },
+      _count: { select: { plots: { where: { deletedAt: null } } } },
+      plots: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' }, take: PUBLIC_PLOTS_MAX, select: PUBLIC_PLOT_SELECT },
+      productions: { where: { deletedAt: null }, orderBy: { harvestedAt: 'desc' }, take: PUBLIC_LOTS_MAX, select: PUBLIC_LOT_SELECT },
     },
   });
 
@@ -165,9 +216,12 @@ export const getFarmBySlug = async (slug, req) => {
     redirectedFrom: slug !== farm.slug ? slug : null,
     farm: projectFarm(farm, {
       owner,
-      plotsCount: farm._count.plots,
-      crops: farm.crops,
-      media: farm.media,
+      plotsCount: farm._count?.plots ?? 0,
+      crops: farm.crops ?? [],
+      media: farm.media ?? [],
+      plots: farm.plots ?? [],
+      productions: farm.productions ?? [],
+      organization: farm.organization,
     }),
     share: {
       url: lienProfilFerme(farm.slug),
@@ -175,7 +229,7 @@ export const getFarmBySlug = async (slug, req) => {
       openGraph: {
         title: `${farm.name} — AGRIKONNECT AFRICA`,
         description: farm.description?.slice(0, 160) ?? 'Profil agricole professionnel',
-        image: farm.media[0]?.url ?? null,
+        image: farm.media?.[0]?.url ?? null,
         type: 'profile',
       },
     },

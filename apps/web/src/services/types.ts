@@ -281,6 +281,14 @@ export interface PublicFarm {
   crops: Array<{ slug: string; name: string }>;
   gallery: Array<{ url: string; caption: string | null; kind: string }>;
   plotsCount: number;
+  /** Type d'exploitation (FAMILIALE, SEMI_INDUSTRIELLE, AGRO_INDUSTRIELLE, EXPERIMENTALE). */
+  farmType?: string | null;
+  /** Parcelles : code traçable, superficie, culture, statut (jamais la géométrie). */
+  plots?: Array<{ code: string; areaHa: number | null; status: string | null; crop: { slug: string; name: string } | null }>;
+  /** 5 dernières récoltes : code LOT, culture, mois, campagne (jamais la quantité). */
+  recentLots?: Array<{ code: string; crop: { slug: string; name: string } | null; harvestedMonth: string | null; season: string | null; plotCode: string | null }>;
+  /** Coopérative / entreprise de rattachement, seulement si son profil est public. */
+  organization?: { name: string; type: string; slug: string | null } | null;
   contact: PublicContact;
   /** VER-04 — « vérifié par AGRIKONNECT » ≠ « déclaré par le producteur ». */
   verification: { status: string; verifiedAt: string | null; label: string };

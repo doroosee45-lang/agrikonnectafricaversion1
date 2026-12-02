@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 
 import { Card, ErrorState, LoadingState, Section, Text } from '@/components/ui';
 import { CarteActualite } from '@/components/public/CarteActualite';
-import { PublicPageHero } from '@/components/public/PublicPageHero';
+import { IMAGE_REPLI_AGRICOLE } from '@/components/public/CartePhoto';
+import { HeroCarousel } from '@/components/hero/HeroCarousel';
 import { publicApi } from '@/services/endpoints';
 import { queryKeys } from '@/services/query';
 import type { BlogPostSummary } from '@/services/types';
@@ -24,8 +25,8 @@ async function fetchAllPublishedPosts(): Promise<BlogPostSummary[]> {
 
 /**
  * Page 1 — Toutes les actualités (`/public/blog`) : barre de navigation
- * publique et pied de page (AppLayout), Hero compact avec retour à l'accueil,
- * grille complète (mêmes cartes que l'accueil).
+ * publique et pied de page (AppLayout), Hero officiel avec retour à l'accueil,
+ * grille complète (mêmes cartes que l'accueil, style des cartes Services).
  */
 export default function PublicBlogPage() {
   const { t } = useI18n();
@@ -37,11 +38,18 @@ export default function PublicBlogPage() {
 
   return (
     <div className="public-home">
-      <PublicPageHero
-        surtitre={t('common.appName')}
-        titre={t('ui.actuHeroTitre')}
-        sousTitre={t('ui.actuHeroSousTitre')}
-        retour={{ libelle: t('ui.actuRetourALAccueil'), vers: '/' }}
+      {/* Hero officiel des pages publiques (Services, À propos) : photo + voile vert forêt + bouton « Retour ». */}
+      <HeroCarousel
+        className="home-hero"
+        height={440}
+        intervalMs={0}
+        slides={[{
+          image: IMAGE_REPLI_AGRICOLE,
+          titre: t('ui.actuHeroTitre'),
+          sousTitre: t('ui.actuHeroSousTitre'),
+          ctaHref: '/',
+          ctaLabel: t('ui.actuRetourALAccueil'),
+        }]}
       />
       <Section dense>
         {posts.isLoading ? <LoadingState count={3} height={180} /> : null}
@@ -52,7 +60,7 @@ export default function PublicBlogPage() {
           </Card>
         ) : null}
         {posts.data && posts.data.length > 0 ? (
-          <div className="home-card-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 20 }}>
+          <div className="services-grid">
             {posts.data.map((post) => <CarteActualite key={post.id} article={post} />)}
           </div>
         ) : null}

@@ -1364,3 +1364,73 @@ test('I18N-03 : unités et devises sont explicites, jamais implicites', () => {
   assert.equal(refused.amount, null);
   assert.match(refused.error, /taux|BIL-02/i);
 });
+
+test('PUB-01 : la fiche publique expose parcelles et lots en liste blanche stricte, jamais la géométrie ni les quantités', async () => {
+  const ferme = (organization) => ({
+    id: 'farm_1',
+    organizationId: ORG,
+    slug: 'ferme-kivu',
+    name: 'Ferme Kivu',
+    farmType: 'SEMI_INDUSTRIELLE',
+    countryCode: 'CD',
+    isPublic: true,
+    deletedAt: null,
+    visibility: {},
+    crops: [],
+    media: [],
+    _count: { plots: 1 },
+    plots: [
+      {
+        code: 'PLT-CD-0001',
+        areaHa: 2.5,
+        status: 'GROWING',
+        name: 'Parcelle derrière la maison de Awa',
+        description: 'Accès privé',
+        geometry: { type: 'Polygon', coordinates: [[[29.1, -1.6], [29.2, -1.6], [29.2, -1.7], [29.1, -1.6]]] },
+        latitude: -1.6123456,
+        longitude: 29.1234567,
+        currentCrop: { slug: 'manioc', names: { fr: 'Manioc' } },
+      },
+    ],
+    productions: [
+      {
+        lotCode: 'LOT-CD-0001',
+        harvestedAt: new Date('2026-06-20T10:00:00Z'),
+        season: '2026-A',
+        quantity: 4200,
+        quantityKg: 4200,
+        destination: 'Acheteur privé',
+        observations: 'Note interne',
+        crop: { slug: 'manioc', names: { fr: 'Manioc' } },
+        plot: { code: 'PLT-CD-0001' },
+      },
+    ],
+    organization,
+  });
+  const individuelle = { id: ORG, name: 'Ferme Kivu', type: 'INDIVIDUAL', countryCode: 'CD', memberships: [], settings: { publicProfile: true } };
+  const coop = { id: ORG, name: 'Coopérative du Kivu', slug: 'cooperative-du-kivu', type: 'COOPERATIVE', countryCode: 'CD', memberships: [], settings: { publicProfile: true } };
+  const coopPrivee = { ...coop, settings: {} };
+
+  for (const [organization, attendu] of [
+    [individuelle, null],
+    [coop, { name: 'Coopérative du Kivu', type: 'COOPERATIVE', slug: 'cooperative-du-kivu' }],
+    [coopPrivee, null],
+  ]) {
+    const { restore } = await withFakePrisma(prisma, store({ farm: [ferme(organization)], organization: [organization], profile: [] }));
+    try {
+      const { farm } = await publicService.getFarmBySlug('ferme-kivu', reqAs());
+      assert.equal(farm.farmType, 'SEMI_INDUSTRIELLE');
+      assert.deepEqual(farm.plots, [{ code: 'PLT-CD-0001', areaHa: 2.5, status: 'GROWING', crop: { slug: 'manioc', name: 'Manioc' } }]);
+      assert.deepEqual(farm.recentLots, [
+        { code: 'LOT-CD-0001', crop: { slug: 'manioc', name: 'Manioc' }, harvestedMonth: '2026-06', season: '2026-A', plotCode: 'PLT-CD-0001' },
+      ]);
+      assert.deepEqual(farm.organization, attendu, 'rattachement seulement pour une coopérative/entreprise au profil public');
+      const brut = JSON.stringify(farm);
+      for (const interdit of ['geometry', 'Polygon', '29.1234567', 'Parcelle derrière', 'Accès privé', '4200', 'Acheteur privé', 'Note interne', 'quantity']) {
+        assert.equal(brut.includes(interdit), false, `champ privé exposé : ${interdit}`);
+      }
+    } finally {
+      restore();
+    }
+  }
+});

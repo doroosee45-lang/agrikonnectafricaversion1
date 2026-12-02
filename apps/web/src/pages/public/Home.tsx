@@ -10,6 +10,7 @@ import { HOME_SLIDES } from './homeSlides';
 import { publicApi } from '@/services/endpoints';
 
 import { BlogNewsSection } from './BlogNewsSection';
+import { CartePhoto } from '@/components/public/CartePhoto';
 import { queryClient } from '@/services/query';
 import { SERVICES } from '@/lib/platform';
 import { COLORS, DURATION, EASE } from '@/theme';
@@ -110,43 +111,24 @@ function FarmsSection() {
         <Text preset="bodyMd" color={ENCRE[500]} style={{ maxWidth: 600, margin: '0 auto' }}>{t('ui.toutesLesExploitationsCiDessousSont')}</Text>
       </div>
 
-      <div
-        className="home-card-grid"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-          gap: 20,
-        }}
-      >
+      {/* Même style que les cartes de la page Services (photo + voile + bouton terre). */}
+      <div className="services-grid">
         {items.map((farm, index) => {
-          const nom =
-            typeof farm === 'object' && farm !== null && 'nom' in farm
-              ? String((farm as any).nom)
-              : 'Exploitation';
-          const localisation =
-            typeof farm === 'object' && farm !== null && 'localisation' in farm
-              ? String((farm as any).localisation)
-              : '';
+          const premiereCulture = farm.crops?.[0]?.crop?.slug as keyof typeof CULTURE_IMAGES | undefined;
+          const image = (premiereCulture && CULTURE_IMAGES[premiereCulture]) || CULTURE_IMAGE_LIST[index % CULTURE_IMAGE_LIST.length];
+          const lieu = [farm.province, farm.countryCode].filter(Boolean).join(' · ');
+          const surface = farm.totalAreaHa !== null && farm.totalAreaHa !== undefined ? `${farm.totalAreaHa} ha` : null;
           return (
-            <Card
-              key={String((farm as any).id ?? nom)}
-              tone="white"
-              hover
-              style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
-            >
-              <img className="home-card-image" src={CULTURE_IMAGE_LIST[index % CULTURE_IMAGE_LIST.length]} alt={t('ui.cultureProduiteSurCetteExploitation')} loading="lazy" decoding="async" />
-              <Text preset="h4" color={ENCRE[900]}>
-                {nom}
-              </Text>
-              {localisation && (
-                <Text preset="bodySm" color={ENCRE[500]}>
-                  {localisation}
-                </Text>
-              )}
-              <Link to={`/public/farms/${encodeURIComponent(String((farm as any).slug ?? nom))}`}>
-                <Button label={t('ui.voirLaFiche')} variant="ghost" size="sm" />
-              </Link>
-            </Card>
+            <CartePhoto
+              key={farm.slug}
+              image={image}
+              alt={t('ui.cultureProduiteSurCetteExploitation')}
+              titre={farm.name}
+              resume={[lieu, surface].filter(Boolean).join(' — ') || farm.description}
+              lignesResume={3}
+              vers={`/public/farms/${encodeURIComponent(farm.slug)}`}
+              libelleBouton={t('ui.voirLaFiche')}
+            />
           );
         })}
       </div>

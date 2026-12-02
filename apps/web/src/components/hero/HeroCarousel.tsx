@@ -44,6 +44,10 @@ export interface HeroCarouselProps {
   intervalMs?: number;
   /** Classe CSS additionnelle. */
   className?: string;
+  /** Sur-titre (rubrique, date...) ; par défaut le nom de la plateforme. */
+  surtitre?: ReactNode;
+  /** Contenu ajouté sous le sous-titre (badges...), avant le bouton. */
+  complement?: ReactNode;
 }
 
 const DOT_SIZE = 10;
@@ -63,6 +67,8 @@ export function HeroCarousel({
   height = 560,
   intervalMs = 5000,
   className,
+  surtitre,
+  complement,
 }: HeroCarouselProps) {
   const reduced = useReducedMotion();
   const [index, setIndex] = useState(0);
@@ -230,7 +236,7 @@ export function HeroCarousel({
             letterSpacing: '0.14em',
             textTransform: 'uppercase',
           }}
-        >{tr('common.appName')}</Text>
+        >{surtitre ?? tr('common.appName')}</Text>
         <Text
           preset="h1"
           color={COLORS.pureWhite}
@@ -254,6 +260,7 @@ export function HeroCarousel({
         >
           {slide.sousTitre}
         </Text>
+        {complement ? <div style={{ marginTop: -16, marginBottom: 24 }}>{complement}</div> : null}
         <Link to={slide.ctaHref} style={{ textDecoration: 'none', display: 'inline-flex' }}>
           <Button
             label={slide.ctaLabel}

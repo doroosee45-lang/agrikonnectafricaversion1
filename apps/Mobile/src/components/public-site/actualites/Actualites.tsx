@@ -11,10 +11,10 @@ import { publicApi } from '@/services/api/endpoints';
 import { queryKeys } from '@/services/query';
 import type { BlogPostSummary } from '@/services/api/types';
 import { COLORS } from '@/theme/colors';
-import { ENCRE } from '@/theme/agrikonnect';
 import { SPACING } from '@/theme/space';
 import { formatDate } from '@/lib/format';
 import { useI18n } from '@/i18n';
+import { CartePhoto } from '@/components/public-site/CartePhoto';
 
 /** Visuel de repli AGRIKONNECT AFRICA (même image que le Web). */
 const IMAGE_REPLI_ACTUALITE = require('../../../../assets/hero/champs-manioc.jpg');
@@ -51,26 +51,21 @@ export function ImageActualite({ uri, alt, style }: { uri?: string | null; alt: 
 
 /**
  * Carte d'actualité — identique sur l'accueil et sur la liste (parité Web
- * `CarteActualite`) : image 16/9, titre, extrait limité à 5 lignes, bouton
- * « Lire l'actualité » vers la page de lecture dédiée.
+ * `CarteActualite`), au style des cartes Services : photo + dégradé, titre,
+ * extrait limité à 5 lignes, bouton « Lire l'actualité ».
  */
 export function CarteActualite({ article, base = '/actualites' }: { article: BlogPostSummary; base?: BaseActualites }) {
   const { t } = useI18n();
   return (
-    <Card tone="white" style={styles.card}>
-      <ImageActualite uri={article.imageUrl} alt={article.title} style={styles.cardImage} />
-      <View style={styles.cardBody}>
-        <Text preset="h3" color={ENCRE[900]}>{article.title}</Text>
-        <Text preset="bodySm" color={COLORS.slateGray} numberOfLines={5} style={styles.cardText}>{article.summary}</Text>
-        <Button
-          label={t('ui.actuLireLActualite')}
-          variant="outline"
-          size="sm"
-          style={styles.cardButton}
-          onPress={() => router.push(`${base}/${encodeURIComponent(article.slug)}` as never)}
-        />
-      </View>
-    </Card>
+    <CartePhoto
+      image={article.imageUrl}
+      alt={article.title}
+      titre={article.title}
+      resume={article.summary}
+      lignesResume={5}
+      libelleBouton={t('ui.actuLireLActualite')}
+      onPress={() => router.push(`${base}/${encodeURIComponent(article.slug)}` as never)}
+    />
   );
 }
 

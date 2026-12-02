@@ -43,6 +43,7 @@ const plots = await import('../src/modules/plots/plots.service.js');
 const productions = await import('../src/modules/productions/productions.service.js');
 const { audit } = await import('../src/shared/audit.js');
 const blog = await import('../src/modules/blog/blog.service.js');
+const { uniqueSlug } = await import('../src/shared/slug.js');
 
 /* ─────────────────────────── Jeu de comptes ─────────────────────────── */
 
@@ -76,6 +77,14 @@ const EXPLOITATIONS_PUBLIQUES = [
       latitude: -5.0300, longitude: 18.8050, totalAreaHa: 4.5, foundedYear: 2018,
       description: 'Exploitation pilote de recette V1 : manioc et maïs en association, couverture du sol et rotation des cultures sur les plateaux de Kikwit.',
     },
+    parcelles: [
+      { nom: 'Bloc A — manioc', culture: 'manioc', statut: 'GROWING', plantation: '2025-10-12', geometrie: [18.8040, -5.0310, 0.0013, 0.0013] },
+      { nom: 'Bloc B — maïs', culture: 'mais', statut: 'HARVESTED', plantation: '2026-02-15', geometrie: [18.8060, -5.0295, 0.0011, 0.0011] },
+    ],
+    recoltes: [
+      { parcelle: 'Bloc B — maïs', culture: 'mais', date: '2026-07-10', campagne: '2026-A', quantite: 1800 },
+      { parcelle: 'Bloc A — manioc', culture: 'manioc', date: '2026-05-28', campagne: '2026-A', quantite: 3900 },
+    ],
   },
   {
     proprietaire: 'coop',
@@ -86,6 +95,15 @@ const EXPLOITATIONS_PUBLIQUES = [
       latitude: -4.0700, longitude: 15.5300, totalAreaHa: 12, foundedYear: 2020,
       description: 'Domaine pilote de recette V1 rattaché à la Coopérative Agricole de Kinshasa : manioc et maïs destinés à la vente groupée.',
     },
+    parcelles: [
+      { nom: 'Plateau Nord — manioc', culture: 'manioc', statut: 'GROWING', plantation: '2025-11-03', geometrie: [15.5280, -4.0720, 0.0025, 0.0025] },
+      { nom: 'Plateau Sud — maïs', culture: 'mais', statut: 'HARVESTED', plantation: '2026-03-01', geometrie: [15.5310, -4.0690, 0.0018, 0.0018] },
+    ],
+    recoltes: [
+      { parcelle: 'Plateau Sud — maïs', culture: 'mais', date: '2026-07-22', campagne: '2026-A', quantite: 9500 },
+      { parcelle: 'Plateau Nord — manioc', culture: 'manioc', date: '2026-04-15', campagne: '2025-B', quantite: 21000 },
+      { parcelle: 'Plateau Sud — maïs', culture: 'mais', date: '2026-01-18', campagne: '2025-B', quantite: 8200 },
+    ],
   },
 ];
 /*
@@ -256,7 +274,9 @@ for (const e of EXPLOITATIONS_PUBLIQUES) {
   const org = await organisationDuCompte(e.proprietaire);
   const farm = org ? await prisma.farm.findFirst({ where: { organizationId: org, name: e.payload.name, deletedAt: null } }) : null;
   const etat = !farm ? 'à créer et publier' : farm.isPublic ? 'présente et publique' : 'présente, à publier';
-  console.log(`  exploitation  ${e.payload.name.padEnd(52)} ${etat}`);
+  const nbParcelles = farm ? await prisma.plot.count({ where: { farmId: farm.id, deletedAt: null } }) : 0;
+  const nbRecoltes = farm ? await prisma.production.count({ where: { farmId: farm.id, deletedAt: null } }) : 0;
+  console.log(`  exploitation  ${e.payload.name.padEnd(52)} ${etat} · parcelles ${nbParcelles}/${e.parcelles.length} · récoltes ${nbRecoltes}/${e.recoltes.length}`);
 }
 for (const a of ACTUALITES) {
   const post = await prisma.blogPost.findUnique({ where: { slug: a.slug } });
@@ -440,6 +460,52 @@ for (const e of EXPLOITATIONS_PUBLIQUES) {
   if (!farm.isPublic) {
     await farms.publish(farm.id, true, req);
     contenuPublic.push(`✓ exploitation publiée  ${farm.name} (/public/farms/${farm.slug})`);
+  }
+  // Parcelles (clé : nom dans l'exploitation) et récoltes (clé : parcelle + culture + date).
+  const parcellesParNom = {};
+  for (const p of e.parcelles) {
+    let plot = await prisma.plot.findFirst({ where: { farmId: farm.id, name: p.nom, deletedAt: null } });
+    if (!plot) {
+      ({ plot } = await plots.create({
+        farmId: farm.id, name: p.nom, geometry: rectangle(...p.geometrie),
+        currentCropId: await crop(p.culture), plantingDate: new Date(p.plantation), status: p.statut,
+      }, req));
+      contenuPublic.push(`✓ parcelle créée       ${plot.code} (${plot.areaHa} ha) — ${farm.name}`);
+    }
+    parcellesParNom[p.nom] = plot;
+  }
+  for (const r of e.recoltes) {
+    const plot = parcellesParNom[r.parcelle];
+    const cropId = await crop(r.culture);
+    const harvestedAt = new Date(`${r.date}T08:00:00.000Z`);
+    const existe = await prisma.production.findFirst({ where: { farmId: farm.id, plotId: plot.id, cropId, harvestedAt, deletedAt: null } });
+    if (!existe) {
+      const { production } = await productions.create({
+        farmId: farm.id, plotId: plot.id, cropId, harvestedAt, season: r.campagne, quantity: r.quantite, unit: 'kg',
+      }, req);
+      contenuPublic.push(`✓ récolte déclarée     ${production.lotCode} (${r.culture}, ${r.date}) — ${farm.name}`);
+    }
+  }
+}
+
+/* Coopérative pilote : profil public activé (nom, type, lien) pour la fiche « organisation de rattachement ». */
+{
+  const coopOrg = await prisma.organization.findUnique({ where: { id: comptes.coop.organizationId }, select: { id: true, name: true, slug: true, settings: true } });
+  const settings = coopOrg.settings ?? {};
+  if (settings.publicProfile !== true || !coopOrg.slug) {
+    const slug = coopOrg.slug ?? await uniqueSlug(coopOrg.name, async (candidat) => Boolean(await prisma.organization.findFirst({ where: { slug: candidat } })));
+    const publicFields = [...new Set([...(settings.publicFields ?? []), 'description'])];
+    await prisma.organization.update({ where: { id: coopOrg.id }, data: { slug, settings: { ...settings, publicProfile: true, publicFields } } });
+    await audit({
+      action: 'recette.v1.cooperative_publiee',
+      resource: 'organizations',
+      resourceId: coopOrg.id,
+      oldValue: { slug: coopOrg.slug, publicProfile: settings.publicProfile ?? null },
+      newValue: { slug, publicProfile: true, publicFields, outil: 'seed-v1-pilote-rdc' },
+    });
+    contenuPublic.push(`✓ coopérative publiée  ${coopOrg.name} (/public/cooperatives/${slug})`);
+  } else {
+    contenuPublic.push(`• coopérative publique ${coopOrg.name}`);
   }
 }
 const auteur = comptes.superadmin;

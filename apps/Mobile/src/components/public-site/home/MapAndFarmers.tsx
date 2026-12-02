@@ -7,6 +7,7 @@ import { formatNumber } from '@/lib/format';
 import { COLORS, DARK, TINTS } from '@/theme/colors';
 import { RADIUS, SPACING } from '@/theme/space';
 import { useCountriesFromMap, usePublicFarms } from '@/hooks/usePublicData';
+import { CartePhoto, IMAGES_CULTURES, IMAGE_REPLI_AGRICOLE } from '@/components/public-site/CartePhoto';
 
 import {
   Button,
@@ -154,60 +155,19 @@ export function FarmersSection() {
         <View style={[styles.farmGrid, wide ? styles.farmGridWide : null]}>
           {farms.map((farm, index) => (
             <Reveal key={farm.slug} index={index % 3} variant="up" style={styles.farmItem}>
-              <PressableCard
+              {/* Même style que les cartes de la page Services (photo + dégradé + bouton terre). */}
+              <CartePhoto
+                image={IMAGES_CULTURES[farm.crops[0]?.crop.slug ?? ''] ?? IMAGE_REPLI_AGRICOLE}
+                alt={farm.name}
+                titre={farm.name}
+                resume={[
+                  [farm.province, farm.countryCode].filter(Boolean).join(' · '),
+                  farm.totalAreaHa !== null ? `${formatNumber(farm.totalAreaHa, locale, 1)} ha` : null,
+                ].filter(Boolean).join(' — ') || farm.description}
+                lignesResume={3}
+                libelleBouton={t('ui.voirLaFiche')}
                 onPress={() => router.push(`/public-site/farm/${farm.slug}` as never)}
-                style={styles.farmCard}
-              >
-                <View style={styles.farmTop}>
-                  <View style={styles.avatar}>
-                    <Text preset="h3" color={COLORS.forestGreen}>
-                      {farm.name.slice(0, 2).toUpperCase()}
-                    </Text>
-                  </View>
-                  <Chip
-                    label={farm.verificationStatus ? t('common.verified') : t('common.declared')}
-                    tone={farm.verificationStatus ? 'success' : 'neutral'}
-                    icon={farm.verificationStatus ? 'shield-checkmark' : 'document-text-outline'}
-                    size="sm"
-                  />
-                </View>
-
-                <Text preset="h3" color={COLORS.textPrimary} numberOfLines={2}>
-                  {farm.name}
-                </Text>
-                <View style={styles.farmMetaRow}>
-                  <Ionicons name="location-outline" size={13} color={COLORS.slateGray} />
-                  <Text preset="caption" color={COLORS.slateGray}>
-                    {farm.countryCode}
-                    {farm.province ? ` · ${farm.province}` : ''}
-                  </Text>
-                </View>
-
-                {farm.description ? (
-                  <Text preset="bodySm" color={COLORS.slateGray} numberOfLines={3} style={styles.farmDescription}>
-                    {farm.description}
-                  </Text>
-                ) : null}
-
-                <View style={styles.farmFooter}>
-                  {farm.totalAreaHa !== null ? (
-                    <Text preset="caption" color={COLORS.textPrimary}>
-                      {formatNumber(farm.totalAreaHa, locale, 1)} ha
-                    </Text>
-                  ) : (
-                    <Text preset="caption" color={COLORS.slateGray}>{t('ui.surfaceNonDeclaree')}</Text>
-                  )}
-                  <ProvenanceTag kind={farm.verificationStatus ? 'verified' : 'declared'} />
-                </View>
-
-                {farm.crops.length > 0 ? (
-                  <View style={styles.cropRow}>
-                    {farm.crops.slice(0, 3).map((item) => (
-                      <Chip key={item.crop.slug} label={cropLabel(item.crop.names, locale)} tone="living" size="sm" />
-                    ))}
-                  </View>
-                ) : null}
-              </PressableCard>
+              />
             </Reveal>
           ))}
         </View>
