@@ -7,6 +7,7 @@ import axios, {
 } from 'axios';
 
 import { API_BASE_URL, APP, IS_WEB, TIMEOUTS } from '@/lib/config';
+import { lireCorpsErreur } from '@/lib/corps-erreur';
 import { getActiveOrganizationId } from '@/lib/redirects';
 import { ulid } from '@/lib/ulid';
 import { tr, useI18nStore } from '@/i18n';
@@ -86,7 +87,8 @@ function toRequestError(error: AxiosError): RequestError {
     // Message traduit (langue courante) : le texte technique d'axios (« Network Error ») n'est pas destiné à l'utilisateur.
     return new RequestError(0, tr('errors.network'));
   }
-  const body = (response.data ?? {}) as Record<string, unknown>;
+  // R8 : un corps d'erreur JSON reçu en texte (exports CSV) est relu comme objet.
+  const body = lireCorpsErreur(response.data);
   return new RequestError(response.status, String(body.message ?? error.message), {
     errors: body.errors as never,
     details: body.details as never,
