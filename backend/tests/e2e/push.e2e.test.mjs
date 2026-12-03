@@ -189,8 +189,10 @@ test('Rotation et changement de propriétaire : un jeton n’appartient qu’à 
   const ancien = await h.prisma.pushDevice.findFirst({ where: { token: appareils.benFcm } });
   assert.equal(ancien.revokedReason, 'rotated');
 
-  // Le même jeton réenregistré par Dan (téléphone cédé) change de propriétaire.
-  assert.equal((await enregistrer('dan', { provider: 'FCM', token: nouveau, installationId: 'inst-dan-android' })).status, 201);
+  // Audit F-10 : depuis une AUTRE installation, un jeton actif de Ben n'est pas détourné (409).
+  assert.equal((await enregistrer('dan', { provider: 'FCM', token: nouveau, installationId: 'inst-dan-android' })).status, 409);
+  // Changement de compte sur le MÊME téléphone (même installation) : le jeton change de propriétaire.
+  assert.equal((await enregistrer('dan', { provider: 'FCM', token: nouveau, installationId: 'inst-ben-android' })).status, 201);
   const ligne = await h.prisma.pushDevice.findFirst({ where: { token: nouveau } });
   assert.equal(ligne.userId, comptes.dan.id);
   const listeBen = await h.request('GET', '/me/push-devices', { token: comptes.ben.token });

@@ -1,9 +1,13 @@
 /**
  * Registre des appareils push de l'utilisateur connecté (`/me/push-devices`).
  *
- *  - un jeton est unique par fournisseur : réenregistré par un autre compte
- *    (téléphone cédé, changement de compte), il CHANGE de propriétaire au lieu
- *    d'être partagé — l'ancien titulaire ne reçoit plus rien ;
+ *  - un jeton est unique par fournisseur. Audit F-10 (Lot C, Phase 2 V1) : un
+ *    jeton ACTIF d'un autre compte ne change de propriétaire que depuis la MÊME
+ *    installation (changement de compte sur le même téléphone), avec un
+ *    identifiant d'installation choisi par l'application — jamais celui dérivé
+ *    du jeton, que quiconque connaît le jeton peut recalculer. Sinon : 409, rien
+ *    n'est modifié, le refus est audité. Un jeton révoqué (déconnexion, rotation,
+ *    retrait) peut être repris par un autre compte ;
  *  - rotation : un nouveau jeton pour la même installation et le même
  *    fournisseur révoque l'ancien (les fournisseurs font tourner les jetons) ;
  *  - plafond d'appareils actifs par compte (les plus anciens sont révoqués) ;
@@ -38,42 +42,82 @@ export const lister = async (req) => {
   return appareils.map(vue);
 };
 
+/**
+ * Audit F-10 — l'enregistrement de `token` par `userId` depuis `installationId`
+ * peut-il reprendre la ligne `existant` (même fournisseur, même jeton) ?
+ *
+ * Oui si : aucune ligne, ligne du même compte, ligne révoquée, ou même
+ * installation (identifiant choisi par l'application, pas dérivé du jeton).
+ * Fonction pure, testée sans base.
+ */
+export const repriseJetonAutorisee = (existant, { userId, installationId, token }) => {
+  if (!existant) return true;
+  if (existant.userId === userId) return true;
+  if (existant.revokedAt) return true;
+  return existant.installationId === installationId && installationId !== installationDepuisJeton(token);
+};
+
+const CODE_JETON_DEJA_ATTRIBUE = 'PUSH_TOKEN_OWNED';
+
 export const enregistrer = async ({ provider, token, installationId, appVersion, locale }, req) => {
   const maintenant = new Date();
-  const appareil = await prisma.$transaction(async (tx) => {
-    // Rotation : même installation + même fournisseur, autre jeton → l'ancien est révoqué.
-    await tx.pushDevice.updateMany({
-      where: { provider, installationId, token: { not: token }, revokedAt: null },
-      data: { revokedAt: maintenant, revokedReason: 'rotated' },
-    });
+  let appareil;
+  try {
+    appareil = await prisma.$transaction(async (tx) => {
+      // F-10 : jamais de détournement d'un jeton actif d'un autre compte (avant toute écriture).
+      const existant = await tx.pushDevice.findUnique({ where: { provider_token: { provider, token } } });
+      if (!repriseJetonAutorisee(existant, { userId: req.user.id, installationId, token })) {
+        const refus = ApiError.conflict('Ce jeton push est déjà associé à un autre compte sur un autre appareil');
+        refus.details = { code: CODE_JETON_DEJA_ATTRIBUE };
+        throw refus;
+      }
 
-    const resultat = await tx.pushDevice.upsert({
-      where: { provider_token: { provider, token } },
-      create: {
-        id: resolveId(), userId: req.user.id, provider, token, installationId,
-        appVersion: appVersion ?? null, locale: locale ?? null, lastSeenAt: maintenant,
-      },
-      update: {
-        userId: req.user.id, installationId, appVersion: appVersion ?? null, locale: locale ?? null,
-        lastSeenAt: maintenant, revokedAt: null, revokedReason: null,
-      },
-    });
-
-    // Plafond : au-delà, les appareils les moins récemment vus sont révoqués.
-    const actifs = await tx.pushDevice.findMany({
-      where: { userId: req.user.id, revokedAt: null },
-      orderBy: { lastSeenAt: 'desc' },
-      select: { id: true },
-    });
-    const enTrop = actifs.slice(APPAREILS_ACTIFS_MAX).map((a) => a.id);
-    if (enTrop.length > 0) {
+      // Rotation : même installation + même fournisseur, autre jeton → l'ancien est révoqué.
       await tx.pushDevice.updateMany({
-        where: { id: { in: enTrop } },
-        data: { revokedAt: maintenant, revokedReason: 'device_limit' },
+        where: { provider, installationId, token: { not: token }, revokedAt: null },
+        data: { revokedAt: maintenant, revokedReason: 'rotated' },
+      });
+
+      const resultat = await tx.pushDevice.upsert({
+        where: { provider_token: { provider, token } },
+        create: {
+          id: resolveId(), userId: req.user.id, provider, token, installationId,
+          appVersion: appVersion ?? null, locale: locale ?? null, lastSeenAt: maintenant,
+        },
+        update: {
+          userId: req.user.id, installationId, appVersion: appVersion ?? null, locale: locale ?? null,
+          lastSeenAt: maintenant, revokedAt: null, revokedReason: null,
+        },
+      });
+
+      // Plafond : au-delà, les appareils les moins récemment vus sont révoqués.
+      const actifs = await tx.pushDevice.findMany({
+        where: { userId: req.user.id, revokedAt: null },
+        orderBy: { lastSeenAt: 'desc' },
+        select: { id: true },
+      });
+      const enTrop = actifs.slice(APPAREILS_ACTIFS_MAX).map((a) => a.id);
+      if (enTrop.length > 0) {
+        await tx.pushDevice.updateMany({
+          where: { id: { in: enTrop } },
+          data: { revokedAt: maintenant, revokedReason: 'device_limit' },
+        });
+      }
+      return resultat;
+    });
+  } catch (erreur) {
+    if (erreur?.details?.code === CODE_JETON_DEJA_ATTRIBUE) {
+      // Trace du refus : suffixe du jeton seulement, jamais le jeton ni le compte titulaire.
+      await audit({
+        actorId: req.user.id,
+        action: 'push.device.register.rejected',
+        resource: 'push_devices',
+        req,
+        newValue: { provider, installationId, tokenSuffix: String(token).slice(-6), reason: 'token_owned_by_another_account' },
       });
     }
-    return resultat;
-  });
+    throw erreur;
+  }
 
   await audit({
     actorId: req.user.id,

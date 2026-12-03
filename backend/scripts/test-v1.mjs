@@ -75,6 +75,8 @@ export const TESTS_UNITAIRES_V1 = [
   'tests/messagingConfig.test.mjs',
   'tests/calls.test.mjs',
   'tests/push.test.mjs',
+  // Audit F-10 (Lot C) : pas de détournement d'un jeton push actif.
+  'tests/pushTokenF10.test.mjs',
   'tests/quietHours.test.mjs',
   'tests/twilioErrors.test.mjs',
   'tests/twilioFallback.test.mjs',
@@ -94,6 +96,8 @@ export const TESTS_E2E_V1 = [
   // Surface anonyme V1 : statut de chaque route sans jeton, figé par
   // tests/e2e/fixtures/surface-anonyme.json (aucun 2xx hors liste publique).
   'tests/e2e/surfacePublique.e2e.test.mjs',
+  // Audit F-10 (Lot C) : jeton push — deux chemins d'enregistrement, transaction réelle.
+  'tests/e2e/pushTokenF10.e2e.test.mjs',
 ];
 
 /** Base volontairement injoignable : port 1, jamais ouvert. */
