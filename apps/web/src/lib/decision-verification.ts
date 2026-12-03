@@ -10,7 +10,7 @@
  *   - file    : GET  /admin/verifications                       (verifications.review)
  *               réponse `{ data: Verification[], meta: { page, limit, total, totalPages } }`
  *               — le tableau est DIRECTEMENT dans `data` (jamais `data.items`) ;
- *   - décision: POST /admin/operations/verification/:id/moderate (admin.users)
+ *   - décision: POST /admin/operations/verification/:id/moderate (verifications.review — K-7)
  *               corps `{ decision: 'approve' | 'reject', reason: 3..200 }`
  *               → délègue à verification.service#review (PENDING seulement,
  *               instruction par un tiers, audit transactionnel, e-mail) et
@@ -25,8 +25,12 @@ type Texte = { fr: string; en: string };
 
 /** Entité de la route `operations` (ENTITES_MODERABLES = ['verification']). */
 export const ENTITE_VERIFICATION = 'verification';
-/** Permission exigée par la route de décision (admin.operations.routes.js). */
-export const PERMISSION_DECISION = 'admin.users';
+/**
+ * Permission exigée par la route de décision (admin.operations.routes.js).
+ * Audit K-7 (Lot C) : `verifications.review`, la même que la file et que la route
+ * PATCH dépréciée — une seule permission pour une même décision (DM-3 : ADMIN, SUPER_ADMIN).
+ */
+export const PERMISSION_DECISION = 'verifications.review';
 /** Seules décisions proposées (aucune suspension). */
 export const DECISIONS: readonly DecisionVerification[] = ['approve', 'reject'];
 /** Statuts acceptés par le filtre de file (listVerificationsSchema). */
@@ -55,7 +59,7 @@ export function corpsDecision(decision: DecisionVerification, motif: string): { 
   return { decision, reason: motif.trim() };
 }
 
-/** Une action n'est proposée que sur une demande PENDING, à un compte doté de `admin.users`. */
+/** Une action n'est proposée que sur une demande PENDING, à un compte doté de `verifications.review` (K-7). */
 export function peutDecider(statut: string | null | undefined, permissions: readonly string[]): boolean {
   return statut === 'PENDING' && (permissions.includes(PERMISSION_DECISION) || permissions.includes('*'));
 }

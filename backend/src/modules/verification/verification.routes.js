@@ -35,6 +35,13 @@ adminRouter.get(
   asyncHandler(controller.listForReview),
 );
 
+/**
+ * Audit K-7 (Lot C, Phase 2 V1) — DÉPRÉCIÉE, conservée temporairement : aucune
+ * suppression sans autorisation. Chemin de décision utilisé par le Web et le
+ * Mobile : `POST /admin/operations/verification/:id/moderate`. Les deux routes
+ * exigent `verifications.review` et délèguent à `verification.service#review`
+ * (mêmes règles : PENDING seulement, instruction par un tiers, motif de refus).
+ */
 adminRouter.patch(
   '/:id',
   authorize('verifications.review'),

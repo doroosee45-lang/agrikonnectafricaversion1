@@ -145,7 +145,7 @@ describe('R1 / VER-03 — décision Web', () => {
     expect(moderer).not.toHaveBeenCalled();
   });
 
-  it('T4 — aucune action sur une demande traitée, ni sans `admin.users` ; jamais de « Suspendre »', async () => {
+  it('T4 — aucune action sur une demande traitée, ni sans `verifications.review` (K-7) ; jamais de « Suspendre »', async () => {
     adminQueue.mockReturnValue(fileDe(demande('ver_a'), demande('ver_b', 'APPROVED')));
     rendre();
     const cartes = await screen.findAllByTestId('demande-verification');
@@ -155,10 +155,18 @@ describe('R1 / VER-03 — décision Web', () => {
     expect(screen.queryByRole('button', { name: /suspend/i })).toBeNull();
     cleanup();
 
-    useAuthStore.setState({ permissions: ['verifications.review'] });
+    // K-7 : `admin.users` seule ne donne plus le droit de décider.
+    useAuthStore.setState({ permissions: ['admin.users'] });
     rendre();
     await screen.findAllByTestId('demande-verification');
     expect(screen.queryByTestId('actions-decision')).toBeNull();
+    cleanup();
+
+    // K-7 : `verifications.review` seule suffit (ADMIN, SUPER_ADMIN — DM-3).
+    useAuthStore.setState({ permissions: ['verifications.review'] });
+    rendre();
+    await screen.findAllByTestId('demande-verification');
+    expect(screen.getAllByTestId('actions-decision').length).toBeGreaterThan(0);
   });
 
   it('T5 — 409 : message « déjà traitée » et file relue', async () => {

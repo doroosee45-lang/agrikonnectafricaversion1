@@ -42,6 +42,8 @@ export const TESTS_UNITAIRES_V1 = [
   'tests/adminMonitoring.test.mjs',
   'tests/adminNotifications.test.mjs',
   'tests/adminOperations.test.mjs',
+  // Audit K-7 (Lot C) : une seule permission pour les deux routes de décision.
+  'tests/k7DecisionVerification.test.mjs',
   'tests/adminSecurity.test.mjs',
   'tests/adminUsers.test.mjs',
   // Exigences V1, socle et lots d'audit

@@ -7093,7 +7093,8 @@
           "V1 — Administration"
         ],
         "summary": "PATCH /api/v1/admin/verifications/:id",
-        "description": "Permission requise : `verifications.review`. Isolation tenant : filtre sur l'organisation active.",
+        "description": "Permission requise : `verifications.review`. Isolation tenant : filtre sur l'organisation active. **DÉPRÉCIÉE (audit K-7).** Conservée temporairement pour compatibilité ; ne pas l'utiliser. Chemin de décision officiel (Web et Mobile) : `POST /api/v1/admin/operations/verification/:id/moderate`, corps `{ decision: approve|reject, reason }`. Les deux routes exigent `verifications.review` et appliquent les mêmes règles (demande PENDING, instruction par un tiers, motif de refus).",
+        "deprecated": true,
         "parameters": [
           {
             "name": "id",
@@ -9640,7 +9641,7 @@
           "V1 — Administration"
         ],
         "summary": "POST /api/v1/admin/operations/:entity/:id/moderate",
-        "description": "Permission requise : `admin.users`.",
+        "description": "Permission requise : `verifications.review`.",
         "parameters": [
           {
             "name": "entity",
@@ -9696,7 +9697,7 @@
             "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
-        "x-permission": "admin.users"
+        "x-permission": "verifications.review"
       }
     },
     "/api/v1/admin/notifications/broadcast": {

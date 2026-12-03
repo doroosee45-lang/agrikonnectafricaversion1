@@ -291,7 +291,22 @@ const ROUTE_NOTES = {
     + 'répond 401 ; il faut attendre le code suivant. Un code de secours est à usage unique, '
     + 'y compris en cas de requêtes simultanées.',
   ],
+  'patch /api/v1/admin/verifications/:id': [
+    '**DÉPRÉCIÉE (audit K-7).** Conservée temporairement pour compatibilité ; ne pas '
+    + 'l\'utiliser. Chemin de décision officiel (Web et Mobile) : '
+    + '`POST /api/v1/admin/operations/verification/:id/moderate`, corps '
+    + '`{ decision: approve|reject, reason }`. Les deux routes exigent `verifications.review` '
+    + 'et appliquent les mêmes règles (demande PENDING, instruction par un tiers, motif de refus).',
+  ],
 };
+
+/**
+ * Audit K-7 — opérations dépréciées : `deprecated: true` dans le contrat (OpenAPI 3.0).
+ * Une route dépréciée reste montée tant que sa suppression n'est pas autorisée.
+ */
+const ROUTES_DEPRECIEES = new Set([
+  'patch /api/v1/admin/verifications/:id',
+]);
 
       paths[fullPath] = paths[fullPath] ?? {};
     paths[fullPath][method] = {
@@ -303,6 +318,7 @@ const ROUTE_NOTES = {
         /idempotency\(/.test(middle) ? 'Requiert l\'en-tête `Idempotency-Key`.' : null,
         ...(ROUTE_NOTES[`${method} ${fullPath}`] ?? []),
       ].filter(Boolean).join(' '),
+      ...(ROUTES_DEPRECIEES.has(`${method} ${fullPath}`) ? { deprecated: true } : {}),
       ...(parameters.length > 0 ? { parameters } : {}),
       ...(fullPath.startsWith('/api/v1/integration')
         ? { security: [{ serviceAuth: [] }] }

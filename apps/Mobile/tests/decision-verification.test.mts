@@ -70,13 +70,31 @@ describe('R1 / VER-03 — module partagé decision-verification.ts', () => {
     assert.deepEqual(Object.keys(corpsDecision('approve', 'Conforme')).sort(), ['decision', 'reason']);
   });
 
-  it('T4 — actions seulement sur PENDING et avec `admin.users` (ou `*`)', () => {
-    assert.equal(peutDecider('PENDING', ['admin.users']), true);
+  it('T4 — actions seulement sur PENDING et avec `verifications.review` (ou `*`) — K-7', () => {
+    assert.equal(PERMISSION_DECISION, 'verifications.review');
+    assert.equal(peutDecider('PENDING', ['verifications.review']), true);
     assert.equal(peutDecider('PENDING', ['*']), true);
-    assert.equal(peutDecider('PENDING', ['verifications.review']), false); // MODERATOR & co : aucun droit ajouté
-    assert.equal(peutDecider('APPROVED', ['admin.users']), false);
-    assert.equal(peutDecider('REJECTED', ['admin.users']), false);
-    assert.equal(peutDecider(undefined, ['admin.users']), false);
+    // K-7 : `admin.users` seule ne gouverne plus la décision de vérification.
+    assert.equal(peutDecider('PENDING', ['admin.users']), false);
+    // DM-3 : MODERATOR (reports.review…) n'a aucun droit de décision.
+    assert.equal(peutDecider('PENDING', ['reports.review']), false);
+    assert.equal(peutDecider('APPROVED', ['verifications.review']), false);
+    assert.equal(peutDecider('REJECTED', ['verifications.review']), false);
+    assert.equal(peutDecider(undefined, ['verifications.review']), false);
+  });
+
+  it('K-7 — les deux chemins de décision exigent `verifications.review` ; la route PATCH est dépréciée, pas supprimée', () => {
+    const operations = lire(`${BACKEND}admin/admin.operations.routes.js`);
+    const blocDecision = operations.slice(operations.indexOf("'/:entity/:id/moderate'"));
+    assert.match(blocDecision, /^'\/:entity\/:id\/moderate',\s*authorize\('verifications\.review'\),/);
+
+    const verification = lire(`${BACKEND}verification/verification.routes.js`);
+    const blocPatch = verification.slice(verification.indexOf('adminRouter.patch('));
+    assert.match(blocPatch, /^adminRouter\.patch\(\s*'\/:id',\s*authorize\('verifications\.review'\),/);
+    assert.match(verification, /DÉPRÉCIÉE, conservée temporairement/);
+
+    // Une seule entité modérable : sa permission est celle de la vérification.
+    assert.match(lire(`${BACKEND}admin/admin.operations.schema.js`), /ENTITES_MODERABLES = \['verification'\]/);
   });
 
   it('T1 — file : le tableau est `data` lui-même (`paginated()` du backend)', () => {
