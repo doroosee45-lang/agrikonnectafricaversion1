@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { httpsUrl } from '../../shared/httpsUrl.js';
 import { paginationSchema } from '../../shared/pagination.js';
 
 const lat = z.coerce.number().min(-90).max(90);
@@ -31,7 +32,7 @@ const farmFieldsSchema = z.object({
   longitude: lng.optional(),
   totalAreaHa: z.coerce.number().min(0).max(1_000_000).optional(),
   managerName: z.string().trim().max(160).optional(),
-  photos: z.array(z.string().trim().url()).max(30).optional(),
+  photos: z.array(httpsUrl()).max(30).optional(),
   workers: z.coerce.number().int().min(0).max(100_000).optional(),
   capacity: z.string().trim().max(200).optional(),
   foundedYear: z.coerce.number().int().min(1800).max(new Date().getFullYear()).optional(),

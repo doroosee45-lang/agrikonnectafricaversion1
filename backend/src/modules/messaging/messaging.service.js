@@ -56,6 +56,18 @@ const partiesOf = (subject) =>
     subject.ownerOrgId,
   ].filter(Boolean);
 
+/**
+ * Annuaire de la messagerie (audit M-08).
+ *
+ * Avant : toute organisation du pays était listée, avec le prénom et le nom
+ * d'un de ses membres (jointure `profiles`) — un annuaire nominatif ouvert à
+ * tout compte. Désormais :
+ * - seules les organisations dont le profil public est ACTIVÉ
+ *   (`settings.publicProfile = true`, même règle que les pages publiques)
+ *   sont listées aux comptes ordinaires ; les administrateurs de la plateforme
+ *   (modération) voient toutes les organisations actives ;
+ * - le nom affiché est celui de l'organisation, jamais celui d'une personne.
+ */
 export const listContacts = async (req) => {
   const myOrgId = req.tenant.organizationId;
   const myCountry = req.tenant.organization?.countryCode ?? "";
@@ -63,56 +75,33 @@ export const listContacts = async (req) => {
 
   const rows = isPlatformAdmin
     ? await prisma.$queryRaw`
-        SELECT DISTINCT ON (o.id)
-          o.id,
-          o.name AS "orgName",
-          o.type::text AS type,
-          o.country_code AS "countryCode",
-          NULL AS "avatarUrl",
-          p.first_name AS "firstName",
-          p.last_name AS "lastName",
-          m.roles::text[] AS roles
+        SELECT o.id, o.name AS "orgName", o.type::text AS type, o.country_code AS "countryCode"
         FROM organizations o
-        LEFT JOIN memberships m ON m."organizationId" = o.id AND m.status = 'ACTIVE'
-        LEFT JOIN profiles p ON p.id = m."userId"
         WHERE o.deleted_at IS NULL AND o.id <> ${myOrgId}
-        ORDER BY o.id, o.name ASC
+        ORDER BY o.name ASC
         LIMIT 100
       `
     : await prisma.$queryRaw`
-        SELECT DISTINCT ON (o.id)
-          o.id,
-          o.name AS "orgName",
-          o.type::text AS type,
-          o.country_code AS "countryCode",
-          NULL AS "avatarUrl",
-          p.first_name AS "firstName",
-          p.last_name AS "lastName",
-          m.roles::text[] AS roles
+        SELECT o.id, o.name AS "orgName", o.type::text AS type, o.country_code AS "countryCode"
         FROM organizations o
-        LEFT JOIN memberships m ON m."organizationId" = o.id AND m.status = 'ACTIVE'
-        LEFT JOIN profiles p ON p.id = m."userId"
         WHERE o.deleted_at IS NULL
           AND o.id <> ${myOrgId}
           AND o.country_code = ${myCountry}
-        ORDER BY o.id, o.name ASC
+          AND (o.settings ->> 'publicProfile') = 'true'
+        ORDER BY o.name ASC
         LIMIT 100
       `;
 
   return rows
-    .map((r) => {
-      const fullName = [r.firstName, r.lastName].filter(Boolean).join(" ").trim();
-      const primaryRole = Array.isArray(r.roles) && r.roles.length > 0 ? r.roles : r.type;
-      return {
-        id: r.id,
-        name: fullName || r.orgName,
-        agency: r.orgName,
-        role: primaryRole,
-        type: r.type,
-        countryCode: r.countryCode,
-        avatarUrl: r.avatarUrl ?? null,
-      };
-    })
+    .map((r) => ({
+      id: r.id,
+      name: r.orgName,
+      agency: r.orgName,
+      role: r.type,
+      type: r.type,
+      countryCode: r.countryCode,
+      avatarUrl: null,
+    }))
     .sort((a, b) => a.name.localeCompare(b.name));
 };
 
@@ -273,17 +262,18 @@ export const startConversation = async ({ subjectType, subjectId, participantOrg
     participantOrgIds: participants,
     firstMessage: firstMessage ? String(firstMessage).trim() : null,
     actorUserId: req.user.id,
+    // Audit M-01 : trace écrite dans la transaction de création.
+    surCreation: (cree, tx) => audit({
+      actorId: req.user.id,
+      action: 'conversation.create',
+      resource: 'conversations',
+      resourceId: cree.id,
+      req,
+      newValue: { subjectType, subjectId, participants },
+      db: tx,
+    }),
   });
   if (!created) return { conversation, replayed: true };
-
-  await audit({
-    actorId: req.user.id,
-    action: 'conversation.create',
-    resource: 'conversations',
-    resourceId: conversation.id,
-    req,
-    newValue: { subjectType, subjectId, participants },
-  });
 
   if (firstMessage) {
     emitToConversation(conversation.id, 'message:new', {
@@ -298,26 +288,6 @@ export const startConversation = async ({ subjectType, subjectId, participantOrg
   }
 
   return { conversation, replayed: false };
-};
-
-/** Ouverture d'un fil depuis une annonce (« contacter le vendeur »). */
-export const contactAboutListing = async (listingId, { message }, req) => {
-  const listing = await prisma.listing.findUnique({ where: { id: listingId } });
-  if (!listing || listing.deletedAt) throw ApiError.notFound('Annonce introuvable');
-  if (listing.status !== 'PUBLISHED') throw ApiError.conflict('Cette annonce n\'est pas publiée');
-  if (listing.organizationId === req.tenant.organizationId) {
-    throw ApiError.badRequest('Tu ne peux pas te contacter toi-même');
-  }
-
-  return startConversation(
-    {
-      subjectType: 'LISTING',
-      subjectId: listingId,
-      participantOrgIds: [listing.organizationId],
-      firstMessage: message,
-    },
-    req,
-  );
 };
 
 
@@ -419,6 +389,15 @@ export const createGroup = async ({ name, description, participantOrgIds = [] },
         readBy: [req.user.id],
       },
     });
+    await audit({
+      actorId: req.user.id,
+      action: "conversation.create",
+      resource: "conversations",
+      resourceId: cree.id,
+      req,
+      newValue: { subjectType: "GROUP", subjectId, participants },
+      db: tx,
+    });
     return { conversation: cree, created: true };
   });
   /*
@@ -429,14 +408,6 @@ export const createGroup = async ({ name, description, participantOrgIds = [] },
   const resultat = { ...conversation, reused: !created, partial: rejectedParticipantOrgIds.length > 0, rejectedParticipantOrgIds };
   if (!created) return resultat;
 
-  await audit({
-    actorId: req.user.id,
-    action: "conversation.create",
-    resource: "conversations",
-    resourceId: conversation.id,
-    req,
-    newValue: { subjectType: "GROUP", subjectId, participants },
-  });
   emitToOrganizations(participants.filter((id) => id !== req.tenant.organizationId), "conversation:new", { conversationId: conversation.id, subjectType: "GROUP", title: name.trim() });
   return resultat;
 };
@@ -450,7 +421,7 @@ export const createGroup = async ({ name, description, participantOrgIds = [] },
  * pouvait réutiliser un groupe en cours de modification.
  * `transformer(membres)` renvoie la nouvelle liste, ou `null` si rien ne change.
  */
-const modifierMembresGroupe = async (conversationId, req, controler, transformer) => {
+const modifierMembresGroupe = async (conversationId, req, controler, transformer, auditer) => {
   const conv = await prisma.conversation.findUnique({ where: { id: conversationId } });
   if (!conv || conv.subjectType !== "GROUP" || !conv.participantOrgIds.includes(req.tenant.organizationId)) throw ApiError.notFound("Groupe introuvable");
   return prisma.$transaction(async (tx) => {
@@ -462,6 +433,8 @@ const modifierMembresGroupe = async (conversationId, req, controler, transformer
     const membres = transformer(actuel.participantOrgIds);
     if (!membres) return { conversation: actuel, modifie: false };
     const conversation = await tx.conversation.update({ where: { id: conversationId }, data: { participantOrgIds: membres } });
+    // Audit M-01 : la trace partage la transaction de la modification.
+    await auditer(tx);
     return { conversation, modifie: true };
   });
 };
@@ -482,18 +455,19 @@ export const addGroupMember = async (conversationId, orgId, req) => {
     req,
     (conv) => { if (!estAdministrateurGroupe(conv, req)) throw ApiError.forbidden("Seul l'administrateur du groupe peut ajouter des membres"); },
     (membres) => (membres.includes(orgId) ? null : [...new Set([...membres, orgId])]),
+    (tx) => audit({
+      actorId: req.user.id,
+      action: 'conversation.member.add',
+      resource: 'conversations',
+      resourceId: conversationId,
+      req,
+      newValue: { addedOrganizationId: orgId },
+      db: tx,
+    }),
   );
   // Membre déjà présent : aucun effet, aucun message système répété.
   if (!modifie) return conversation;
   await postMessage(conversationId, { body: `+ ${allowed[0].name} a rejoint le groupe`, attachments: [] }, req);
-  await audit({
-    actorId: req.user.id,
-    action: 'conversation.member.add',
-    resource: 'conversations',
-    resourceId: conversationId,
-    req,
-    newValue: { addedOrganizationId: orgId },
-  });
   // Le nouveau membre n'est dans aucune room de ce fil : on le prévient pour
   // qu'il la rejoigne (`conversation:join`, qui revérifie l'appartenance).
   emitToOrganizations([orgId], 'conversation:new', { conversationId, subjectType: 'GROUP', title: conversation.subjectId?.startsWith('GRP:') ? conversation.subjectId.slice(4) : null });
@@ -509,6 +483,15 @@ export const removeGroupMember = async (conversationId, orgId, req) => {
       if (orgId === conv.participantOrgIds[0]) throw ApiError.badRequest("L'administrateur principal ne peut pas être retiré");
     },
     (membres) => (membres.includes(orgId) ? membres.filter((id) => id !== orgId) : null),
+    (tx) => audit({
+      actorId: req.user.id,
+      action: 'conversation.member.remove',
+      resource: 'conversations',
+      resourceId: conversationId,
+      req,
+      newValue: { removedOrganizationId: orgId },
+      db: tx,
+    }),
   );
   // Organisation déjà absente : aucun effet, aucune trace répétée.
   if (!modifie) return updated;
@@ -519,14 +502,6 @@ export const removeGroupMember = async (conversationId, orgId, req) => {
    * le contenu des nouveaux messages jusqu'à leur déconnexion.
    */
   await retirerOrganisationDuFil(conversationId, orgId, restants);
-  await audit({
-    actorId: req.user.id,
-    action: 'conversation.member.remove',
-    resource: 'conversations',
-    resourceId: conversationId,
-    req,
-    newValue: { removedOrganizationId: orgId },
-  });
   return updated;
 };
 
@@ -762,14 +737,17 @@ export const reportMessage = async (messageId, { reason }, req) => {
     throw ApiError.notFound('Message introuvable');
   }
 
-  await audit({
+  // Audit M-01 : le signalement EST la trace d'audit ; en transaction, un échec
+  // d'écriture remonte au client au lieu d'être avalé (signalement perdu).
+  await prisma.$transaction((tx) => audit({
     actorId: req.user.id,
     action: 'message.report',
     resource: 'messages',
     resourceId: messageId,
     req,
     newValue: { reason, conversationId: conversation.id },
-  });
+    db: tx,
+  }));
 
   return {
     reported: true,
@@ -785,9 +763,11 @@ export const archiveConversation = async (conversationId, req) => {
     throw ApiError.notFound('Conversation introuvable');
   }
 
-  const updated = await prisma.conversation.update({ where: { id: conversationId }, data: { status: 'ARCHIVED' } });
-  await audit({ actorId: req.user.id, action: 'conversation.archive', resource: 'conversations', resourceId: conversationId, req });
-  return updated;
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.conversation.update({ where: { id: conversationId }, data: { status: 'ARCHIVED' } });
+    await audit({ actorId: req.user.id, action: 'conversation.archive', resource: 'conversations', resourceId: conversationId, req, db: tx });
+    return updated;
+  });
 };
 
 /** Blocage d'un fil (modération) — les parties ne peuvent plus écrire. */
@@ -795,18 +775,21 @@ export const blockConversation = async (conversationId, { reason }, req) => {
   const conversation = await prisma.conversation.findUnique({ where: { id: conversationId } });
   if (!conversation) throw ApiError.notFound('Conversation introuvable');
 
-  const updated = await prisma.conversation.update({
-    where: { id: conversationId },
-    data: { status: 'BLOCKED' },
-  });
-
-  await audit({
-    actorId: req.user.id,
-    action: 'conversation.block',
-    resource: 'conversations',
-    resourceId: conversationId,
-    req,
-    newValue: { reason: reason ?? null, participants: conversation.participantOrgIds },
+  const updated = await prisma.$transaction(async (tx) => {
+    const bloquee = await tx.conversation.update({
+      where: { id: conversationId },
+      data: { status: 'BLOCKED' },
+    });
+    await audit({
+      actorId: req.user.id,
+      action: 'conversation.block',
+      resource: 'conversations',
+      resourceId: conversationId,
+      req,
+      newValue: { reason: reason ?? null, participants: conversation.participantOrgIds },
+      db: tx,
+    });
+    return bloquee;
   });
 
   emitToConversation(conversationId, 'conversation:blocked', { conversationId, reason: reason ?? null });

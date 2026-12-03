@@ -1,6 +1,5 @@
 import * as service from './cooperatives.service.js';
-import * as groupOffers from './groupoffers.service.js';
-import { success, created, paginated } from '../../shared/http/response.js';
+import { success, paginated } from '../../shared/http/response.js';
 
 export const getCurrent = async (req, res) => success(res, await service.getCurrent(req));
 
@@ -15,10 +14,11 @@ export const listMembers = async (req, res) => {
   return paginated(res, items, { page, limit, total });
 };
 
-export const addMember = async (req, res) =>
-  created(res, await service.addMember(req.params.id, req.body, req), {
-    message: 'Membre invité. Il doit accepter l\'adhésion.',
-  });
+// H-01 — réponse uniforme : n'indique jamais si le compte visé existe.
+export const addMember = async (req, res) => {
+  const resultat = await service.addMember(req.params.id, req.body, req);
+  return success(res, resultat, { status: 202, message: resultat.message });
+};
 
 export const updateMember = async (req, res) =>
   success(
@@ -29,32 +29,7 @@ export const updateMember = async (req, res) =>
 
 export const importMembers = async (req, res) =>
   success(res, await service.importMembers(req.params.id, req.body, req), {
-    message: 'Import traité',
+    message: service.MESSAGE_TRAITEMENT_UNIFORME,
   });
 
 export const overview = async (req, res) => success(res, await service.overview(req.params.id, req));
-
-/* COOP-10 — offres groupées issues de la disponibilité déclarée des membres */
-
-export const previewGroupOffer = async (req, res) =>
-  success(res, await groupOffers.previewPool(req.params.id, req.body, req), {
-    message: 'Aperçu du pool disponible (membres consentants uniquement)',
-  });
-
-export const createGroupOffer = async (req, res) =>
-  created(res, await groupOffers.createGroupOffer(req.params.id, req.body, req), {
-    message: 'Offre groupée créée — répartition figée et auditable',
-  });
-
-export const listGroupOffers = async (req, res) =>
-  success(res, await groupOffers.listGroupOffers(req.params.id, req.query, req));
-
-export const confirmGroupOffer = async (req, res) =>
-  success(res, await groupOffers.confirmGroupOffer(req.params.id, req.params.offerId, req), {
-    message: 'Offre confirmée : une annonce en brouillon a été créée',
-  });
-
-export const cancelGroupOffer = async (req, res) =>
-  success(res, await groupOffers.cancelGroupOffer(req.params.id, req.params.offerId, req.body.reason, req), {
-    message: 'Offre annulée',
-  });

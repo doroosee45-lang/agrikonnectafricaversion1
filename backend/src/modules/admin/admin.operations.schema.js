@@ -10,7 +10,12 @@ import { paginationSchema } from '../../shared/pagination.js';
  * ici, la mise en œuvre délègue aux services existants (RG-M4-1).
  */
 
-export const ENTITES_MODERABLES = ['listing', 'review', 'verification'];
+/**
+ * Audit F-08 — annonces (`listing`) et avis (`review`) relèvent de la
+ * Marketplace (V2) : retirés de la modération V1. Seules les demandes de
+ * vérification restent modérables ; toute autre entité est refusée (422).
+ */
+export const ENTITES_MODERABLES = ['verification'];
 
 export const entityParam = z.object({
   entity: z.enum(ENTITES_MODERABLES),

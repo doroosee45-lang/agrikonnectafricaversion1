@@ -495,16 +495,6 @@ export const cooperativeApi = {
   updateMember: (id: string, memberId: string, payload: Record<string, unknown>) =>
     api.patch<CooperativeMember>(`/cooperatives/${id}/members/${memberId}`, payload),
   overview: (id: string) => api.get<CooperativeOverview>(`/cooperatives/${id}/overview`),
-  /** Offre groupée : aperçu calculé, puis création, confirmation ou annulation. */
-  previewGroupOffer: (id: string, payload: Record<string, unknown>) =>
-    api.post<Record<string, unknown>>(`/cooperatives/${id}/group-offers/preview`, payload, { idempotent: true }),
-  groupOffers: (id: string) => api.get<Array<Record<string, unknown>>>(`/cooperatives/${id}/group-offers`),
-  createGroupOffer: (id: string, payload: Record<string, unknown>) =>
-    api.post<Record<string, unknown>>(`/cooperatives/${id}/group-offers`, payload, { idempotent: true }),
-  confirmGroupOffer: (id: string, offerId: string) =>
-    api.post<Record<string, unknown>>(`/cooperatives/${id}/group-offers/${offerId}/confirm`, {}, { idempotent: true }),
-  cancelGroupOffer: (id: string, offerId: string) =>
-    api.post<Record<string, unknown>>(`/cooperatives/${id}/group-offers/${offerId}/cancel`, {}, { idempotent: true }),
 };
 
 // ─── Vérification & certifications ────────────────────────────

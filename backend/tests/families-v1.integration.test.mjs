@@ -215,21 +215,26 @@ test('PROD-05 : le contrat marque éditables seulement les récoltes déclarées
 
 // ─── COOP ──────────────────────────────────────────────────────────────────
 
-test('COOP-02 : un membre inexistant ne peut pas être ajouté à une coopérative', async () => {
-  const { restore } = await withFakePrisma(
+test('COOP-02 / H-01 : réponse uniforme, qu’un compte existe ou non ; aucun membre fantôme', async () => {
+  const { fake, restore } = await withFakePrisma(
     prisma,
     baseStore({
       cooperative: [{ id: 'coop_1', organizationId: ORG, name: 'Coop Kivu', deletedAt: null }],
       cooperativeMember: [],
-      profile: [],
+      profile: [{ id: 'u_existant', email: 'awa@example.cd', phone: null, deletedAt: null }],
     }),
   );
   try {
-    await expectStatus(
-      cooperativesService.addMember('coop_1', { identifier: 'inconnu@example.cd' }, reqAs(ORG, ['COOPERATIVE_ADMIN'])),
-      404,
-      /Aucun compte/,
-    );
+    const req = reqAs(ORG, ['COOPERATIVE_ADMIN']);
+    const inconnu = await cooperativesService.addMember('coop_1', { identifier: 'inconnu@example.cd', consentScopes: ['profile'] }, req);
+    const connu = await cooperativesService.addMember('coop_1', { identifier: 'awa@example.cd', consentScopes: ['profile'] }, req);
+    // Même corps de réponse : l'existence d'un compte n'est pas révélée (plus de 404 « Aucun compte »).
+    assert.deepEqual(inconnu, connu);
+    assert.equal(inconnu.message, cooperativesService.MESSAGE_TRAITEMENT_UNIFORME);
+    // Seul le compte réel est invité ; l'identifiant inconnu ne crée rien.
+    assert.equal(fake._store.cooperativeMember.length, 1);
+    assert.equal(fake._store.cooperativeMember[0].memberUserId, 'u_existant');
+    assert.equal(fake._store.cooperativeMember[0].status, 'INVITED');
   } finally {
     restore();
   }

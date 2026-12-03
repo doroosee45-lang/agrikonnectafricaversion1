@@ -21,15 +21,22 @@ const PRODUCTEUR_EMAIL = 'producteur-m4-ops@agrikonnect.test';
 let h;
 const comptes = { admin: { id: null, token: null }, producteur: { id: null, token: null } };
 
+let telephone = 0;
 const registerUser = async (email) => {
+  telephone += 1;
   const response = await h.request('POST', '/auth/register', {
     body: {
       accountType: 'FARMER',
       firstName: 'M4',
       lastName: 'Recette',
       email,
+      phone: `+24382000040${telephone}`,
       password: PASSWORD,
+      confirmPassword: PASSWORD,
+      acceptedTerms: true,
       countryCode: 'CD',
+      province: 'Kinshasa',
+      city: 'Kinshasa',
       locale: 'fr',
     },
   });
@@ -61,7 +68,7 @@ after(async () => {
   await h?.stop();
 });
 
-test('AC-M4 — annonce créée par l API marché, approuvée : statut + notification + audit', async () => {
+test('AC-M4 — annonce créée par l API marché, approuvée : statut + notification + audit', { skip: 'V2 — Marketplace retirée de la modération V1 (audit F-08)' }, async () => {
   // 1. Élément réel créé en test : l'annonce passe par l'API métier (POST /listings).
   const creation = await h.request('POST', '/listings', {
     token: comptes.producteur.token,
@@ -145,15 +152,19 @@ test('AC-M4 — vérification approuvée puis suspension refusée ; refus et né
   assert.ok(entiteInconnue.status === 400 || entiteInconnue.status === 422, `entité inconnue refusée (${entiteInconnue.status})`);
 
   // Élément absent.
-  const absent = await h.request('POST', '/admin/operations/listing/lst_absente_000000000000/moderate', {
+  const absent = await h.request('POST', '/admin/operations/verification/ver_absente_0000000000000/moderate', {
     token: comptes.admin.token,
     body: { decision: 'approve', reason: 'Motif suffisant' },
   });
   assert.equal(absent.status, 404, `élément absent → 404 (${absent.status})`);
 
   // La file de modération liste les éléments réels.
-  const file = await h.request('GET', '/admin/operations/listing?limit=20', { token: comptes.admin.token });
+  const file = await h.request('GET', '/admin/operations/verification?limit=20', { token: comptes.admin.token });
   assert.equal(file.status, 200);
-  assert.ok(Array.isArray(file.body.data) && file.body.data.length >= 1, 'la file contient l annonce créée');
-  assert.ok(file.body.data.some((i) => i.entity === 'listing'));
+  assert.ok(Array.isArray(file.body.data) && file.body.data.length >= 1, 'la file contient la demande créée');
+  assert.ok(file.body.data.some((i) => i.entity === 'verification'));
+
+  // F-08 — la file Marketplace (V2) n'est plus exposée en V1.
+  const fileAnnonces = await h.request('GET', '/admin/operations/listing?limit=20', { token: comptes.admin.token });
+  assert.ok(fileAnnonces.status === 400 || fileAnnonces.status === 422, `file listing refusée (${fileAnnonces.status})`);
 });

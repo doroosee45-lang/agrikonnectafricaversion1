@@ -42,10 +42,7 @@ export const buildDashboard = (raw, filters = {}) => ({
   organizationsIndividual: raw.organizationsIndividual,
   organizationsCooperative: raw.organizationsCooperative,
   organizationsCompany: raw.organizationsCompany,
-  // ── M1 — Marché ──
-  listingsPublished: raw.listingsPublished,
-  ordersInPeriod: raw.ordersInPeriod,
-  disputesOpen: raw.disputesOpen,
+  // Marché (annonces, commandes, litiges) : périmètre V2, non lu en V1 (audit H-02).
   // ── M1 — Séries temporelles (RG-M1-1 : calculées, jamais figées) ──
   series: { signups: raw.signups },
   filters,
@@ -73,9 +70,6 @@ export const dashboardCsv = (kpis) => {
     ['ACTIVITE', 'Productions', kpis.productions],
     ['ACTIVITE', 'Analyses de sol', kpis.soilAssessments],
     ['ACTIVITE', 'Cooperatives actives', kpis.cooperatives],
-    ['MARCHE', 'Annonces publiees', kpis.listingsPublished],
-    ['MARCHE', 'Commandes (periode)', kpis.ordersInPeriod],
-    ['MARCHE', 'Litiges ouverts', kpis.disputesOpen],
     ['QUALITE', 'Verifications en attente', kpis.pendingVerifications],
     ['QUALITE', 'Signalements ouverts', kpis.openReports],
   ];
@@ -88,7 +82,7 @@ export const dashboardCsv = (kpis) => {
 
 /**
  * M1 — données du tableau de bord, avec filtres pays et période.
- * La période porte sur les « flux » (inscriptions, commandes) ; les stocks
+ * La période porte sur les « flux » (inscriptions) ; les stocks
  * (comptes, exploitations) sont filtrés par pays uniquement (RG-M1-1).
  */
 export const dashboard = async (filters = {}) => {
@@ -112,7 +106,7 @@ export const dashboard = async (filters = {}) => {
     usersTotal, usersActive, usersSuspended, usersUnverifiedEmail, usersMfa, usersNewInPeriod,
     organizationsIndividual, organizationsCooperative, organizationsCompany,
     farmers, cooperatives, farms, plots, productions, soilAssessments,
-    pendingVerifications, openReports, listingsPublished, ordersInPeriod, disputesOpen,
+    pendingVerifications, openReports,
     signups,
   ] = await Promise.all([
     prisma.profile.count({ where: userWhere }),
@@ -132,9 +126,6 @@ export const dashboard = async (filters = {}) => {
     prisma.soilAssessment.count({ where: { deletedAt: null } }),
     prisma.verification.count({ where: { status: 'PENDING' } }),
     prisma.report.count({ where: { status: 'OPEN' } }),
-    prisma.listing.count({ where: { status: 'PUBLISHED' } }),
-    prisma.order.count({ where: periodeWhere }),
-    prisma.dispute.count({ where: { OR: [{ status: 'OPEN' }, { status: 'UNDER_REVIEW' }] } }),
     // Série d'inscriptions mensuelles (12 derniers mois), calculée en SQL pour
     // éviter de charger les profils en mémoire.
     pays
@@ -154,7 +145,7 @@ export const dashboard = async (filters = {}) => {
     usersTotal, usersActive, usersSuspended, usersUnverifiedEmail, usersMfa, usersNewInPeriod,
     organizationsIndividual, organizationsCooperative, organizationsCompany,
     farmers, cooperatives, farms, plots, productions, soilAssessments,
-    pendingVerifications, openReports, listingsPublished, ordersInPeriod, disputesOpen,
+    pendingVerifications, openReports,
     signups,
   }, { country: pays, from, to });
 };

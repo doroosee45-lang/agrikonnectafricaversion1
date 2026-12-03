@@ -81,23 +81,29 @@ export const membershipsForCurrentUser = async (req) => {
   });
 };
 
+/** Champs modifiables par `PATCH /cooperatives/current`. */
+const CHAMPS_COOPERATIVE = ['legalStatus', 'foundedYear', 'description', 'province', 'territory'];
+
 export const updateCurrent = async (payload, req) => {
   const cooperative = await assertCooperative(
     (await getCurrent(req)).id,
     req.tenant.organizationId,
   );
 
+  // M-03 : `payload` est validé par `updateCooperativeSchema` (strict, borné).
+  // Seuls les champs dont la valeur CHANGE sont écrits et audités (avant / après).
+  const modifies = CHAMPS_COOPERATIVE.filter(
+    (champ) => payload[champ] !== undefined && payload[champ] !== cooperative[champ],
+  );
+  if (modifies.length === 0) return cooperative;
+  const avant = Object.fromEntries(modifies.map((champ) => [champ, cooperative[champ] ?? null]));
+  const apres = Object.fromEntries(modifies.map((champ) => [champ, payload[champ]]));
+
   // Audit M3 (2026-12-02) — modification et trace d'audit atomiques.
   return prisma.$transaction(async (tx) => {
     const updated = await tx.cooperative.update({
       where: { id: cooperative.id },
-      data: {
-        ...(payload.legalStatus !== undefined ? { legalStatus: payload.legalStatus } : {}),
-        ...(payload.foundedYear !== undefined ? { foundedYear: payload.foundedYear } : {}),
-        ...(payload.description !== undefined ? { description: payload.description } : {}),
-        ...(payload.province !== undefined ? { province: payload.province } : {}),
-        ...(payload.territory !== undefined ? { territory: payload.territory } : {}),
-      },
+      data: apres,
     });
 
     await audit({
@@ -107,7 +113,8 @@ export const updateCurrent = async (payload, req) => {
       resource: 'cooperatives',
       resourceId: cooperative.id,
       req,
-      newValue: payload,
+      oldValue: avant,
+      newValue: apres,
     });
 
     return updated;
@@ -163,6 +170,15 @@ export const listMembers = async (cooperativeId, query, req) => {
   return { items: enriched, total, page, limit };
 };
 
+/**
+ * H-01 (audit pré-production) — anti-énumération : la réponse est IDENTIQUE
+ * qu'un compte corresponde ou non à l'identifiant. Avant, « Aucun compte
+ * AGRIKONNECT » (404) révélait l'inscription d'un e-mail ou d'un numéro.
+ * Seul un membre déjà présent dans CETTE coopérative (déjà visible dans sa
+ * liste) renvoie 409.
+ */
+export const MESSAGE_TRAITEMENT_UNIFORME = 'Invitation ou traitement enregistré si le compte existe.';
+
 export const addMember = async (cooperativeId, payload, req) => {
   await assertCooperative(cooperativeId, req.tenant.organizationId);
 
@@ -171,46 +187,42 @@ export const addMember = async (cooperativeId, payload, req) => {
       OR: [{ email: payload.identifier.toLowerCase() }, { phone: payload.identifier }],
       deletedAt: null,
     },
+    select: { id: true },
   });
 
-  if (!profile) {
-    throw ApiError.notFound(
-      'Aucun compte AGRIKONNECT pour cet email/téléphone. Le membre doit d\'abord créer son compte.',
-    );
+  if (profile) {
+    const existing = await prisma.cooperativeMember.findUnique({
+      where: { cooperativeId_memberUserId: { cooperativeId, memberUserId: profile.id } },
+    });
+    if (existing) throw ApiError.conflict('Ce producteur est déjà membre ou invité');
+
+    // COOP-02 : invitation avec consentement enregistré, trace d'audit atomique.
+    await prisma.$transaction(async (tx) => {
+      const member = await tx.cooperativeMember.create({
+        data: {
+          cooperativeId,
+          memberUserId: profile.id,
+          status: 'INVITED',
+          consentScopes: payload.consentScopes,
+          invitedBy: req.user.id,
+          joinedAt: payload.joinedAt ?? null,
+          consentRecordedAt: new Date(),
+        },
+      });
+
+      await audit({
+        db: tx,
+        actorId: req.user.id,
+        action: 'cooperative.member.invite',
+        resource: 'cooperative_members',
+        resourceId: member.id,
+        req,
+        newValue: { cooperativeId, memberUserId: profile.id, consentScopes: payload.consentScopes },
+      });
+    });
   }
 
-  const existing = await prisma.cooperativeMember.findUnique({
-    where: { cooperativeId_memberUserId: { cooperativeId, memberUserId: profile.id } },
-  });
-  if (existing) throw ApiError.conflict('Ce producteur est déjà membre ou invité');
-
-  // COOP-02 : invitation avec consentement enregistré.
-  // Audit M3 (2026-12-02) — invitation et trace d'audit atomiques.
-  return prisma.$transaction(async (tx) => {
-    const member = await tx.cooperativeMember.create({
-      data: {
-        cooperativeId,
-        memberUserId: profile.id,
-        status: 'INVITED',
-        consentScopes: payload.consentScopes,
-        invitedBy: req.user.id,
-        joinedAt: payload.joinedAt ?? null,
-        consentRecordedAt: new Date(),
-      },
-    });
-
-    await audit({
-      db: tx,
-      actorId: req.user.id,
-      action: 'cooperative.member.invite',
-      resource: 'cooperative_members',
-      resourceId: member.id,
-      req,
-      newValue: { cooperativeId, memberUserId: profile.id, consentScopes: payload.consentScopes },
-    });
-
-    return member;
-  });
+  return { processed: true, message: MESSAGE_TRAITEMENT_UNIFORME };
 };
 
 export const updateMember = async (cooperativeId, memberId, payload, req) => {
@@ -263,129 +275,155 @@ export const updateMember = async (cooperativeId, memberId, payload, req) => {
   });
 };
 
+/** H-01 — plafond de lignes d'un import (hors en-tête). */
+export const MAX_LIGNES_IMPORT = 500;
+
 /**
- * COOP-03 — import CSV/Excel avec rapport d'erreurs LIGNE PAR LIGNE
- * et détection de doublons. Aucune écriture partielle silencieuse :
- * `dryRun` permet de prévisualiser.
+ * Coopérative vérifiée = demande `ORGANIZATION_VERIFIED` approuvée pour son
+ * organisation (`verifications`, statut `APPROVED` : l'énumération du schéma
+ * ne connaît pas de valeur `VERIFIED`).
+ */
+export const cooperativeVerifiee = async (organizationId, db = prisma) =>
+  Boolean(await db.verification.findFirst({
+    where: { organizationId, level: 'ORGANIZATION_VERIFIED', status: 'APPROVED' },
+    select: { id: true },
+  }));
+
+/**
+ * Analyse de FORMAT du fichier (pure, testée) : lignes sans identifiant et
+ * doublons internes au fichier. Ne consulte jamais la base : son résultat ne
+ * peut rien révéler de l'existence d'un compte.
+ */
+export const analyserImport = (lines) => {
+  const headers = lines[0].split(/[,;]/).map((h) => h.trim().toLowerCase());
+  if (!headers.includes('email') && !headers.includes('phone')) {
+    throw ApiError.badRequest('Colonne « email » ou « phone » requise dans l\'en-tête');
+  }
+  const champ = headers.includes('email') ? 'email' : 'phone';
+  const retenues = [];
+  const problemes = [];
+  const vus = new Set();
+  for (let i = 1; i < lines.length; i += 1) {
+    const values = lines[i].split(/[,;]/).map((v) => v.trim());
+    const row = Object.fromEntries(headers.map((h, idx) => [h, values[idx] ?? '']));
+    const line = i + 1;
+    const identifier = (row.email || row.phone || '').toLowerCase();
+    if (!identifier) {
+      problemes.push({ line, status: 'error', reason: 'Email ou téléphone manquant' });
+      continue;
+    }
+    if (vus.has(identifier)) {
+      problemes.push({ line, status: 'duplicate', reason: 'Doublon dans le fichier' });
+      continue;
+    }
+    vus.add(identifier);
+    const scopes = (row.consentscopes || 'profile')
+      .split('|')
+      .map((x) => x.trim())
+      .filter((x) => ['profile', 'plots', 'productions', 'soil'].includes(x));
+    retenues.push({ identifier, consentScopes: scopes.length ? scopes : ['profile'] });
+  }
+  return { champ, retenues, problemes };
+};
+
+/**
+ * COOP-03 — import CSV de membres.
+ *
+ * H-01 (audit pré-production) :
+ * - réservé aux coopératives VÉRIFIÉES (403 sinon) ;
+ * - au plus `MAX_LIGNES_IMPORT` lignes ;
+ * - réponse UNIFORME : seules les erreurs de FORMAT (identifiant manquant,
+ *   doublon dans le fichier) sont détaillées. Ni l'essai à blanc ni l'import
+ *   réel ne disent quel identifiant correspond à un compte ; le décompte réel
+ *   (invités, déjà membres, sans compte) n'est écrit que dans le journal
+ *   d'audit, consultable par l'administration ;
+ * - M-13 : lectures groupées (`findMany … in`) puis `createMany`, dans UNE
+ *   transaction courte, au lieu de deux requêtes par ligne.
+ *
+ * `summary.created` est conservé pour les clients déjà déployés : il compte
+ * les lignes ACCEPTÉES (égal à `summary.accepted`), pas les comptes trouvés.
  */
 export const importMembers = async (cooperativeId, { csv, dryRun }, req) => {
-  await assertCooperative(cooperativeId, req.tenant.organizationId);
+  const cooperative = await assertCooperative(cooperativeId, req.tenant.organizationId);
+  if (!(await cooperativeVerifiee(cooperative.organizationId))) {
+    throw ApiError.forbidden(
+      'L\'import de membres est réservé aux coopératives vérifiées par AGRIKONNECT.',
+      { cooperativeNotVerified: true },
+    );
+  }
 
   const lines = csv.split(/\r?\n/).filter((l) => l.trim().length);
   if (lines.length < 2) throw ApiError.badRequest('Le fichier doit contenir un en-tête et au moins une ligne');
-
-  const headers = lines[0].split(/[,;]/).map((h) => h.trim().toLowerCase());
-  const required = ['email'];
-  const hasIdentifier = headers.includes('email') || headers.includes('phone');
-  if (!hasIdentifier) {
-    throw ApiError.badRequest('Colonne « email » ou « phone » requise dans l\'en-tête');
+  if (lines.length - 1 > MAX_LIGNES_IMPORT) {
+    throw ApiError.badRequest(`Import limité à ${MAX_LIGNES_IMPORT} lignes par fichier`, [
+      { field: 'csv', code: 'TOO_MANY_LINES', message: `Import limité à ${MAX_LIGNES_IMPORT} lignes par fichier` },
+    ]);
   }
 
-  /*
-   * Audit M3 (2026-12-02) — import TOUT-OU-RIEN : hors essai à blanc, lectures,
-   * créations et audit sont dans une seule transaction. Avant, une erreur à la
-   * ligne N laissait les N-1 premières invitations créées sans trace d'audit.
-   */
-  const executer = (fn) => (dryRun
-    ? fn(prisma)
-    : prisma.$transaction(fn, { maxWait: 10_000, timeout: 60_000 }));
+  const { champ, retenues, problemes } = analyserImport(lines);
+  const summary = {
+    totalLines: lines.length - 1,
+    accepted: retenues.length,
+    created: retenues.length,
+    duplicates: problemes.filter((p) => p.status === 'duplicate').length,
+    errors: problemes.filter((p) => p.status === 'error').length,
+    dryRun,
+  };
+  const reponse = { summary, results: problemes, message: MESSAGE_TRAITEMENT_UNIFORME };
+  if (dryRun || retenues.length === 0) return reponse;
 
-  return executer(async (db) => {
-    const results = [];
-    const seen = new Set();
-    let createdCount = 0;
+  await prisma.$transaction(async (tx) => {
+    const identifiants = retenues.map((r) => r.identifier);
+    const profils = await tx.profile.findMany({
+      where: { [champ]: { in: identifiants }, deletedAt: null },
+      select: { id: true, email: true, phone: true },
+    });
+    const parIdentifiant = new Map(profils.map((p) => [String(p[champ] ?? '').toLowerCase(), p.id]));
+    const trouves = retenues
+      .map((r) => ({ ...r, memberUserId: parIdentifiant.get(r.identifier) }))
+      .filter((r) => r.memberUserId);
 
-    for (let i = 1; i < lines.length; i += 1) {
-      const values = lines[i].split(/[,;]/).map((v) => v.trim());
-      const row = Object.fromEntries(headers.map((h, idx) => [h, values[idx] ?? '']));
-      const line = i + 1;
+    const deja = trouves.length
+      ? await tx.cooperativeMember.findMany({
+        where: { cooperativeId, memberUserId: { in: trouves.map((r) => r.memberUserId) } },
+        select: { memberUserId: true },
+      })
+      : [];
+    const dejaMembres = new Set(deja.map((m) => m.memberUserId));
+    const aInviter = trouves.filter((r) => !dejaMembres.has(r.memberUserId));
 
-      const identifier = (row.email || row.phone || '').toLowerCase();
-      if (!identifier) {
-        results.push({ line, status: 'error', message: 'Email ou téléphone manquant' });
-        continue;
-      }
-
-      if (seen.has(identifier)) {
-        results.push({ line, status: 'duplicate', message: 'Doublon dans le fichier', identifier });
-        continue;
-      }
-      seen.add(identifier);
-
-      // eslint-disable-next-line no-await-in-loop
-      const profile = await db.profile.findFirst({
-        where: {
-          ...(headers.includes('email') ? { email: identifier } : { phone: identifier }),
-          deletedAt: null,
-        },
-        select: { id: true },
-      });
-
-      if (!profile) {
-        results.push({
-          line,
-          status: 'error',
-          message: 'Aucun compte AGRIKONNECT pour cet identifiant',
-          identifier,
-        });
-        continue;
-      }
-
-      // eslint-disable-next-line no-await-in-loop
-      const existing = await db.cooperativeMember.findUnique({
-        where: { cooperativeId_memberUserId: { cooperativeId, memberUserId: profile.id } },
-      });
-
-      if (existing) {
-        results.push({ line, status: 'duplicate', message: 'Déjà membre de la coopérative', identifier });
-        continue;
-      }
-
-      const scopes = (row.consentscopes || 'profile')
-        .split('|')
-        .map((s) => s.trim())
-        .filter((s) => ['profile', 'plots', 'productions', 'soil'].includes(s));
-
-      if (!dryRun) {
-        // eslint-disable-next-line no-await-in-loop
-        await db.cooperativeMember.create({
-          data: {
-            cooperativeId,
-            memberUserId: profile.id,
-            status: 'INVITED',
-            consentScopes: scopes.length ? scopes : ['profile'],
-            invitedBy: req.user.id,
-            consentRecordedAt: new Date(),
-          },
-        });
-      }
-
-      createdCount += 1;
-      results.push({ line, status: 'ok', identifier });
-    }
-
-    const summary = {
-      totalLines: lines.length - 1,
-      created: createdCount,
-      duplicates: results.filter((r) => r.status === 'duplicate').length,
-      errors: results.filter((r) => r.status === 'error').length,
-      dryRun,
-    };
-
-    if (!dryRun) {
-      await audit({
-        db,
-        actorId: req.user.id,
-        action: 'cooperative.members.import',
-        resource: 'cooperative_members',
-        resourceId: cooperativeId,
-        req,
-        newValue: summary,
+    if (aInviter.length) {
+      const maintenant = new Date();
+      await tx.cooperativeMember.createMany({
+        data: aInviter.map((r) => ({
+          cooperativeId,
+          memberUserId: r.memberUserId,
+          status: 'INVITED',
+          consentScopes: r.consentScopes,
+          invitedBy: req.user.id,
+          consentRecordedAt: maintenant,
+        })),
+        skipDuplicates: true,
       });
     }
 
-    return { summary, results };
-  });
+    await audit({
+      db: tx,
+      actorId: req.user.id,
+      action: 'cooperative.members.import',
+      resource: 'cooperative_members',
+      resourceId: cooperativeId,
+      req,
+      newValue: {
+        ...summary,
+        invited: aInviter.length,
+        alreadyMembers: trouves.length - aInviter.length,
+        withoutAccount: retenues.length - trouves.length,
+      },
+    });
+  }, { maxWait: 10_000, timeout: 30_000 });
+
+  return reponse;
 };
 
 /**

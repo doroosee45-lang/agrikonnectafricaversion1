@@ -11,6 +11,7 @@ import { prisma } from '../../config/prisma.js';
 import { ApiError } from '../../shared/errors/ApiError.js';
 import { audit } from '../../shared/audit.js';
 import { eventDto } from '../../shared/domainEvents.js';
+import { approximate } from '../../shared/geo.js';
 
 export const CONTRACT_VERSION = 1;
 
@@ -47,6 +48,25 @@ export const listEvents = async (query) => {
   };
 };
 
+/**
+ * Audit M-07 — position d'une exploitation vue par un service consommateur.
+ * Exploitation publique (`isPublic`) : position exacte, comme avant.
+ * Exploitation privée : position publique déjà calculée si elle existe, sinon
+ * arrondi `PUBLIC_COORD_DECIMALS` (≈ 1 km), jamais les coordonnées exactes.
+ * `location.precision` (champ ajouté, contrat v1 inchangé) le signale.
+ */
+export const positionContractuelle = (farm) => {
+  if (farm.latitude === null || farm.latitude === undefined || farm.longitude === null || farm.longitude === undefined) {
+    return null;
+  }
+  if (farm.isPublic) return { latitude: farm.latitude, longitude: farm.longitude, precision: 'exact' };
+  return {
+    latitude: farm.publicLatitude ?? approximate(farm.latitude),
+    longitude: farm.publicLongitude ?? approximate(farm.longitude),
+    precision: 'approximate',
+  };
+};
+
 export const getFarm = async (id, req) => {
   const farm = await prisma.farm.findUnique({ where: { id } });
   if (!farm) throw ApiError.notFound('Exploitation introuvable');
@@ -59,9 +79,7 @@ export const getFarm = async (id, req) => {
     countryCode: farm.countryCode,
     province: farm.province,
     territory: farm.territory,
-    location: farm.latitude !== null && farm.longitude !== null
-      ? { latitude: farm.latitude, longitude: farm.longitude }
-      : null,
+    location: positionContractuelle(farm),
     totalAreaHa: farm.totalAreaHa,
     verificationStatus: farm.verificationStatus,
     source: farm.source,

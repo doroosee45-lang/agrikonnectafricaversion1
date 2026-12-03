@@ -112,22 +112,26 @@ export const updateMe = async (payload, req) => {
     data.phoneVerifiedAt = null;
   }
 
-  const updated = await prisma.profile.update({ where: { id: req.user.id }, data });
+  const updated = await prisma.$transaction(async (tx) => {
+    const updated = await tx.profile.update({ where: { id: req.user.id }, data });
 
-  await audit({
-    actorId: req.user.id,
-    action: 'profile.update',
-    resource: 'profiles',
-    resourceId: req.user.id,
-    req,
-    oldValue: {
-      firstName: before.firstName,
-      lastName: before.lastName,
-      whatsapp: before.whatsapp,
-      locale: before.locale,
-      phone: before.phone,
-    },
-    newValue: payload,
+    await audit({
+      actorId: req.user.id,
+      action: 'profile.update',
+      resource: 'profiles',
+      resourceId: req.user.id,
+      req,
+      oldValue: {
+        firstName: before.firstName,
+        lastName: before.lastName,
+        whatsapp: before.whatsapp,
+        locale: before.locale,
+        phone: before.phone,
+      },
+      newValue: payload,
+      db: tx,
+    });
+    return updated;
   });
 
   const memberships = await prisma.membership.findMany({
@@ -291,23 +295,24 @@ export const changePassword = async ({ currentPassword, newPassword, mfaCode }, 
 export const deleteMe = async (req) => {
   // Profil et adhésions dans une seule transaction : jamais de compte supprimé
   // qui garderait des adhésions actives (NFR-03).
-  await prisma.$transaction([
-    prisma.profile.update({
+  // Audit M-01 : la trace d'audit fait partie de la même transaction.
+  await prisma.$transaction(async (tx) => {
+    await tx.profile.update({
       where: { id: req.user.id },
       data: { status: 'DELETED', deletedAt: new Date(), email: `deleted+${req.user.id}@agrikonnect.local` },
-    }),
-    prisma.membership.updateMany({
+    });
+    await tx.membership.updateMany({
       where: { userId: req.user.id },
       data: { status: 'REMOVED' },
-    }),
-  ]);
-
-  await audit({
-    actorId: req.user.id,
-    action: 'profile.delete',
-    resource: 'profiles',
-    resourceId: req.user.id,
-    req,
+    });
+    await audit({
+      actorId: req.user.id,
+      action: 'profile.delete',
+      resource: 'profiles',
+      resourceId: req.user.id,
+      req,
+      db: tx,
+    });
   });
 
   // W12 : compte supprimé, coupure immédiate de ses sockets.

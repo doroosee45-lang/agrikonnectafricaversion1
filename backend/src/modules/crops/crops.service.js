@@ -79,36 +79,40 @@ export const create = async (payload, req) => {
   const existing = await prisma.crop.findUnique({ where: { slug } });
   if (existing) throw ApiError.conflict(`Une culture avec le slug « ${slug} » existe déjà`);
 
-  const crop = await prisma.crop.create({
-    data: {
-      id: resolveId(),
-      slug,
-      category: payload.category,
-      names,
-      cycleDays: payload.cycleDurationDays ?? payload.cycleDays ?? null,
-      seasons: payload.seasons ?? undefined,
-      units: payload.units ?? undefined,
-      agronomy: {
-        ...(payload.agronomy ?? {}),
-        ...(payload.scientificName !== undefined ? { scientificName: payload.scientificName } : {}),
-        ...(payload.botanicalFamily !== undefined ? { botanicalFamily: payload.botanicalFamily } : {}),
-        ...(payload.waterNeeds !== undefined ? { waterNeeds: payload.waterNeeds } : {}),
-        ...(payload.soilPreferences !== undefined ? { soilPreferences: payload.soilPreferences } : {}),
-        ...(payload.referenceYield !== undefined ? { referenceYield: payload.referenceYield } : {}),
-        ...(payload.scientificSource !== undefined ? { scientificSource: payload.scientificSource } : {}),
+  const crop = await prisma.$transaction(async (tx) => {
+    const crop = await tx.crop.create({
+      data: {
+        id: resolveId(),
+        slug,
+        category: payload.category,
+        names,
+        cycleDays: payload.cycleDurationDays ?? payload.cycleDays ?? null,
+        seasons: payload.seasons ?? undefined,
+        units: payload.units ?? undefined,
+        agronomy: {
+          ...(payload.agronomy ?? {}),
+          ...(payload.scientificName !== undefined ? { scientificName: payload.scientificName } : {}),
+          ...(payload.botanicalFamily !== undefined ? { botanicalFamily: payload.botanicalFamily } : {}),
+          ...(payload.waterNeeds !== undefined ? { waterNeeds: payload.waterNeeds } : {}),
+          ...(payload.soilPreferences !== undefined ? { soilPreferences: payload.soilPreferences } : {}),
+          ...(payload.referenceYield !== undefined ? { referenceYield: payload.referenceYield } : {}),
+          ...(payload.scientificSource !== undefined ? { scientificSource: payload.scientificSource } : {}),
+        },
+        status: payload.status,
+        createdBy: req.user.id,
       },
-      status: payload.status,
-      createdBy: req.user.id,
-    },
-  });
+    });
 
-  await audit({
-    actorId: req.user.id,
-    action: 'crop.create',
-    resource: 'crops',
-    resourceId: crop.id,
-    req,
-    newValue: { slug, category: payload.category },
+    await audit({
+      actorId: req.user.id,
+      action: 'crop.create',
+      resource: 'crops',
+      resourceId: crop.id,
+      req,
+      newValue: { slug, category: payload.category },
+      db: tx,
+    });
+    return crop;
   });
 
   return withLocale(crop, 'fr');
@@ -137,27 +141,31 @@ export const update = async (id, payload, req) => {
     ...(referenceYield !== undefined ? { referenceYield } : {}),
     ...(scientificSource !== undefined ? { scientificSource } : {}),
   };
-  const updated = await prisma.crop.update({
-    where: { id: crop.id },
-    data: {
-      ...fields,
-      ...(commonName !== undefined ? { names: { ...(crop.names ?? {}), fr: commonName } } : {}),
-      ...(cycleDurationDays !== undefined ? { cycleDays: cycleDurationDays } : {}),
-      ...(Object.keys(agronomyFields).length
-        ? { agronomy: { ...(crop.agronomy ?? {}), ...agronomyFields } }
-        : {}),
-      version: { increment: 1 },
-    },
-  });
+  const updated = await prisma.$transaction(async (tx) => {
+    const updated = await tx.crop.update({
+      where: { id: crop.id },
+      data: {
+        ...fields,
+        ...(commonName !== undefined ? { names: { ...(crop.names ?? {}), fr: commonName } } : {}),
+        ...(cycleDurationDays !== undefined ? { cycleDays: cycleDurationDays } : {}),
+        ...(Object.keys(agronomyFields).length
+          ? { agronomy: { ...(crop.agronomy ?? {}), ...agronomyFields } }
+          : {}),
+        version: { increment: 1 },
+      },
+    });
 
-  await audit({
-    actorId: req.user.id,
-    action: 'crop.update',
-    resource: 'crops',
-    resourceId: crop.id,
-    req,
-    oldValue: { category: crop.category, status: crop.status },
-    newValue: payload,
+    await audit({
+      actorId: req.user.id,
+      action: 'crop.update',
+      resource: 'crops',
+      resourceId: crop.id,
+      req,
+      oldValue: { category: crop.category, status: crop.status },
+      newValue: payload,
+      db: tx,
+    });
+    return updated;
   });
 
   return withLocale(updated, 'fr');

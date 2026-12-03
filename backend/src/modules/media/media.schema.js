@@ -35,8 +35,6 @@ export const uploadUrlSchema = z.object({
     .default('PHOTO'),
   farmId: z.string().min(10).max(60).optional(),
   plotId: z.string().min(10).max(60).optional(),
-  /** V2 — photo rattachée à une annonce marketplace */
-  listingId: z.string().min(10).max(60).optional(),
   caption: z.string().trim().max(300).optional(),
 });
 
@@ -48,3 +46,15 @@ export const attachMediaSchema = z.object({
 });
 
 export const mediaIdParam = z.object({ id: z.string().min(10).max(60) });
+
+/**
+ * Audit F-05 — `GET /media` : requête validée (aucun tableau ni opérateur
+ * transmis à Prisma) et liste paginée (100 éléments au plus par page).
+ */
+export const listMediaSchema = z.object({
+  farmId: z.string().min(10).max(60).optional(),
+  plotId: z.string().min(10).max(60).optional(),
+  kind: z.enum(['PHOTO', 'VIDEO']).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(100),
+});

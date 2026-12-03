@@ -133,42 +133,46 @@ export const create = async (plotId, payload, req) => {
     assertOwnership(doc, req.tenant.organizationId, 'Document');
   }
 
-  const assessment = await prisma.soilAssessment.create({
-    data: {
-      id: resolveId(payload.id),
-      organizationId: req.tenant.organizationId,
-      plotId,
-      assessedAt: payload.assessedAt,
-      countryCode: plot.farm?.countryCode ?? 'CD',
-      notes: payload.notes ?? null,
-      source: payload.parameters.some((p) => p.source === 'measured_lab')
-        ? 'measured_lab'
-        : 'declared',
-      createdBy: req.user.id,
-      parameters: {
-        create: payload.parameters.map((p) => ({
-          key: p.key,
-          value: p.value,
-          numericValue: p.numericValue ?? null,
-          unit: p.unit ?? null,
-          source: p.source,
-          method: p.method ?? null,
-          confidence: p.confidence,
-          measuredAt: p.measuredAt ?? payload.assessedAt,
-          labReportId: payload.labReportDocumentId ?? null,
-        })),
+  const assessment = await prisma.$transaction(async (tx) => {
+    const assessment = await tx.soilAssessment.create({
+      data: {
+        id: resolveId(payload.id),
+        organizationId: req.tenant.organizationId,
+        plotId,
+        assessedAt: payload.assessedAt,
+        countryCode: plot.farm?.countryCode ?? 'CD',
+        notes: payload.notes ?? null,
+        source: payload.parameters.some((p) => p.source === 'measured_lab')
+          ? 'measured_lab'
+          : 'declared',
+        createdBy: req.user.id,
+        parameters: {
+          create: payload.parameters.map((p) => ({
+            key: p.key,
+            value: p.value,
+            numericValue: p.numericValue ?? null,
+            unit: p.unit ?? null,
+            source: p.source,
+            method: p.method ?? null,
+            confidence: p.confidence,
+            measuredAt: p.measuredAt ?? payload.assessedAt,
+            labReportId: payload.labReportDocumentId ?? null,
+          })),
+        },
       },
-    },
-    include: { parameters: true },
-  });
+      include: { parameters: true },
+    });
 
-  await audit({
-    actorId: req.user.id,
-    action: 'soil.create',
-    resource: 'soil_assessments',
-    resourceId: assessment.id,
-    req,
-    newValue: { plotId, assessedAt: payload.assessedAt, parameters: payload.parameters.map((p) => p.key) },
+    await audit({
+      actorId: req.user.id,
+      action: 'soil.create',
+      resource: 'soil_assessments',
+      resourceId: assessment.id,
+      req,
+      newValue: { plotId, assessedAt: payload.assessedAt, parameters: payload.parameters.map((p) => p.key) },
+      db: tx,
+    });
+    return assessment;
   });
 
   return shapeAssessment(assessment);
@@ -200,7 +204,7 @@ export const update = async (plotId, assessmentId, payload, req) => {
       });
     }
 
-    return tx.soilAssessment.update({
+    const maj = await tx.soilAssessment.update({
       where: { id: assessmentId },
       data: {
         ...(payload.assessedAt ? { assessedAt: payload.assessedAt } : {}),
@@ -209,15 +213,17 @@ export const update = async (plotId, assessmentId, payload, req) => {
       },
       include: { parameters: true },
     });
-  });
+    await audit({
+      actorId: req.user.id,
+      action: 'soil.update',
+      resource: 'soil_assessments',
+      resourceId: assessmentId,
+      req,
+      newValue: { parameters: payload.parameters?.map((p) => p.key) ?? null },
+      db: tx,
+    });
 
-  await audit({
-    actorId: req.user.id,
-    action: 'soil.update',
-    resource: 'soil_assessments',
-    resourceId: assessmentId,
-    req,
-    newValue: { parameters: payload.parameters?.map((p) => p.key) ?? null },
+    return maj;
   });
 
   return shapeAssessment(updated);
@@ -231,17 +237,19 @@ export const archive = async (plotId, assessmentId, req) => {
     throw ApiError.notFound('Analyse de sol introuvable');
   }
 
-  await prisma.soilAssessment.update({
-    where: { id: assessmentId },
-    data: { deletedAt: new Date(), version: { increment: 1 } },
-  });
-
-  await audit({
-    actorId: req.user.id,
-    action: 'soil.archive',
-    resource: 'soil_assessments',
-    resourceId: assessmentId,
-    req,
+  await prisma.$transaction(async (tx) => {
+    await tx.soilAssessment.update({
+      where: { id: assessmentId },
+      data: { deletedAt: new Date(), version: { increment: 1 } },
+    });
+    await audit({
+      actorId: req.user.id,
+      action: 'soil.archive',
+      resource: 'soil_assessments',
+      resourceId: assessmentId,
+      req,
+      db: tx,
+    });
   });
 
   return { archived: true };

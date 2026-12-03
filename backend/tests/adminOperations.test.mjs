@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 
 import { prisma } from '../src/config/prisma.js';
 import * as service from '../src/modules/admin/admin.operations.service.js';
-import { moderateSchema } from '../src/modules/admin/admin.operations.schema.js';
+import { moderateSchema, entityParam } from '../src/modules/admin/admin.operations.schema.js';
 import { broadcastSchema } from '../src/modules/admin/admin.notifications.schema.js';
 import { withFakePrisma } from './helpers/fakePrisma.mjs';
 
@@ -63,63 +63,7 @@ const annonce = (surcharge = {}) => ({
 
 /* ═══════════ 1. Délégation + notification (RG-M4-1/RG-M4-2) ═══════════ */
 
-test('listing.approve : statut PUBLISHED via le service métier, notification du producteur', { skip: 'V2 — modération Marketplace gelée (hors périmètre V1)' }, async () => {
-  const { fake, restore } = await monter({ listing: [annonce()] });
-  try {
-    const sortie = await service.moderate('listing', L_ID, {
-      decision: 'approve',
-      reason: 'Dossier conforme au cahier des charges',
-    }, acteur());
-
-    assert.equal(sortie.after.status, 'PUBLISHED', 'statut changé par listings.moderate');
-    assert.equal(sortie.before.status, 'DRAFT');
-    assert.equal(sortie.notified, true, 'le producteur est notifié (RG-M4-2)');
-
-    const actions = fake._store.auditLog.map((l) => l.action);
-    assert.ok(actions.includes('listing.moderate'), 'audit métier écrit par le service délégué');
-
-    const notif = fake._store.notification.find((n) => n.userId === 'user-producteur');
-    assert.ok(notif, 'notification créée pour le propriétaire');
-    assert.equal(notif.type, 'moderation.listing');
-    assert.match(notif.body, /Dossier conforme/, 'le motif figure dans la notification');
-  } finally {
-    restore();
-  }
-});
-
-test('listing.reject/suspend : mapping HIDDEN/ARCHIVED', { skip: 'V2 — modération Marketplace gelée (hors périmètre V1)' }, async () => {
-  const { fake, restore } = await monter({ listing: [annonce()] });
-  try {
-    await service.moderate('listing', L_ID, { decision: 'reject', reason: 'Photos non conformes' }, acteur());
-    assert.equal(fake._store.listing[0].status, 'HIDDEN');
-
-    await service.moderate('listing', L_ID, { decision: 'suspend', reason: 'Litige en cours sur le lot' }, acteur());
-    assert.equal(fake._store.listing[0].status, 'ARCHIVED');
-  } finally {
-    restore();
-  }
-});
-
-test('review : approuver = KEEP (PUBLISHED), refuser = REMOVE (HIDDEN), notif de l auteur', { skip: 'V2 — modération Marketplace gelée (hors périmètre V1)' }, async () => {
-  const { fake, restore } = await monter({
-    review: [{ id: R_ID, orderId: 'o1', authorOrgId: 'org-auteur', targetOrgId: 'org-cible', rating: 4, status: 'PUBLISHED', createdAt: new Date() }],
-    organization: [{ id: 'org-auteur', createdBy: 'user-auteur' }],
-  });
-  try {
-    const ok = await service.moderate('review', R_ID, { decision: 'approve', reason: 'Avis constructif et argumenté' }, acteur());
-    assert.equal(ok.after.status, 'PUBLISHED');
-    assert.equal(ok.notified, true, 'l auteur de l avis est notifié');
-
-    await service.moderate('review', R_ID, { decision: 'reject', reason: 'Propos injurieux dans le commentaire' }, acteur());
-    assert.equal(fake._store.review[0].status, 'HIDDEN', 'REMOVE → masqué, jamais supprimé');
-
-    const notif = fake._store.notification.find((n) => n.userId === 'user-auteur');
-    assert.ok(notif);
-    assert.equal(notif.type, 'moderation.review');
-  } finally {
-    restore();
-  }
-});
+/* listing / review (Marketplace V2) : retirés de la modération V1 (audit F-08), voir « négatifs ». */
 
 test('verification : approve → APPROVED ; suspend → refus explicite', async () => {
   const { fake, restore } = await monter({
@@ -144,22 +88,21 @@ test('verification : approve → APPROVED ; suspend → refus explicite', async 
 /* ═══════════ 2. File de modération (U-M4-2) ═══════════ */
 
 test('file : liste filtrable et paginée par entité', async () => {
+  const demande = (id, status, createdAt) => ({ id, subjectType: 'USER', subjectId: id, organizationId: 'org-v', level: 'BASIC', status, createdAt, updatedAt: createdAt });
   const { restore } = await monter({
-    listing: [
-      annonce({ id: 'lst_a', status: 'DRAFT', createdAt: new Date('2026-11-02T09:00:00.000Z') }),
-      annonce({ id: 'lst_b', status: 'HIDDEN', title: 'Riz parfumé', createdAt: new Date('2026-11-02T10:00:00.000Z') }),
-      { id: 'lst_del', title: 'Supprimée', status: 'DRAFT', createdBy: 'x', deletedAt: new Date(), createdAt: new Date() },
+    verification: [
+      demande('ver_a', 'PENDING', new Date('2026-11-02T09:00:00.000Z')),
+      demande('ver_b', 'REJECTED', new Date('2026-11-02T10:00:00.000Z')),
     ],
   });
   try {
-    const page = await service.file('listing', { page: 1, limit: 20 });
-    assert.equal(page.items.length, 2, 'les annonces supprimées sont exclues');
+    const page = await service.file('verification', { page: 1, limit: 20 });
     assert.equal(page.total, 2);
-    assert.deepEqual(page.items.map((i) => i.id), ['lst_b', 'lst_a'], 'tri du plus récent au plus ancien');
+    assert.deepEqual(page.items.map((i) => i.id), ['ver_b', 'ver_a'], 'tri du plus récent au plus ancien');
 
-    const filtrees = await service.file('listing', { page: 1, limit: 20, status: 'HIDDEN' });
+    const filtrees = await service.file('verification', { page: 1, limit: 20, status: 'REJECTED' });
     assert.equal(filtrees.items.length, 1);
-    assert.equal(filtrees.items[0].label, 'Riz parfumé');
+    assert.equal(filtrees.items[0].label, 'USER ver_b');
   } finally {
     restore();
   }
@@ -179,9 +122,17 @@ test('négatifs : motif requis, entité inconnue, élément absent', async () =>
       /Entité de modération inconnue/,
     );
     await assert.rejects(
-      () => service.moderate('listing', 'lst_absente', { decision: 'approve', reason: 'Motif valide' }, acteur()),
+      () => service.moderate('verification', 'ver_absente', { decision: 'approve', reason: 'Motif valide' }, acteur()),
       /Élément introuvable/,
     );
+    // F-08 — Marketplace (V2) hors modération V1 : entités refusées par le schéma ET le service.
+    for (const entity of ['listing', 'review']) {
+      assert.equal(entityParam.safeParse({ entity }).success, false, `${entity} refusée par le schéma`);
+      await assert.rejects(
+        () => service.file(entity, { page: 1, limit: 20 }),
+        /Entité de modération inconnue/,
+      );
+    }
   } finally {
     restore();
   }

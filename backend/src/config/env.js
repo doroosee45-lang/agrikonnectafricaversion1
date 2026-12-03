@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { verifierConfigMessagerie } from './messagingConfig.js';
 import { verifierUrlWebPublique } from './publicWebUrl.js';
 import { verifierUrlBase } from './databaseUrl.js';
-import { verifierCleParametres } from './settingsKey.js';
+import { verifierCleParametres, verifierSecuriteProduction } from './settingsKey.js';
 
 /** Variable facultative laissée vide = « non configurée », pas « mal configurée ». */
 const emptyToUndefined = (value) => (value === '' ? undefined : value);
@@ -95,6 +95,12 @@ const schema = z.object({
   GEOSPATIAL_ORG_QUOTA_BYTES: z.coerce.number().int().min(0).default(5 * 1024 * 1024 * 1024),
 
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
+  /**
+   * Audit M-11 — magasin des limiteurs sensibles (authentification, contact,
+   * import) : `postgres` (partagé entre instances, défaut en production) ou
+   * `memory` (défaut hors production).
+   */
+  RATE_LIMIT_STORE: z.preprocess(emptyToUndefined, z.enum(['memory', 'postgres']).optional()),
   /** Temps réel Socket.IO (V2 §8.7) — désactivable pour les tests et scripts */
   REALTIME_ENABLED: z.enum(['true', 'false']).default('true'),
   /** W11/W12 : intervalle du filet de révocation des sockets (délai maximal hors API). */
@@ -488,11 +494,14 @@ if (rapportUrlWeb.erreurs.length > 0) {
  * production (voir `settingsKey.js`). Le nom de la variable est cité, jamais
  * sa valeur.
  */
-const rapportCleParametres = verifierCleParametres(process.env);
+// Audit F-01 / F-03 : longueur des clés, clé MFA et liste CORS sans « * ».
+const rapportCleParametres = {
+  erreurs: [...verifierCleParametres(process.env).erreurs, ...verifierSecuriteProduction(process.env).erreurs],
+};
 if (rapportCleParametres.erreurs.length > 0) {
   console.error('\n❌ Configuration de sécurité incomplète pour la production :\n');
   for (const erreur of rapportCleParametres.erreurs) console.error(`   • ${erreur}`);
-  console.error('\n👉 Renseigne SETTINGS_SECRET_KEY dans l\'environnement (Render → Environment).\n');
+  console.error('\n👉 Corrige ces variables dans l\'environnement (Render → Environment).\n');
   process.exit(1);
 }
 
@@ -505,6 +514,7 @@ export const env = Object.freeze({
   ...raw,
   isProd: raw.NODE_ENV === 'production',
   isDev: raw.NODE_ENV === 'development',
+  rateLimitStore: raw.RATE_LIMIT_STORE ?? (raw.NODE_ENV === 'production' ? 'postgres' : 'memory'),
   isTest: raw.NODE_ENV === 'test',
   corsOrigins: raw.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean),
   apiPrefix: '/api/v1',

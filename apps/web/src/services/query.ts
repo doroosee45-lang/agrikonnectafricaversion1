@@ -189,7 +189,6 @@ export const queryKeys = {
     current: ['cooperatives', 'current'] as const,
     members: (id: string) => ['cooperatives', id, 'members'] as const,
     overview: (id: string) => ['cooperatives', id, 'overview'] as const,
-    groupOffers: (id: string) => ['cooperatives', id, 'group-offers'] as const,
   },
   verifications: {
     mine: ['verifications', 'me'] as const,

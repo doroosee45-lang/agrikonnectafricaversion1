@@ -440,18 +440,18 @@ export const creerAppel = async ({ conversationId, inviteeUserIds }, req) => {
       callId: id, type: 'call.created', actorId: req.user.id, toStatus: 'RINGING',
       details: { invitees: invites.length },
     });
+    await audit({
+      actorId: req.user.id,
+      action: 'call.create',
+      resource: 'call_sessions',
+      resourceId: id,
+      req,
+      newValue: { conversationId, invitees: invites.length },
+      db: tx,
+    });
   });
 
   await creerSalle({ salle: nomDeSalle, participantsMax: invites.length + 1 });
-
-  await audit({
-    actorId: req.user.id,
-    action: 'call.create',
-    resource: 'call_sessions',
-    resourceId: id,
-    req,
-    newValue: { conversationId, invitees: invites.length },
-  });
 
   const appel = await chargerAppel(id);
   const nomAppelant = nomAffiche(req.user.profile);

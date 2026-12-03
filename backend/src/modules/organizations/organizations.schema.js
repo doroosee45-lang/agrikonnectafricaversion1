@@ -1,13 +1,14 @@
 import { z } from 'zod';
+import { httpsUrl } from '../../shared/httpsUrl.js';
 
-const publicSocialLink = z.string().trim().url().max(500);
+const publicSocialLink = httpsUrl(500);
 
 const profileDetailsSchema = z
   .object({
     officialName: z.string().trim().max(160).optional(),
     tradingName: z.string().trim().max(160).optional(),
-    logoUrl: z.string().url().optional().or(z.literal('')),
-    coverUrl: z.string().url().optional().or(z.literal('')),
+    logoUrl: httpsUrl().optional().or(z.literal('')),
+    coverUrl: httpsUrl().optional().or(z.literal('')),
     sector: z.string().trim().max(160).optional(),
     foundedAt: z.string().trim().date().optional(),
     registrationCountry: z.string().trim().length(2).toUpperCase().optional(),
@@ -18,7 +19,7 @@ const profileDetailsSchema = z
     legalRepresentative: z.string().trim().max(160).optional(),
     officialPhone: z.string().trim().max(32).optional(),
     institutionalEmail: z.string().email().optional().or(z.literal('')),
-    website: z.string().url().optional().or(z.literal('')),
+    website: httpsUrl().optional().or(z.literal('')),
     socialLinks: z.array(publicSocialLink).max(10).optional(),
     activities: z.array(z.string().trim().min(1).max(120)).max(30).optional(),
     locations: z.array(z.string().trim().min(1).max(200)).max(30).optional(),
@@ -49,8 +50,8 @@ export const createOrganizationSchema = z.object({
   address: z.string().trim().max(500).optional(),
   phone: z.string().trim().max(32).optional(),
   email: z.string().trim().email().optional(),
-  logoUrl: z.string().trim().url().optional().or(z.literal('')),
-  documents: z.array(z.string().trim().url()).max(20).optional(),
+  logoUrl: httpsUrl().optional().or(z.literal('')),
+  documents: z.array(httpsUrl()).max(20).optional(),
   /** COOP-01 : informations légales de la coopérative */
   legalStatus: z.string().trim().max(120).optional(),
   foundedYear: z.coerce.number().int().min(1900).max(new Date().getFullYear()).optional(),

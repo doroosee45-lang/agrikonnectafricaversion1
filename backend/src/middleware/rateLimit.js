@@ -7,8 +7,20 @@
 import { createHash } from 'node:crypto';
 import rateLimit from 'express-rate-limit';
 import { env } from '../config/env.js';
+import { PostgresRateLimitStore } from './rateLimitStore.js';
 
 const QUINZE_MINUTES = 15 * 60 * 1000;
+
+/**
+ * Audit M-11 — limiteurs sensibles adossés à un magasin partagé (PostgreSQL)
+ * quand `env.rateLimitStore === 'postgres'` (défaut en production). En cas de
+ * panne du magasin, la requête passe (`passOnStoreError`) : une base
+ * indisponible ne doit pas bloquer toute connexion.
+ */
+const magasinPartage = (prefixe) =>
+  env.rateLimitStore === 'postgres'
+    ? { store: new PostgresRateLimitStore(prefixe), passOnStoreError: true }
+    : {};
 
 /** Empreinte courte : aucune valeur sensible (identifiant, jeton) n'est conservée en clair dans les compteurs. */
 const empreinte = (valeur) => createHash('sha256').update(String(valeur)).digest('hex').slice(0, 24);
@@ -80,6 +92,7 @@ export const globalLimiter = rateLimit({
  * par 15 min **par compte** (Audit M-02). À monter après `authenticate`.
  */
 export const authLimiter = rateLimit({
+  ...magasinPartage('authLimiter'),
   windowMs: QUINZE_MINUTES,
   limit: env.isProd ? 10 : 1_000,
   standardHeaders: 'draft-7',
@@ -94,6 +107,7 @@ export const authLimiter = rateLimit({
  * 10 tentatives par 15 min par couple (IP, compte visé).
  */
 export const authIdentifiantLimiter = rateLimit({
+  ...magasinPartage('authIdentifiantLimiter'),
   windowMs: QUINZE_MINUTES,
   limit: env.isProd ? 10 : 1_000,
   standardHeaders: 'draft-7',
@@ -108,6 +122,7 @@ export const authIdentifiantLimiter = rateLimit({
  * une coopérative ou un réseau mobile partagé en usage normal.
  */
 export const authIpLimiter = rateLimit({
+  ...magasinPartage('authIpLimiter'),
   windowMs: QUINZE_MINUTES,
   limit: env.isProd ? 100 : 10_000,
   standardHeaders: 'draft-7',
@@ -157,6 +172,7 @@ export const publicRateLimit = rateLimit({
  * - par ferme ciblée : protège un producteur même si l'émetteur change d'IP.
  */
 export const contactLimiter = rateLimit({
+  ...magasinPartage('contactLimiter'),
   windowMs: 60 * 60 * 1000,
   limit: env.isProd ? 5 : 1_000,
   standardHeaders: 'draft-7',
@@ -172,6 +188,7 @@ export const contactLimiter = rateLimit({
  *   l'émetteur change d'IP. Placé APRÈS la validation Zod (e-mail normalisé).
  */
 export const siteContactLimiter = rateLimit({
+  ...magasinPartage('siteContactLimiter'),
   windowMs: 60 * 60 * 1000,
   limit: () => env.PUBLIC_CONTACT_MAX_PER_IP_PER_HOUR ?? (env.isProd ? 5 : 1_000),
   standardHeaders: 'draft-7',
@@ -180,6 +197,7 @@ export const siteContactLimiter = rateLimit({
 });
 
 export const siteContactPerEmailLimiter = rateLimit({
+  ...magasinPartage('siteContactPerEmailLimiter'),
   windowMs: 60 * 60 * 1000,
   limit: () => env.PUBLIC_CONTACT_MAX_PER_EMAIL_PER_HOUR ?? (env.isProd ? 3 : 1_000),
   standardHeaders: 'draft-7',
@@ -189,10 +207,26 @@ export const siteContactPerEmailLimiter = rateLimit({
 });
 
 export const contactPerFarmLimiter = rateLimit({
+  ...magasinPartage('contactPerFarmLimiter'),
   windowMs: 60 * 60 * 1000,
   limit: env.isProd ? 20 : 1_000,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   keyGenerator: (req) => `farm:${String(req.params?.slug ?? '').toLowerCase()}`,
   message: errorBody('CONTACT_RATE_LIMITED', 'Ce producteur a reçu trop de messages, réessaie plus tard'),
+});
+
+/**
+ * Audit H-01 — import CSV de membres d'une coopérative : chaque ligne vise un
+ * compte, l'endpoint ne doit pas servir à sonder la base. Compteur PAR
+ * UTILISATEUR (monter après `authenticate`), indépendant de l'IP.
+ */
+export const importMembersLimiter = rateLimit({
+  ...magasinPartage('importMembersLimiter'),
+  windowMs: 60 * 60 * 1000,
+  limit: env.isProd ? 10 : 1_000,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => `coop-import:${cleUtilisateur(req)}`,
+  message: errorBody('IMPORT_RATE_LIMITED', 'Trop d\'imports de membres, réessaie dans une heure'),
 });

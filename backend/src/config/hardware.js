@@ -106,7 +106,7 @@ const sensorTypeSchema = z.object({
   decoder: z.string().nullable(),
   /** Intervalle d'envoi annoncé par le fabricant. */
   sendInterval: sourcedNumber('minutes'),
-  metrics: z.array(metricSchema).min(1),
+  metrics: z.array(metricSchema).min(1).max(50),
   /** Confiance écrite sur la mesure (CDC §4 : capteur = élevée). */
   confidence: z.enum(['low', 'medium', 'high']),
   /** Valeur de `SensorReading.source` écrite en base. */
@@ -181,9 +181,9 @@ const hardwareSchema = z.object({
     deviceClassSource: z.string().min(1),
   }),
 
-  gateways: z.array(gatewaySchema),
+  gateways: z.array(gatewaySchema).max(100),
 
-  sensorTypes: z.array(sensorTypeSchema).min(1),
+  sensorTypes: z.array(sensorTypeSchema).min(1).max(100),
 
   drones: z.object({
     model: z.string().nullable(),
@@ -197,13 +197,14 @@ const hardwareSchema = z.object({
         /** Bandes spectrales, en nm. `null` tant que le capteur n'est pas choisi. */
         bandsNm: z
           .array(z.object({ name: z.string().min(1), centerNm: z.number().nullable(), widthNm: z.number().nullable() }))
+          .max(50)
           .nullable(),
         /** Résolution spatiale au sol annoncée. */
         groundResolution: sourcedNumber('cm/pixel'),
       }),
-    ),
+    ).max(20),
     /** Formats d'image acceptés à l'upload. */
-    acceptedImageFormats: z.array(z.string().min(1)).min(1),
+    acceptedImageFormats: z.array(z.string().min(1)).min(1).max(20),
     /** Taille maximale d'un fichier téléversé. */
     maxUpload: sourcedNumber('Mo'),
     /** `source` écrite en base pour une mesure issue du drone. */
@@ -272,7 +273,7 @@ const hardwareSchema = z.object({
     /** Source principale d'humidité du sol : le radar traverse les nuages. */
     primaryMoistureSource: z.string().min(1),
     /** Index admis comme mesure d'humidité (un NDVI n'en est pas une). */
-    moistureIndexes: z.array(z.string().min(1)).min(1),
+    moistureIndexes: z.array(z.string().min(1)).min(1).max(20),
     /** Périodicité de rafraîchissement des scènes. */
     refreshInterval: sourcedNumber('heures'),
     /** Renvoie vers le schéma d'environnement pour le seuil de nuages. */
@@ -286,7 +287,7 @@ const hardwareSchema = z.object({
      * comme pour le SMS. C'est ce partage qui permet de passer du simulé au réel
      * sans réécrire le backend.
      */
-    providers: z.array(z.string().min(1)).min(1),
+    providers: z.array(z.string().min(1)).min(1).max(20),
     providerEnvVar: z.string().min(1),
     apiUrlEnvVar: z.string().min(1),
     apiKeyEnvVar: z.string().min(1),
@@ -327,11 +328,11 @@ const hardwareSchema = z.object({
    */
   sms: z.object({
     /** Fournisseurs derrière l'interface (`src/integrations/sms.js`). */
-    providers: z.array(z.string().min(1)).min(1),
+    providers: z.array(z.string().min(1)).min(1).max(20),
     /** Variable d'environnement portant le fournisseur actif. */
     providerEnvVar: z.string().min(1),
     /** Variables portant les secrets. Jamais de valeur ici. */
-    secretEnvVars: z.array(z.string().min(1)).min(1),
+    secretEnvVars: z.array(z.string().min(1)).min(1).max(20),
     /** Délai maximal d'attente d'une réponse de la passerelle. */
     requestTimeout: sourcedNumber('ms'),
     /** Nombre de tentatives avant abandon. */

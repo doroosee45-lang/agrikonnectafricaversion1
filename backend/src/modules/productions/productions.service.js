@@ -4,6 +4,7 @@
  * Chaque identifiant renvoie à la règle appliquée dans ce fichier ; la preuve
  * exécutable correspondante est référencée dans `tests/` (voir docs/TRACEABILITY.md).
  */
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma.js';
 import { ApiError } from '../../shared/errors/ApiError.js';
 import { resolveId } from '../../shared/ids.js';
@@ -336,40 +337,86 @@ export const stats = async (query, req) => {
       : {}),
   };
 
-  const rows = await prisma.production.findMany({
-    where,
-    select: {
-      cropId: true,
-      plotId: true,
-      harvestedAt: true,
-      quantity: true,
-      quantityKg: true,
-      unit: true,
-      crop: { select: { names: true, slug: true } },
-      plot: { select: { name: true } },
-    },
-  });
+  /*
+   * Audit M-12 — agrégation EN BASE. Avant : toutes les récoltes du tenant
+   * étaient chargées puis cumulées en mémoire (O(n) lignes transférées par
+   * appel). Désormais une ligne par (groupe, unité) : `groupBy` Prisma pour
+   * culture/parcelle, SQL `date_trunc` paramétré pour mois/année.
+   * Chaque ligne : { key, unit, records, quantity, quantityKg, convertible }.
+   */
+  let lignes;
+  if (groupBy === 'crop' || groupBy === 'plot') {
+    const champ = groupBy === 'crop' ? 'cropId' : 'plotId';
+    const [parUnite, convertibles] = await Promise.all([
+      prisma.production.groupBy({
+        by: [champ, 'unit'],
+        where,
+        _count: { _all: true },
+        _sum: { quantity: true, quantityKg: true },
+      }),
+      prisma.production.groupBy({
+        by: [champ],
+        where: { ...where, quantityKg: { not: null } },
+        _count: { _all: true },
+      }),
+    ]);
+    const nbConvertibles = new Map(convertibles.map((g) => [g[champ] ?? null, g._count._all]));
+    const dejaCompte = new Set();
+    lignes = parUnite.map((g) => {
+      const cle = g[champ] ?? null;
+      // Le nombre de récoltes convertibles est porté une seule fois par groupe.
+      const convertible = dejaCompte.has(cle) ? 0 : (nbConvertibles.get(cle) ?? 0);
+      dejaCompte.add(cle);
+      return {
+        key: cle,
+        unit: g.unit,
+        records: g._count._all,
+        quantity: g._sum.quantity ?? 0,
+        quantityKg: g._sum.quantityKg ?? 0,
+        convertible,
+      };
+    });
+  } else {
+    const format = groupBy === 'month' ? 'YYYY-MM' : 'YYYY';
+    const unite = groupBy === 'month' ? 'month' : 'year';
+    const conditions = [
+      Prisma.sql`organization_id = ${req.tenant.organizationId}`,
+      Prisma.sql`deleted_at IS NULL`,
+      ...(farmId ? [Prisma.sql`farm_id = ${farmId}`] : []),
+      ...(season ? [Prisma.sql`season = ${season}`] : []),
+      ...(from ? [Prisma.sql`harvested_at >= ${from}`] : []),
+      ...(to ? [Prisma.sql`harvested_at <= ${to}`] : []),
+    ];
+    const brut = await prisma.$queryRaw`
+      SELECT to_char(date_trunc(${unite}, harvested_at), ${format}) AS key,
+             unit,
+             COUNT(*)::int AS records,
+             COALESCE(SUM(quantity), 0)::float8 AS quantity,
+             COALESCE(SUM(quantity_kg), 0)::float8 AS "quantityKg",
+             COUNT(quantity_kg)::int AS convertible
+      FROM productions
+      WHERE ${Prisma.join(conditions, ' AND ')}
+      GROUP BY 1, 2`;
+    lignes = brut;
+  }
+
+  // Libellés : une requête par dimension, limitée aux clés présentes.
+  const libelles = new Map();
+  const cles = [...new Set(lignes.map((l) => l.key).filter(Boolean))];
+  if (groupBy === 'crop' && cles.length) {
+    const crops = await prisma.crop.findMany({ where: { id: { in: cles } }, select: { id: true, names: true, slug: true } });
+    for (const c of crops) libelles.set(c.id, c.names?.fr ?? c.slug ?? c.id);
+  } else if (groupBy === 'plot' && cles.length) {
+    const plots = await prisma.plot.findMany({ where: { id: { in: cles } }, select: { id: true, name: true } });
+    for (const p of plots) libelles.set(p.id, p.name);
+  }
 
   const buckets = new Map();
-
-  for (const row of rows) {
-    let key;
-    let label;
-
-    if (groupBy === 'crop') {
-      key = row.cropId;
-      label = row.crop?.names?.fr ?? row.crop?.slug ?? row.cropId;
-    } else if (groupBy === 'plot') {
-      key = row.plotId ?? 'unassigned';
-      label = row.plot?.name ?? 'Sans parcelle';
-    } else {
-      const date = new Date(row.harvestedAt);
-      key = groupBy === 'month'
-        ? `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`
-        : String(date.getUTCFullYear());
-      label = key;
-    }
-
+  for (const ligne of lignes) {
+    const key = groupBy === 'plot' ? (ligne.key ?? 'unassigned') : ligne.key;
+    const label = groupBy === 'plot' && ligne.key === null
+      ? 'Sans parcelle'
+      : (libelles.get(ligne.key) ?? key);
     const current = buckets.get(key) ?? {
       key,
       label,
@@ -378,13 +425,10 @@ export const stats = async (query, req) => {
       convertibleRecords: 0,
       units: {},
     };
-
-    current.records += 1;
-    current.units[row.unit] = (current.units[row.unit] ?? 0) + row.quantity;
-    if (row.quantityKg !== null) {
-      current.quantityKg = Math.round((current.quantityKg + row.quantityKg) * 1000) / 1000;
-      current.convertibleRecords += 1;
-    }
+    current.records += ligne.records;
+    current.units[ligne.unit] = (current.units[ligne.unit] ?? 0) + ligne.quantity;
+    current.quantityKg = Math.round((current.quantityKg + ligne.quantityKg) * 1000) / 1000;
+    current.convertibleRecords += ligne.convertible;
     buckets.set(key, current);
   }
 
@@ -396,11 +440,11 @@ export const stats = async (query, req) => {
     groupBy,
     filters: { farmId: farmId ?? null, season: season ?? null, from: from ?? null, to: to ?? null },
     totals: {
-      records: rows.length,
+      records: series.reduce((acc, s) => acc + s.records, 0),
       quantityKg: Math.round(totalKg * 1000) / 1000,
       // Explicitement exposé : les unités non convertibles ne sont pas
       // additionnées dans quantityKg (P3 — pas de total trompeur).
-      recordsWithoutKg: rows.length - rows.filter((r) => r.quantityKg !== null).length,
+      recordsWithoutKg: series.reduce((acc, s) => acc + s.records - s.convertibleRecords, 0),
     },
     series,
     source: 'declared',

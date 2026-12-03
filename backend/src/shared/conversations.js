@@ -37,6 +37,8 @@ export const ensureBusinessConversationDetaille = async ({
   participantOrgIds,
   firstMessage = null,
   actorUserId = null,
+  /** Audit M-01 : écriture complémentaire (audit) exécutée DANS la transaction, à la création seulement. */
+  surCreation = null,
 }) => {
   const participants = [...new Set(participantOrgIds.filter(Boolean))];
   if (participants.length < 2) return { conversation: null, created: false };
@@ -75,6 +77,8 @@ export const ensureBusinessConversationDetaille = async ({
         },
       });
     }
+
+    if (surCreation) await surCreation(conversation, tx);
 
     return { conversation, created: true };
   });

@@ -22,32 +22,7 @@ import { review as reviewVerification } from '../verification/verification.servi
  * `proprietaire` renvoie l'utilisateur à prévenir (RG-M4-2).
  */
 const ROUTES = {
-  listing: {
-    resource: 'listings',
-    model: () => prisma.listing,
-    libelle: (item) => item.title ?? item.id,
-    base: { deletedAt: null },
-    proprietaire: (item) => item.createdBy ?? null,
-    appliquer: (id, decision, reason, req) => {
-      const status = decision === 'approve' ? 'PUBLISHED' : decision === 'reject' ? 'HIDDEN' : 'ARCHIVED';
-      return Promise.reject(Object.assign(new Error("V2 désactivé"), { status: 404 }));
-    },
-  },
-  review: {
-    resource: 'reviews',
-    model: () => prisma.review,
-    libelle: (item) => `Avis ${String(item.rating ?? '')}`.trim(),
-    base: {},
-    proprietaire: async (item) => {
-      const org = await prisma.organization.findUnique({
-        where: { id: item.authorOrgId },
-        select: { createdBy: true },
-      });
-      return org?.createdBy ?? null;
-    },
-    appliquer: (id, decision, reason, req) =>
-      Promise.reject(Object.assign(new Error("V2 désactivé"), { status: 404 })),
-  },
+  // listing / review (Marketplace V2) : retirés de la modération V1 (audit F-08).
   verification: {
     resource: 'verifications',
     model: () => prisma.verification,

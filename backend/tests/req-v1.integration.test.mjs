@@ -507,8 +507,10 @@ test('COOP-03 : l’import CSV de membres dispose d’un essai à blanc', async 
     store({
       cooperative: [{ id: 'coop_1', organizationId: ORG, deletedAt: null }],
       cooperativeMember: [],
-      profile: [{ id: 'u1', email: 'a@test.cd' }, { id: 'u2', email: 'b@test.cd' }],
+      profile: [{ id: 'u1', email: 'a@test.cd', deletedAt: null }, { id: 'u2', email: 'b@test.cd', deletedAt: null }],
       membership: [],
+      // H-01 : import réservé aux coopératives vérifiées.
+      verification: [{ id: 'ver_coop_1', organizationId: ORG, level: 'ORGANIZATION_VERIFIED', status: 'APPROVED' }],
     }),
   );
   try {

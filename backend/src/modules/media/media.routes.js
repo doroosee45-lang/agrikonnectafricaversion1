@@ -17,7 +17,7 @@ router.use(authenticate, resolveTenant);
  * alternative, acheteurs, fournisseurs, transporteurs, agronomes et
  * modérateurs — autorisés à écrire — recevaient un 403 dès qu'ils joignaient
  * un fichier. Le fichier reste rangé sous l'organisation ACTIVE et tout
- * rattachement (exploitation, parcelle, annonce) passe par `assertOwnership`.
+ * rattachement (exploitation, parcelle) passe par `assertOwnership`.
  */
 router.post(
   '/upload-url',
@@ -31,7 +31,7 @@ router.post(
   validate(schema.mediaIdParam, 'params'),
   asyncHandler(controller.confirm),
 );
-router.get('/', asyncHandler(controller.list));
+router.get('/', validate(schema.listMediaSchema, 'query'), asyncHandler(controller.list));
 router.delete(
   '/:id',
   authorize('media.delete'),

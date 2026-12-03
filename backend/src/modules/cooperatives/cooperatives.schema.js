@@ -6,6 +6,7 @@ export const addMemberSchema = z.object({
   identifier: z.string().trim().min(3, 'Email ou téléphone du membre requis').max(120),
   consentScopes: z
     .array(z.enum(['profile', 'plots', 'productions', 'soil']))
+    .max(4)
     .default(['profile']),
   joinedAt: z.coerce.date().optional(),
 });
@@ -13,7 +14,7 @@ export const addMemberSchema = z.object({
 export const updateMemberSchema = z
   .object({
     status: z.enum(['INVITED', 'ACTIVE', 'REMOVED']).optional(),
-    consentScopes: z.array(z.enum(['profile', 'plots', 'productions', 'soil'])).optional(),
+    consentScopes: z.array(z.enum(['profile', 'plots', 'productions', 'soil'])).max(4).optional(),
   })
   .strict();
 
@@ -27,9 +28,28 @@ export const listMembersSchema = paginationSchema.extend({
   search: z.string().trim().max(80).optional(),
 });
 
-/** COOP-03 — import CSV : le fichier est envoyé en texte brut (max 2 Mo) */
+/**
+ * COOP-01 — mise à jour de la coopérative de l'organisation active (audit
+ * pré-production M-03 : la route n'avait AUCUN schéma ; 900 Ko de description
+ * passaient et `foundedYear` n'était rejeté que par Prisma).
+ */
+export const updateCooperativeSchema = z
+  .object({
+    legalStatus: z.string().trim().min(2).max(120).nullable().optional(),
+    foundedYear: z.coerce.number().int().min(1800).max(new Date().getFullYear()).nullable().optional(),
+    description: z.string().trim().max(3000).nullable().optional(),
+    province: z.string().trim().min(2).max(120).nullable().optional(),
+    territory: z.string().trim().min(2).max(120).nullable().optional(),
+  })
+  .strict()
+  .refine((valeurs) => Object.keys(valeurs).length > 0, 'Au moins un champ à modifier');
+
+/**
+ * COOP-03 — import CSV en texte brut. H-01 : au plus 500 lignes (contrôlé par
+ * le service) ; 500 lignes d'identifiants tiennent largement dans 100 000 caractères.
+ */
 export const importMembersSchema = z.object({
-  csv: z.string().min(5, 'Contenu CSV requis').max(2_000_000),
+  csv: z.string().min(5, 'Contenu CSV requis').max(100_000),
   /** Colonnes attendues : email | phone | firstName | lastName | consentScopes */
   dryRun: z.coerce.boolean().default(false),
 });

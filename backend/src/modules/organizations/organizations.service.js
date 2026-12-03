@@ -104,16 +104,17 @@ export const create = async (payload, req) => {
       });
     }
 
-    return { organization, membership, cooperative };
-  });
+    await audit({
+      actorId: req.user.id,
+      action: 'organization.create',
+      resource: 'organizations',
+      resourceId: organization.id,
+      req,
+      newValue: { type: organizationType, name: payload.name },
+      db: tx,
+    });
 
-  await audit({
-    actorId: req.user.id,
-    action: 'organization.create',
-    resource: 'organizations',
-    resourceId: result.organization.id,
-    req,
-    newValue: { type: organizationType, name: payload.name },
+    return { organization, membership, cooperative };
   });
 
   return {
@@ -173,22 +174,23 @@ export const update = async (id, payload, req) => {
           })
         : null;
 
-    return { org, cooperative };
-  });
+    await audit({
+      actorId: req.user.id,
+      action: 'organization.update',
+      resource: 'organizations',
+      resourceId: id,
+      req,
+      oldValue: {
+        name: organization.name,
+        countryCode: organization.countryCode,
+        province: organization.province,
+        currency: organization.currency,
+      },
+      newValue: payload,
+      db: tx,
+    });
 
-  await audit({
-    actorId: req.user.id,
-    action: 'organization.update',
-    resource: 'organizations',
-    resourceId: id,
-    req,
-    oldValue: {
-      name: organization.name,
-      countryCode: organization.countryCode,
-      province: organization.province,
-      currency: organization.currency,
-    },
-    newValue: payload,
+    return { org, cooperative };
   });
 
   return shape({ ...updated.org, cooperative: updated.cooperative }, req.tenant.roles);

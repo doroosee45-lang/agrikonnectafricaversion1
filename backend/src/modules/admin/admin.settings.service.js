@@ -163,8 +163,8 @@ const exigerPermission = (req) => {
   }
 };
 
-const recordRevision = async (key, avant, apres, req) => {
-  await prisma.settingRevision.create({
+const recordRevision = async (key, avant, apres, req, db = prisma) => {
+  await db.settingRevision.create({
     data: {
       key,
       previousValue: estSecret(key) ? { masked: true } : (avant ?? null),
@@ -230,18 +230,22 @@ const ecrireCle = async (key, valeur, req) => {
   const stocke = estSecret(key) ? chiffrer(valide.data) : valide.data;
   const apres = formes(key, stocke);
 
-  await prisma.setting.upsert({
-    where: { key },
-    create: { key, value: stocke, updatedBy: req?.user?.id ?? null },
-    update: { value: stocke, updatedBy: req?.user?.id ?? null },
-  });
-  await recordRevision(key, avant, apres, req);
-  await auditAs(req, {
-    action: 'admin.setting.update',
-    resource: 'settings',
-    resourceId: key,
-    oldValue: { [key]: avant },
-    newValue: { [key]: apres },
+  // Audit M-01 : valeur, révision et audit écrits ensemble, ou pas du tout.
+  await prisma.$transaction(async (tx) => {
+    await tx.setting.upsert({
+      where: { key },
+      create: { key, value: stocke, updatedBy: req?.user?.id ?? null },
+      update: { value: stocke, updatedBy: req?.user?.id ?? null },
+    });
+    await recordRevision(key, avant, apres, req, tx);
+    await auditAs(req, {
+      action: 'admin.setting.update',
+      resource: 'settings',
+      resourceId: key,
+      oldValue: { [key]: avant },
+      newValue: { [key]: apres },
+      db: tx,
+    });
   });
   await invalidateSettingsCache();
 };
@@ -280,14 +284,19 @@ export const resetSetting = async (key, req) => {
   const existant = await prisma.setting.findUnique({ where: { key } });
   const avant = existant ? formes(key, existant.value) : entry.default;
 
-  await prisma.setting.delete({ where: { key } }).catch(() => undefined);
-  await recordRevision(key, avant, entry.default, req);
-  await auditAs(req, {
-    action: 'admin.setting.reset',
-    resource: 'settings',
-    resourceId: key,
-    oldValue: { [key]: avant },
-    newValue: { [key]: entry.default },
+  // Audit M-01 : `deleteMany` (aucune erreur si la clé n'était pas surchargée),
+  // révision et audit dans la même transaction.
+  await prisma.$transaction(async (tx) => {
+    await tx.setting.deleteMany({ where: { key } });
+    await recordRevision(key, avant, entry.default, req, tx);
+    await auditAs(req, {
+      action: 'admin.setting.reset',
+      resource: 'settings',
+      resourceId: key,
+      oldValue: { [key]: avant },
+      newValue: { [key]: entry.default },
+      db: tx,
+    });
   });
   await invalidateSettingsCache();
   return { key, value: entry.default };
@@ -323,35 +332,40 @@ export const updateZoneFlags = async (payload, req) => {
     throw ApiError.forbidden('Les feature flags sont réservés aux SUPER_ADMIN');
   }
   const items = payload?.items ?? [];
-  const ecrits = [];
-  for (const item of items) {
-    const { key, scope, scopeValue, enabled, reason } = item;
-    const ligne = await prisma.zoneFeatureFlag.findFirst({ where: { key, scope, scopeValue } });
-    const ecrite = ligne
-      ? await prisma.zoneFeatureFlag.update({
-          where: { id: ligne.id },
-          data: { enabled, reason: reason ?? ligne.reason ?? null, updatedBy: req?.user?.id ?? null },
-        })
-      : await prisma.zoneFeatureFlag.create({
-          data: {
-            id: randomUUID(),
-            key,
-            scope,
-            scopeValue,
-            enabled,
-            reason: reason ?? null,
-            updatedBy: req?.user?.id ?? null,
-          },
-        });
-    await auditAs(req, {
-      action: 'admin.flag.update',
-      resource: 'zone_feature_flags',
-      resourceId: ecrite.id,
-      oldValue: ligne ? flagView(ligne) : null,
-      newValue: flagView(ecrite),
-    });
-    ecrits.push(flagView(ecrite));
-  }
+  // Audit M-01 : le lot est atomique (drapeaux et audits), ≤ 50 éléments.
+  const ecrits = await prisma.$transaction(async (tx) => {
+    const ecrits = [];
+    for (const item of items) {
+      const { key, scope, scopeValue, enabled, reason } = item;
+      const ligne = await tx.zoneFeatureFlag.findFirst({ where: { key, scope, scopeValue } });
+      const ecrite = ligne
+        ? await tx.zoneFeatureFlag.update({
+            where: { id: ligne.id },
+            data: { enabled, reason: reason ?? ligne.reason ?? null, updatedBy: req?.user?.id ?? null },
+          })
+        : await tx.zoneFeatureFlag.create({
+            data: {
+              id: randomUUID(),
+              key,
+              scope,
+              scopeValue,
+              enabled,
+              reason: reason ?? null,
+              updatedBy: req?.user?.id ?? null,
+            },
+          });
+      await auditAs(req, {
+        action: 'admin.flag.update',
+        resource: 'zone_feature_flags',
+        resourceId: ecrite.id,
+        oldValue: ligne ? flagView(ligne) : null,
+        newValue: flagView(ecrite),
+        db: tx,
+      });
+      ecrits.push(flagView(ecrite));
+    }
+    return ecrits;
+  });
   await invalidateSettingsCache();
   return { items: ecrits, total: ecrits.length };
 };

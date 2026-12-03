@@ -77,6 +77,8 @@ export const TESTS_UNITAIRES_V1 = [
   'tests/twilioErrors.test.mjs',
   'tests/twilioFallback.test.mjs',
   'tests/twilioSms.test.mjs',
+  // Remédiation pré-production (audit docs/AUDIT_PREPROD_BACKEND_DB_V1.md)
+  'tests/remediationPreprodV1.test.mjs',
 ];
 
 export const TESTS_E2E_V1 = [
@@ -84,6 +86,8 @@ export const TESTS_E2E_V1 = [
   'tests/e2eCorrectionsAuditV1.test.mjs',
   // Contact direct AgriKonnect Africa (page publique /contact, sans compte).
   'tests/e2e/contactDirectV1.e2e.test.mjs',
+  // Remédiation pré-production : H-01, H-02, M-03 à M-08, M-11, F-05.
+  'tests/e2e/remediationPreprodV1.e2e.test.mjs',
 ];
 
 /** Base volontairement injoignable : port 1, jamais ouvert. */

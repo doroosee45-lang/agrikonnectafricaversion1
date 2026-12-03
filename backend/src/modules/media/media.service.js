@@ -35,7 +35,7 @@ export const bucketDuMedia = (storageKey) =>
   String(storageKey ?? '').split('/')[1] === 'documents' ? env.SUPABASE_BUCKET_PRIVATE : env.SUPABASE_BUCKET_MEDIA;
 
 export const createUploadUrl = async (payload, req) => {
-  const { filename, mimeType, sizeBytes, kind, farmId, plotId, listingId, caption } = payload;
+  const { filename, mimeType, sizeBytes, kind, farmId, plotId, caption } = payload;
 
   const isDocument = kind === 'DOCUMENT';
   const bucket = isDocument ? env.SUPABASE_BUCKET_PRIVATE : env.SUPABASE_BUCKET_MEDIA;
@@ -49,11 +49,7 @@ export const createUploadUrl = async (payload, req) => {
     const plot = await prisma.plot.findUnique({ where: { id: plotId } });
     assertOwnership(plot, req.tenant.organizationId, 'Parcelle');
   }
-  if (listingId) {
-    // V2 — une photo d'annonce n'est déposable que par le vendeur propriétaire
-    const listing = await prisma.listing.findUnique({ where: { id: listingId } });
-    assertOwnership(listing, req.tenant.organizationId, 'Annonce');
-  }
+  // Photos d'annonce (Marketplace) : périmètre V2, rattachement retiré en V1 (audit F-08).
 
   const extension = ALLOWED_MIME[mimeType];
   // Forme unique des clés (A3) : `shared/storageKeys.js`.
@@ -65,7 +61,6 @@ export const createUploadUrl = async (payload, req) => {
       organizationId: req.tenant.organizationId,
       farmId: farmId ?? null,
       plotId: plotId ?? null,
-      listingId: listingId ?? null,
       kind: kindEnBase(kind),
       storageKey: key,
       mimeType,
@@ -150,8 +145,9 @@ export const confirm = async (id, req) => {
   });
 };
 
+/** F-05 — requête validée par `listMediaSchema`, page bornée à 100 éléments. */
 export const list = async (query, req) => {
-  const { farmId, plotId, listingId } = query;
+  const { farmId, plotId, kind, page = 1, limit = 100 } = query;
 
   return prisma.media.findMany({
     where: {
@@ -159,9 +155,11 @@ export const list = async (query, req) => {
       deletedAt: null,
       ...(farmId ? { farmId } : {}),
       ...(plotId ? { plotId } : {}),
-      ...(listingId ? { listingId } : {}),
+      ...(kind ? { kind } : {}),
     },
-    orderBy: { position: 'asc' },
+    orderBy: [{ position: 'asc' }, { createdAt: 'desc' }],
+    skip: (page - 1) * limit,
+    take: Math.min(limit, 100),
   });
 };
 

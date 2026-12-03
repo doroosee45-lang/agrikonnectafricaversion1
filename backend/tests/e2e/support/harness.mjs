@@ -236,6 +236,22 @@ export const startHarness = async ({ fresh = true } = {}) => {
   const { createApp } = await import('../../../src/app.js');
   const { prisma } = await import('../../../src/config/prisma.js');
 
+  /*
+   * Garde-fou : `config/env.js` est figé au PREMIER import. Si un fichier de
+   * test importe un module de `src/` avant `startHarness()`, l'application
+   * tourne avec `backend/.env` — c'est-à-dire la base et l'Auth Supabase
+   * RÉELLES — au lieu de l'instance embarquée. On refuse alors de démarrer.
+   */
+  const { env: envCharge } = await import('../../../src/config/env.js');
+  if (envCharge.DATABASE_URL !== databaseUrl || envCharge.SUPABASE_URL !== gotrue.url) {
+    await gotrue.close();
+    await sink.close();
+    throw new Error(
+      'Harnais e2e : la configuration a été chargée avant startHarness() (import de src/ en tête de fichier) '
+      + 'et pointe hors de l’instance embarquée. Importer les modules de src/ APRÈS startHarness().',
+    );
+  }
+
   const app = createApp();
   const server = await new Promise((resolve) => {
     const instance = app.listen(0, '127.0.0.1', () => resolve(instance));

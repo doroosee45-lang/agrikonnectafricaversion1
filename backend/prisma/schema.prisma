@@ -6,7 +6,9 @@
 // =============================================================
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  // Audit M-09 : relations chargées en une requête (LATERAL JOIN) au lieu d'une requête par relation.
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {
@@ -455,6 +457,7 @@ model Farm {
   @@index([latitude, longitude])
   @@index([isPublic, deletedAt])
   @@index([organizationId])
+  @@index([organizationId, deletedAt, createdAt])
   @@map("farms")
 }
 
@@ -480,7 +483,7 @@ model Plot {
   countryCode    String?      @map("country_code") @db.Char(2)
   province       String?
   name           String
-  soilType       String?  @map("soil_type")
+  soilType       String?      @map("soil_type")
   description    String?
   areaHa         Float?       @map("area_ha")
   geometryType   GeometryType @default(POINT) @map("geometry_type")
@@ -521,6 +524,7 @@ model Plot {
   @@index([farmId, deletedAt])
   @@index([latitude, longitude])
   @@index([countryCode, province])
+  @@index([organizationId, deletedAt, createdAt])
   @@map("plots")
 }
 
@@ -572,7 +576,7 @@ model Production {
   unit           String
   quantityKg     Float?    @map("quantity_kg")
   quality        String?
-  lossesQuantity Float?   @map("losses_quantity")
+  lossesQuantity Float?    @map("losses_quantity")
   observations   String?
   destination    String?
   source         Source    @default(declared)
@@ -590,6 +594,8 @@ model Production {
   @@index([organizationId, cropId, harvestedAt])
   @@index([plotId, harvestedAt])
   @@index([countryCode, harvestedAt])
+  @@index([farmId])
+  @@index([organizationId, deletedAt, createdAt])
   @@map("productions")
 }
 
@@ -668,6 +674,7 @@ model Media {
   @@index([farmId, position])
   @@index([plotId, position])
   @@index([listingId, position])
+  @@index([organizationId, deletedAt])
   @@map("media")
 }
 
@@ -816,6 +823,7 @@ model OtpCode {
   createdAt  DateTime   @default(now()) @map("created_at")
 
   @@index([identifier, purpose, createdAt])
+  @@index([userId])
   @@map("otp_codes")
 }
 
@@ -832,6 +840,7 @@ model Token {
 
   @@index([tokenHash])
   @@index([identifier, purpose])
+  @@index([userId])
   @@map("tokens")
 }
 
@@ -858,6 +867,7 @@ model SoilAssessment {
   parameters   SoilParameter[]
 
   @@index([plotId, assessedAt])
+  @@index([organizationId, deletedAt])
   @@map("soil_assessments")
 }
 
@@ -3546,4 +3556,15 @@ model AcademicAffiliation {
   @@index([userId, status])
   @@index([unitId])
   @@map("academic_affiliations")
+}
+
+/// Audit M-11 — compteurs de limitation de débit partagés entre instances
+/// (écrits en SQL brut par src/middleware/rateLimitStore.js).
+model RateLimitHit {
+  key     String   @id
+  hits    Int      @default(0)
+  resetAt DateTime @map("reset_at") @db.Timestamptz(3)
+
+  @@index([resetAt])
+  @@map("rate_limit_hits")
 }

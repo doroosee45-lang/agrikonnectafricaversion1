@@ -18,13 +18,15 @@ const isLocalOrigin = (origin) => {
 /**
  * Origine autorisée ?
  *
- * - Production : uniquement la liste `CORS_ORIGIN` (ou `*`).
+ * - Production : uniquement la liste `CORS_ORIGIN` ; `*` y est refusé au
+ *   démarrage (audit F-01) et ignoré ici par défense en profondeur.
  * - Développement : en plus, toute origine locale, QUEL QUE SOIT LE PORT.
  *   Vite passe à 5174, 5175… quand 5173 est occupé ; Expo web à 8082… : le
  *   site local doit continuer à joindre l'API sans retoucher `.env`.
  */
 export const isOriginAllowed = (origin) => {
   if (!origin) return true; // Postman, server-to-server
-  if (env.corsOrigins.includes('*') || env.corsOrigins.includes(origin)) return true;
+  if (env.corsOrigins.includes(origin)) return true;
+  if (env.corsOrigins.includes('*') && !env.isProd) return true;
   return env.isDev && isLocalOrigin(origin);
 };

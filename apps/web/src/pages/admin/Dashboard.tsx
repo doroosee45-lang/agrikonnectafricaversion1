@@ -260,17 +260,6 @@ export default function AdminDashboard() {
                   href: '/admin/farms',
                 },
                 {
-                  id: 'market',
-                  label: t('ui.annoncesCommandes'),
-                  value: formatNumber(num('listingsPublished'), locale),
-                  subtitle: t('ui.commandeSSurLaPeriode', { value: formatNumber(num('ordersInPeriod'), locale) }),
-                  badgeText: t('ui.litigeS', { value: formatNumber(num('disputesOpen'), locale) }),
-                  badgeSubtext: t('ui.kpiSubOpenMascPlural'),
-                  tone: num('disputesOpen') > 0 ? 'amber' : 'green',
-                  icon: 'truck',
-                  // Pas de lien : annonces et commandes sont V2 (aucune page ni API en V1).
-                },
-                {
                   id: 'quality',
                   label: t('ui.verificationsAlertes'),
                   value: formatNumber(num('pendingVerifications'), locale),
@@ -363,7 +352,6 @@ export default function AdminDashboard() {
                   { label: t('ui.individuelles'), value: num('organizationsIndividual'), tone: 'green' },
                   { label: t('ui.cooperatives'), value: num('organizationsCooperative'), tone: 'blue' },
                   { label: t('ui.entreprises'), value: num('organizationsCompany'), tone: 'amber' },
-                  { label: t('ui.litigesOuverts'), value: num('disputesOpen'), tone: 'red' },
                 ]}
               />
             </div>

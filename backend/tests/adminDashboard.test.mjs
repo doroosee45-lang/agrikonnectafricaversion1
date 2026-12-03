@@ -22,7 +22,6 @@ const COMPTEURS = {
   organizationsIndividual: 80, organizationsCooperative: 10, organizationsCompany: 30,
   farmers: 60, cooperatives: 9, farms: 45, plots: 90, productions: 200, soilAssessments: 33,
   pendingVerifications: 4, openReports: 2,
-  listingsPublished: 18, ordersInPeriod: 6, disputesOpen: 1,
   signups: [{ month: '2026-09', count: 4 }, { month: '2026-10', count: 3 }],
 };
 
@@ -39,9 +38,10 @@ test('buildDashboard : réponse complète, filtres échos, date de calcul ISO', 
   assert.equal(kpis.usersMfa, 3);
   assert.equal(kpis.usersNewInPeriod, 7);
   assert.equal(kpis.organizationsCooperative, 10);
-  assert.equal(kpis.listingsPublished, 18);
-  assert.equal(kpis.ordersInPeriod, 6);
-  assert.equal(kpis.disputesOpen, 1);
+  // H-02 — aucune lecture Marketplace (V2) dans le tableau de bord V1.
+  for (const cle of ['listingsPublished', 'ordersInPeriod', 'disputesOpen']) {
+    assert.equal(Object.hasOwn(kpis, cle), false, `${cle} absent en V1`);
+  }
   assert.equal(kpis.pendingVerifications, 4);
   assert.deepEqual(kpis.series.signups, COMPTEURS.signups);
   assert.deepEqual(kpis.filters, filtres);
@@ -62,9 +62,9 @@ test('dashboardCsv : en-tête, sections et échappement des guillemets', () => {
 
   assert.equal(lignes[0], 'section,label,value');
   assert.ok(csv.includes('"COMPTES","Comptes crees","120"'));
-  assert.ok(csv.includes('"MARCHE","Litiges ouverts","1"'));
+  assert.equal(csv.includes('"MARCHE"'), false, 'aucune ligne Marketplace (V2)');
   assert.ok(csv.includes('"SERIE","Inscriptions 2026-09","4"'));
-  assert.equal(lignes.length, 20 + COMPTEURS.signups.length); // 19 lignes + en-tête + 2 points
+  assert.equal(lignes.length, 17 + COMPTEURS.signups.length); // 16 lignes + en-tête + points de série
 });
 
 test('dashboardCsv : un libellé contenant un guillemet est échappé', () => {

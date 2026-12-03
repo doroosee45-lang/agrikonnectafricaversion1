@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { httpsUrl } from '../../shared/httpsUrl.js';
 
 const phone = z.string().regex(/^\+\d{8,15}$/, 'Format international attendu (ex. +243…)');
 
@@ -17,7 +18,7 @@ export const professionalProfileSchema = z
     services: stringList(120, 30).optional(),
     interventionZones: stringList(120, 30).optional(),
     certifications: stringList(160, 30).optional(),
-    portfolioUrl: z.string().url().optional().or(z.literal('')),
+    portfolioUrl: httpsUrl().optional().or(z.literal('')),
     available: z.boolean().optional(),
     publicProfile: z.boolean().optional(),
     publicFields: z
@@ -44,7 +45,7 @@ export const updateMeSchema = z
     lastName: z.string().trim().min(2).max(60).optional(),
     whatsapp: phone.nullable().optional(),
     locale: z.enum(['fr', 'en']).optional(),
-    avatarUrl: z.string().url().nullable().optional(),
+    avatarUrl: httpsUrl().nullable().optional(),
     professionalProfile: professionalProfileSchema.optional(),
     accountPreferences: accountPreferencesSchema.optional(),
     countryCode: z.string().trim().length(2).toUpperCase().optional(),

@@ -76,7 +76,7 @@ services:
         sync: false
       - key: LOG_LEVEL
         value: info
-      # Origine du site web ci-dessous ; à corriger si Render attribue une autre adresse.
+      # Origine du site web ci-dessous ; à corriger si Render attribue une autre adresse. « * » refusé en production.
       - key: CORS_ORIGIN
         value: https://agrikonnectweb.onrender.com
       - key: PUBLIC_WEB_URL
@@ -96,11 +96,11 @@ services:
       # Clé service : côté serveur uniquement (Auth admin, URL signées).
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
-      # Chiffrement des secrets TOTP (obligatoire en production). Doit être la clé
+      # Chiffrement des secrets TOTP (obligatoire en production, 32 caractères minimum). Doit être la clé
       # avec laquelle les secrets MFA existants ont été chiffrés, sinon ils deviennent illisibles.
       - key: MFA_ENCRYPTION_KEY
         sync: false
-      # Chiffrement des réglages sensibles ; vide = repli sur SUPABASE_SERVICE_ROLE_KEY.
+      # Chiffrement des réglages sensibles : obligatoire en production, 32 caractères minimum.
       - key: SETTINGS_SECRET_KEY
         sync: false
       # Supervision des erreurs (Sentry) — facultatif : vide = désactivé.

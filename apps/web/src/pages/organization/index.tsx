@@ -61,16 +61,10 @@ export default function OrganizationHome() {
     retry: false,
   });
 
-  const groupOffersQuery = useQuery({
-    queryKey: ['organization', 'horizon', 'group-offers', coopId],
-    queryFn: () => cooperativeApi.groupOffers(coopId).then((r) => r.data ?? []),
-    enabled: isAuthenticated && Boolean(coopId),
-    retry: false,
-  });
-
   const orgs = organizations.data ?? [];
   const members = membersQuery.data ?? [];
-  const groupOffers = groupOffersQuery.data ?? [];
+  // Offres groupées : périmètre V2, routes démontées en V1 (audit H-02) — aucun appel réseau.
+  const groupOffers: Array<Record<string, unknown>> = [];
   const ov = overview.data;
 
   const totalMembers = ov?.members.total ?? members.length;

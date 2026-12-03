@@ -38,8 +38,8 @@ import { SPACING } from '@/theme/space';
  * indicateurs (membres et consentements, surface sous consentement, volumes
  * consolidés, structures), plus les blocs Web qui manquaient : choix de
  * l'organisation active (comptes multi-organisations), adhésions par mois,
- * consolidation coopérative et offres groupées (GET /cooperatives/:id/group-offers,
- * route V1 ; lecture seule, comme le Web qui n'a pas de page de détail).
+ * consolidation coopérative. Offres groupées : périmètre V2, routes démontées
+ * en V1 (audit H-02) — aucun appel, comme le Web.
  * Les données restent en cache : consultables hors ligne.
  */
 export default function OrganizationIndex() {
@@ -84,14 +84,8 @@ export default function OrganizationIndex() {
     retry: false,
   });
 
-  // Offres groupées de la coopérative (route V1, lecture seule) — même appel que le Web.
-  const offresQuery = useQuery({
-    queryKey: ['organization', 'horizon', 'group-offers', coopId],
-    queryFn: () => cooperativeApi.groupOffers(coopId).then((r) => r.data ?? []),
-    enabled: isAuthenticated && Boolean(coopId),
-    retry: false,
-  });
-  const offres = offresQuery.data ?? [];
+  // Offres groupées : périmètre V2, routes démontées en V1 (audit H-02) — aucun appel réseau, comme le Web.
+  const offres: Array<Record<string, unknown>> = [];
 
   const items = query.data ?? [];
   const coops = items.filter((o) => o.type === 'COOPERATIVE');

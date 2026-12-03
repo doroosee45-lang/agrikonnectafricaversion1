@@ -51,6 +51,8 @@ test('URL web publique — le démarrage en production s’arrête vraiment sur 
     SUPABASE_ANON_KEY: 'valeur-factice-de-test',
     // D13-F2 (2026-12-02) : clé de chiffrement des paramètres requise en production.
     SETTINGS_SECRET_KEY: 'cle-factice-de-test-pour-le-demarrage',
+    // Audit F-03 (2026-12-03) : clé MFA requise en production, 32 caractères minimum.
+    MFA_ENCRYPTION_KEY: 'cle-mfa-factice-de-test-pour-le-demarrage',
   };
   const script = "import('./src/config/env.js').then(() => { console.log('DEMARRE'); process.exit(0); });";
   await assert.rejects(

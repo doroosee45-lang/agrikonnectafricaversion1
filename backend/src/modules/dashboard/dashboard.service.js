@@ -10,22 +10,22 @@ import { prisma } from '../../config/prisma.js';
 export const producerDashboard = async (req) => {
   const organizationId = req.tenant.organizationId;
 
-  const [farms, plots, activeCrops, productionAgg, profile] = await Promise.all([
+  const plotWhere = { organizationId, deletedAt: null };
+  // Audit M-12 — parcelles agrégées EN BASE (plus de chargement de toutes les
+  // parcelles et de leurs compteurs d'analyses pour calculer 5 nombres).
+  const [farms, farmAgg, plotAgg, activePlots, analyzedPlots, soilAssessments, activeCrops, productionAgg, profile] = await Promise.all([
+    // Liste bornée (50 plus récentes) ; nombre et vues totales agrégés en base.
     prisma.farm.findMany({
       where: { organizationId, deletedAt: null },
-      select: { id: true, name: true, slug: true, totalAreaHa: true, isPublic: true, viewCount: true },
+      select: { id: true, name: true, slug: true, isPublic: true },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
     }),
-    prisma.plot.findMany({
-      where: { organizationId, deletedAt: null },
-      select: {
-        id: true,
-        name: true,
-        areaHa: true,
-        status: true,
-        currentCropId: true,
-        _count: { select: { soilAssessments: { where: { deletedAt: null } } } },
-      },
-    }),
+    prisma.farm.aggregate({ where: { organizationId, deletedAt: null }, _sum: { viewCount: true }, _count: { _all: true } }),
+    prisma.plot.aggregate({ where: plotWhere, _sum: { areaHa: true }, _count: { _all: true } }),
+    prisma.plot.count({ where: { ...plotWhere, status: 'ACTIVE' } }),
+    prisma.plot.count({ where: { ...plotWhere, soilAssessments: { some: { deletedAt: null } } } }),
+    prisma.soilAssessment.count({ where: { organizationId, deletedAt: null, plot: { deletedAt: null } } }),
     prisma.plot.findMany({
       where: { organizationId, deletedAt: null, currentCropId: { not: null } },
       select: { currentCropId: true },
@@ -62,18 +62,16 @@ export const producerDashboard = async (req) => {
     { key: 'phone_verified', label: 'Téléphone vérifié', done: Boolean(profile?.phoneVerifiedAt) },
     { key: 'email_verified', label: 'Email vérifié', done: Boolean(profile?.emailVerifiedAt) },
     { key: 'avatar', label: 'Photo de profil', done: Boolean(profile?.avatarUrl) },
-    { key: 'farm', label: 'Exploitation créée', done: farms.length > 0 },
-    { key: 'plot', label: 'Parcelle localisée', done: plots.length > 0 },
+    { key: 'farm', label: 'Exploitation créée', done: farmCount > 0 },
+    { key: 'plot', label: 'Parcelle localisée', done: plotCount > 0 },
     { key: 'production', label: 'Production déclarée', done: productionAgg._count._all > 0 },
   ];
 
-  const totalAreaHa =
-    Math.round(plots.reduce((acc, p) => acc + (p.areaHa ?? 0), 0) * 100) / 100;
-  const activePlots = plots.filter((plot) => plot.status === 'ACTIVE').length;
-  const analyzedPlots = plots.filter((plot) => plot._count.soilAssessments > 0).length;
-  const soilAssessments = plots.reduce((total, plot) => total + plot._count.soilAssessments, 0);
+  const plotCount = plotAgg._count._all;
+  const totalAreaHa = Math.round((plotAgg._sum.areaHa ?? 0) * 100) / 100;
 
-  const profileViews = farms.reduce((acc, f) => acc + f.viewCount, 0);
+  const farmCount = farmAgg._count._all;
+  const profileViews = farmAgg._sum.viewCount ?? 0;
 
   return {
     tiles: {
@@ -84,11 +82,11 @@ export const producerDashboard = async (req) => {
         note: 'Somme des superficies des parcelles non supprimées',
       },
       farms: {
-        value: farms.length,
+        value: farmCount,
         source: 'count(farms)',
       },
       plots: {
-        value: plots.length,
+        value: plotCount,
         source: 'count(plots)',
       },
       activePlots: {
@@ -133,12 +131,12 @@ export const producerDashboard = async (req) => {
     farms: farms.map((f) => ({ id: f.id, name: f.name, slug: f.slug, isPublic: f.isPublic })),
     /** États vides pédagogiques (CDC §5.11, §7.3) */
     onboarding: {
-      hasFarm: farms.length > 0,
-      hasPlot: plots.length > 0,
+      hasFarm: farmCount > 0,
+      hasPlot: plotCount > 0,
       hasProduction: productionAgg._count._all > 0,
-      nextAction: farms.length === 0
+      nextAction: farmCount === 0
         ? 'Crée ta première exploitation pour commencer.'
-        : plots.length === 0
+        : plotCount === 0
           ? 'Ajoute ta première parcelle pour la localiser sur la carte.'
           : productionAgg._count._all === 0
             ? 'Enregistre ta première production déclarée.'

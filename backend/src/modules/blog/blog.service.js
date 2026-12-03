@@ -89,29 +89,33 @@ const handleUniqueSlug = (error) => {
 export const createPost = async (input, req) => {
   const status = input.status ?? 'DRAFT';
   const now = new Date();
-  let post;
-  try {
-    post = await prisma.blogPost.create({
-      data: {
-        slug: input.slug,
-        title: input.title,
-        summary: input.summary,
-        imageUrl: input.imageUrl,
-        authorName: input.authorName,
-        content: input.content,
-        status,
-        publishedAt: status === 'PUBLISHED' ? now : null,
-      },
-      select: adminSelect,
+  const post = await prisma.$transaction(async (tx) => {
+    let post;
+    try {
+      post = await tx.blogPost.create({
+        data: {
+          slug: input.slug,
+          title: input.title,
+          summary: input.summary,
+          imageUrl: input.imageUrl,
+          authorName: input.authorName,
+          content: input.content,
+          status,
+          publishedAt: status === 'PUBLISHED' ? now : null,
+        },
+        select: adminSelect,
+      });
+    } catch (error) {
+      handleUniqueSlug(error);
+    }
+    await auditAs(req, {
+      action: 'admin.blog_post.create',
+      resource: 'blog_posts',
+      resourceId: post.id,
+      newValue: auditSummary(post),
+      db: tx,
     });
-  } catch (error) {
-    handleUniqueSlug(error);
-  }
-  await auditAs(req, {
-    action: 'admin.blog_post.create',
-    resource: 'blog_posts',
-    resourceId: post.id,
-    newValue: auditSummary(post),
+    return post;
   });
   return post;
 };
@@ -128,22 +132,26 @@ export const updatePost = async (id, input, req) => {
       ? before.publishedAt
       : new Date();
 
-  let after;
-  try {
-    after = await prisma.blogPost.update({
-      where: { id },
-      data: { ...input, status, publishedAt },
-      select: adminSelect,
+  const after = await prisma.$transaction(async (tx) => {
+    let after;
+    try {
+      after = await tx.blogPost.update({
+        where: { id },
+        data: { ...input, status, publishedAt },
+        select: adminSelect,
+      });
+    } catch (error) {
+      handleUniqueSlug(error);
+    }
+    await auditAs(req, {
+      action: 'admin.blog_post.update',
+      resource: 'blog_posts',
+      resourceId: after.id,
+      oldValue: auditSummary(before),
+      newValue: auditSummary(after),
+      db: tx,
     });
-  } catch (error) {
-    handleUniqueSlug(error);
-  }
-  await auditAs(req, {
-    action: 'admin.blog_post.update',
-    resource: 'blog_posts',
-    resourceId: after.id,
-    oldValue: auditSummary(before),
-    newValue: auditSummary(after),
+    return after;
   });
   return after;
 };
@@ -153,12 +161,16 @@ export const deletePost = async (id, req) => {
   const post = await prisma.blogPost.findUnique({ where: { id }, select: adminSelect });
   if (!post) throw ApiError.notFound('Article introuvable');
 
-  const deleted = await prisma.blogPost.delete({ where: { id }, select: adminSelect });
-  await auditAs(req, {
-    action: 'admin.blog_post.delete',
-    resource: 'blog_posts',
-    resourceId: deleted.id,
-    oldValue: auditSummary(deleted),
+  const deleted = await prisma.$transaction(async (tx) => {
+    const deleted = await tx.blogPost.delete({ where: { id }, select: adminSelect });
+    await auditAs(req, {
+      action: 'admin.blog_post.delete',
+      resource: 'blog_posts',
+      resourceId: deleted.id,
+      oldValue: auditSummary(deleted),
+      db: tx,
+    });
+    return deleted;
   });
   return { id: deleted.id };
 };

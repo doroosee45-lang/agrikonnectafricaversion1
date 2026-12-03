@@ -22,9 +22,8 @@ const asText = (value: unknown, repli = '—'): string => {
   return repli;
 };
 
+// Annonces et avis (Marketplace) : périmètre V2, retirés de la modération V1 (audit F-08).
 const ENTITES: Record<string, string> = {
-  get listing() { return tr('ui.annoncesMarche'); },
-  get review() { return tr('ui.avisClients'); },
   get verification() { return tr('ui.demandesDeVerification'); },
 };
 
@@ -48,7 +47,7 @@ export default function AdminOperations() {
   const { t } = useI18n();
   const isAuthenticated = useAuthStore((state) => state.status === 'authenticated');
   const queryClient = useQueryClient();
-  const [entite, setEntite] = useState('listing');
+  const [entite, setEntite] = useState('verification');
   const [statut, setStatut] = useState('');
   const [motifs, setMotifs] = useState<Record<string, string>>({});
   const [avis, setAvis] = useState('');
