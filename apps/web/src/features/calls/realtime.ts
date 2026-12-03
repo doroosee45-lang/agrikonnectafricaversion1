@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 
-import { REALTIME_PATH, REALTIME_URL } from '@/lib/config';
+import { REALTIME_ENABLED, REALTIME_PATH, REALTIME_URL } from '@/lib/config';
 import { sessionStore } from '@/services/session';
 
 import type { CallUpdatedEvent, IncomingCallEvent } from './types';
@@ -22,6 +22,14 @@ export interface RealtimeHandlers {
 
 export function connecterTempsReel(handlers: RealtimeHandlers): () => void {
   deconnecterTempsReel();
+  /*
+   * Audit R9 (Lot C, Phase 2 V1) — temps réel désactivé (DM-5, `VITE_REALTIME_ENABLED=false`,
+   * miroir de `REALTIME_ENABLED` de l'API) : Socket.IO n'est pas monté côté serveur,
+   * toute tentative finirait en 404 avec des reconnexions sans fin. Aucune
+   * connexion n'est ouverte ; les appels passent par l'interrogation de `GET /calls`
+   * (`useCalls`), comme le fait déjà le service temps réel général.
+   */
+  if (!REALTIME_ENABLED) return () => undefined;
   if (!sessionStore.accessToken) return () => undefined;
 
   const client = io(REALTIME_URL, {
