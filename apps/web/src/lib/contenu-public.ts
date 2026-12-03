@@ -726,3 +726,41 @@ export const LIBELLES_PRODUCTEUR = {
   envoi: { fr: 'Envoi en cours…', en: 'Sending…' },
   succes: { fr: 'Message transmis au producteur.', en: 'Message forwarded to the farmer.' },
 } satisfies Record<string, Texte>;
+
+/* ─────────────────────────── Page « À propos » (audit WM-M7) ─────────────────────────── */
+
+/**
+ * Versions affichées sur « À propos » : TOUJOURS dérivées de la feuille de
+ * route V1 → V10 ci-dessus (source unique, Web et Mobile). Les anciennes
+ * listes figées V1 → V5 se présentaient à tort comme « périmètre livré ».
+ */
+export interface VersionAPropos {
+  tag: string;
+  name: string;
+  body: string;
+  disponible: boolean;
+}
+
+export const versionsAPropos = (locale: string): VersionAPropos[] =>
+  FEUILLE_DE_ROUTE.map((etape) => ({
+    tag: etape.version,
+    name: tx(etape.titre, locale),
+    body: etape.points.map((point) => tx(point, locale)).join(' · '),
+    disponible: etape.disponible,
+  }));
+
+/** Rôles de contrôle attribués par un administrateur en V1 (jamais à l'inscription). */
+export const ROLES_ATTRIBUES_V1 = ['ADMIN', 'MODERATOR'] as const;
+
+export const LIBELLES_A_PROPOS = {
+  perimetre: {
+    fr: 'Dix versions sur la feuille de route : la V1 est en service, les suivantes sont des évolutions prévues.',
+    en: 'Ten versions on the roadmap: V1 is live, the following ones are planned evolutions.',
+  },
+  enService: { fr: 'En service', en: 'Live' },
+  prevue: { fr: 'Évolution prévue', en: 'Planned' },
+  rolesAttribues: {
+    fr: 'Administrateur et modérateur. Ces rôles donnent accès à des données sensibles : ils ne sont jamais accordés à l’inscription.',
+    en: 'Administrator and moderator. These roles give access to sensitive data: they are never granted at sign-up.',
+  },
+} satisfies Record<string, Texte>;

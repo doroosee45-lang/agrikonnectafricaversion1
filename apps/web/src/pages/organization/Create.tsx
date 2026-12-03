@@ -4,6 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 
 import { AuthGate, Button, Card, ErrorState, Input, Section, Text, TextArea } from '@/components/ui';
 import { organizationApi, referenceApi } from '@/services/endpoints';
+import { urlHttps, urlsHttps } from '@/lib/validation-client';
 import { useAuthStore } from '@/store/auth';
 import { COLORS } from '@/theme';
 
@@ -30,9 +31,9 @@ export default function OrganizationCreate() {
       ...(address.trim() ? { address: address.trim() } : {}),
       ...(phone.trim() ? { phone: phone.trim() } : {}),
       ...(email.trim() ? { email: email.trim() } : {}),
-      ...(logoUrl.trim() ? { logoUrl: logoUrl.trim() } : {}),
+      ...(logoUrl.trim() ? { logoUrl: urlHttps('URL du logo', logoUrl) } : {}),
       ...(description.trim() ? { description: description.trim() } : {}),
-      documents: documents.split(',').map((url) => url.trim()).filter(Boolean),
+      documents: urlsHttps('Documents', documents.split(',')),
     }),
     onSuccess: () => navigate('/organization'),
   });

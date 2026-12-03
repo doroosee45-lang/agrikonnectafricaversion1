@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, Link, useParams } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { AuthGate, Button, Card, ErrorState, Input, Section, Text, TextArea } from '@/components/ui';
 import { farmApi, plotApi, productionApi, referenceApi } from '@/services/endpoints';
@@ -28,6 +28,7 @@ export default function CreateHarvest() {
   const [lotCode, setLotCode] = useState('');
   const [yieldPerHa, setYieldPerHa] = useState<number | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const queryClient = useQueryClient();
 
   const farms = useQuery({ queryKey: queryKeys.farms.list({ limit: 100 }), queryFn: () => farmApi.list({ limit: 100 }).then((result) => result.data) });
   const plots = useQuery({ queryKey: queryKeys.plots.list({ farmId, limit: 100 }), queryFn: () => plotApi.list({ farmId, limit: 100 }).then((result) => result.data), enabled: Boolean(farmId) });
@@ -71,6 +72,9 @@ export default function CreateHarvest() {
       return { kind: 'created', data: result.data };
     },
     onSuccess: (result) => {
+      // Audit WM-M5 — liste des récoltes et tableau de bord (parité Mobile, productions.tsx).
+      void queryClient.invalidateQueries({ queryKey: queryKeys.productions.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.me });
       if (result.kind === 'created') {
         setLotCode(result.data.production.lotCode ?? '');
         setYieldPerHa(result.data.computed.yieldPerHa ?? null);

@@ -1,8 +1,10 @@
-import { Linking, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { useMutation } from '@tanstack/react-query';
 
 import { AppHeader } from '@/components/app/AppHeader';
-import { AuthGate, Button, Card, Reveal, Screen, Section, Text } from '@/components/ui';
+import { AuthGate, Button, Card, ErrorState, Reveal, Screen, Section, Text } from '@/components/ui';
 import { adminApi } from '@/services/api/endpoints';
+import { remettreFichierCsv } from '@/services/exportFichier';
 import { useAuthStore } from '@/store/auth';
 import { COLORS } from '@/theme/colors';
 import { SPACING } from '@/theme/space';
@@ -12,6 +14,14 @@ import { useI18n } from '@/i18n';
 export default function AdminReports() {
   const { t } = useI18n();
   const isAuthenticated = useAuthStore((state) => state.status === 'authenticated');
+
+  // Audit WM-M3 — téléchargement authentifié puis partage (expo-file-system + expo-sharing).
+  const exportFarms = useMutation({
+    mutationFn: async () => {
+      const csv = await adminApi.exportFarmsCsv();
+      await remettreFichierCsv(`agrikonnect-exploitations-${new Date().toISOString().slice(0, 10)}.csv`, csv);
+    },
+  });
 
   return (
     <Screen background={COLORS.naturalWhite}>
@@ -25,8 +35,9 @@ export default function AdminReports() {
                   <Text preset="bodyMedium">{t('ui.exportDesExploitations')}</Text>
                   <Text preset="caption" color={COLORS.slateGray}>{t('ui.getAdminExportFarmsFichierGenere')}</Text>
                 </View>
-                <Button label={t('ui.telecharger')} onPress={() => void Linking.openURL(adminApi.exportFarms())} variant="outline" size="sm" />
+                <Button label={t('ui.telecharger')} onPress={() => exportFarms.mutate()} loading={exportFarms.isPending} variant="outline" size="sm" />
               </Card>
+              {exportFarms.isError ? <ErrorState error={exportFarms.error} /> : null}
             </Reveal>
 
             <Card tone="pale">

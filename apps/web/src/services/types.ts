@@ -26,6 +26,32 @@ export interface TenantDashboard extends Record<string, unknown> {
   tiles: Record<string, { value: number; source: string }>;
 }
 
+/**
+ * Audit M-H1 — réponse EXACTE de `POST /cooperatives/:id/members/import`
+ * (backend/src/modules/cooperatives/cooperatives.service.js `importMembers`).
+ * Aucun identifiant n'est renvoyé ligne par ligne (audit H-01).
+ */
+export interface ImportMembresResume {
+  totalLines: number;
+  accepted: number;
+  created: number;
+  duplicates: number;
+  errors: number;
+  dryRun: boolean;
+}
+
+export interface ImportMembresLigne {
+  line: number;
+  status: 'error' | 'duplicate';
+  reason?: string;
+}
+
+export interface ImportMembresResultat {
+  summary: ImportMembresResume;
+  results: ImportMembresLigne[];
+  message?: string;
+}
+
 export interface ApiEnvelope<T> {
   success: true;
   message?: string;
@@ -361,18 +387,6 @@ export interface SoilStatsResult {
   }>;
   suppressedGroups: Array<{ countryCode: string; assessments: number; reason: string }>;
   provenance: { method: string; individuals: string; rule: string };
-}
-
-export interface PublicLot {
-  code: string;
-  status: string;
-  createdAt: string;
-  published: Record<string, unknown>;
-  timeline: Array<{ type: string; at: string }>;
-  crop: { slug: string; name: string } | null;
-  /** La fiche publique n'est jamais une certification — le serveur le dit. */
-  verification: { certification: false; note: string };
-  disclosure: { rule: string; hiddenFields: string[] };
 }
 
 export interface PublicOrganization {

@@ -11,6 +11,7 @@ import { AuthGate, Button, Card, ChipRow, ErrorState, FilterChip, Input, Loading
 import { farmApi, plotApi, referenceApi } from '@/services/api/endpoints';
 import { ENREGISTRE_HORS_LIGNE, ecrireOuMettreEnFile } from '@/services/ecrituresHorsLigne';
 import { queryKeys } from '@/services/query';
+import { lireGeometrie } from '@/lib/validation-client';
 import { useAuthStore } from '@/store/auth';
 import { COLORS } from '@/theme/colors';
 import { SPACING } from '@/theme/space';
@@ -74,7 +75,8 @@ export default function FarmerPlotCreate() {
         corps: {
           farmId: farmId.trim(),
           name: name.trim(),
-          geometry: JSON.parse(geometry),
+          // Audit WM-F6 — GeoJSON borné (≤ 2 000 sommets/anneau, ≤ 10 anneaux) avant envoi ou mise en file.
+          geometry: lireGeometrie(geometry),
           soilType: soilType || undefined,
           currentCropId: currentCropId || undefined,
           status,

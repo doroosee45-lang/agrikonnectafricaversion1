@@ -50,7 +50,6 @@ export const queryKeys = {
     farms: (params: unknown) => ['public', 'farms', params] as const,
     farm: (slug: string) => ['public', 'farm', slug] as const,
     soilStats: (params: unknown) => ['public', 'soil-stats', params] as const,
-    lot: (code: string) => ['public', 'lot', code] as const,
     blogPosts: (params: unknown) => ['public', 'blog-posts', params] as const,
     blogPost: (slug: string) => ['public', 'blog-post', slug] as const,
   },

@@ -7,6 +7,7 @@ import { AppHeader } from '@/components/app/AppHeader';
 import { AuthGate, Button, Card, ErrorState, Input, Screen, Text, TextArea } from '@/components/ui';
 import { ecrireOuMettreEnFile, ENREGISTRE_HORS_LIGNE } from '@/services/ecrituresHorsLigne';
 import { queryKeys } from '@/services/query';
+import { urlHttps } from '@/lib/validation-client';
 import { useAuthStore } from '@/store/auth';
 import { useI18n } from '@/i18n';
 import { COLORS } from '@/theme/colors';
@@ -48,7 +49,7 @@ export default function ProfessionalProfile() {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         ...(phone.trim() ? { phone: phone.trim() } : {}),
-        avatarUrl: avatarUrl.trim() || null,
+        avatarUrl: urlHttps('URL de la photo de profil', avatarUrl) || null,
         professionalProfile: {
           ...professional,
           jobTitle: jobTitle.trim(),

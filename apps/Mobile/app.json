@@ -71,11 +71,24 @@
           "locationWhenInUsePermission": "La localisation sert à partager votre position et à délimiter vos parcelles."
         }
       ],
+      "expo-sharing",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 24,
+            "compileSdkVersion": 37,
+            "targetSdkVersion": 36,
+            "buildArchs": [
+              "armeabi-v7a",
+              "arm64-v8a"
+            ]
+          }
+        }
+      ],
       "@sentry/react-native"
     ],
     "extra": {
-      "apiBaseUrl": "http://localhost:4000/api/v1",
-      "realtimeUrl": "http://localhost:4000",
       "router": {
         "asyncRoutes": {
           "web": true

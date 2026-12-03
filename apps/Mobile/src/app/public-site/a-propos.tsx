@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { PageHeader, PublicShell } from '@/components/public-site/PublicShell';
 import { Card, Chip, Reveal, Section, Text } from '@/components/ui';
-import { RELEASE_TRACK } from '@/lib/platform';
+import { LIBELLES_A_PROPOS, tx, versionsAPropos } from '@/lib/contenu-public';
 import { COLORS } from '@/theme/colors';
 import { SPACING } from '@/theme/space';
 import { useI18n, tr } from '@/i18n';
@@ -16,7 +16,7 @@ const PRINCIPLES = [
 ];
 
 export default function PublicSiteAbout() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   return (
     <PublicShell active="a-propos">
       <PageHeader index="05" eyebrow={t('ui.aPropos')} title={t('ui.laConfianceAgricoleMesuree')} subtitle={t('ui.agrikonnectAfricaRelieProducteursCooperativesAch_d9441')} />
@@ -31,14 +31,18 @@ export default function PublicSiteAbout() {
             </Reveal>
           ))}
         </View>
-        <Text preset="h3" style={styles.mt}>{t('ui.perimetreLivre')}</Text>
+        <Text preset="h3" style={styles.mt}>{tx(LIBELLES_A_PROPOS.perimetre, locale)}</Text>
         <View style={styles.list}>
-          {RELEASE_TRACK.map((release, index) => (
+          {/* Audit WM-M7 — feuille de route V1 → V10, V1 seule en service. */}
+          {versionsAPropos(locale).map((release, index) => (
             <Reveal key={release.tag} index={index} variant="up">
               <Card tone="white" style={styles.card}>
                 <View style={styles.chips}>
-                  <Chip label={release.tag} tone="success" size="sm" />
-                  <Chip label={release.name} tone="neutral" size="sm" />
+                  <Chip label={release.tag} tone={release.disponible ? 'success' : 'neutral'} size="sm" />
+                  <Chip label={tx(release.disponible ? LIBELLES_A_PROPOS.enService : LIBELLES_A_PROPOS.prevue, locale)} tone="neutral" size="sm" />
+                </View>
+                <Text preset="bodySm">{release.name}</Text>
+                <View>
                 </View>
                 <Text preset="bodySm" color={COLORS.slateGray}>{release.body}</Text>
               </Card>

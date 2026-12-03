@@ -59,31 +59,8 @@ export const SELF_SERVICE_ROLES = [
   { id: 'AGRICULTURAL_COMPANY', get label() { return tr('ui.societeAgricole'); } },
 ] as const;
 
-/** Calendrier fonctionnel V1 → V5 (périmètre livré). */
-export const RELEASE_TRACK = [
-  {
-    tag: 'V1',
-    name: 'FARM',
-    get body() { return tr('ui.inscriptionDesProducteursExploitationsParcellesG'); },
-  },
-  {
-    tag: 'V2',
-    name: 'MARKET',
-    get body() { return tr('ui.annoncesEtDemandesDAchatOffres'); },
-  },
-  {
-    tag: 'V3',
-    name: 'INTELLIGENCE',
-    get body() { return tr('ui.prixDeMarcheSourcesMeteoPar_f0936'); },
-  },
-  {
-    tag: 'V4',
-    name: 'INVEST',
-    get body() { return tr('ui.dossiersDeProjetDataroomAAcces'); },
-  },
-  {
-    tag: 'V5',
-    name: 'GLOBAL',
-    get body() { return tr('ui.appelsDOffresInternationauxApiPublique_bde7c'); },
-  },
-] as const;
+/*
+ * Audit WM-M7 — l'ancien `RELEASE_TRACK` (V1 → V5 présentées comme « périmètre
+ * livré ») est supprimé : la page À propos et l'accueil lisent la feuille de
+ * route V1 → V10 via `versionsAPropos()` (src/lib/contenu-public.ts).
+ */

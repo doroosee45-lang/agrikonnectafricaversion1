@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 
@@ -17,7 +17,8 @@ import {
 import type { HorizonMapMarker, HorizonTrackItem } from '@/design-system';
 import { useI18n } from '@/i18n';
 import { formatAreaHa, formatNumber, formatWeightKg } from '@/lib/format';
-import { getActiveOrganizationId, setActiveOrganizationId } from '@/lib/redirects';
+import { getActiveOrganizationId } from '@/lib/redirects';
+import { changerOrganisationActive } from '@/services/organisationActive';
 import { cooperativeApi, organizationApi, queryKeys } from '@/services';
 import { useAuthStore } from '@/store/auth';
 
@@ -29,7 +30,8 @@ export default function OrganizationHome() {
   const { t } = useI18n();
   const { locale } = useI18n();
   const isAuthenticated = useAuthStore((state) => state.status === 'authenticated');
-  const activeOrgId = getActiveOrganizationId();
+  // État React : le bouton actif se met à jour au clic (la valeur stockée seule ne re-rend pas).
+  const [activeOrgId, setActiveOrgId] = useState<string | null>(() => getActiveOrganizationId());
 
   const organizations = useQuery({
     queryKey: queryKeys.organizations.all,
@@ -158,7 +160,11 @@ export default function OrganizationHome() {
                       size="sm"
                       variant={org.id === activeOrgId ? 'primary' : 'outline'}
                       label={`${org.name} (${org.countryCode})`}
-                      onClick={() => setActiveOrganizationId(org.id)}
+                      onClick={() => {
+                        // Audit WM-M4 — changement de contexte + invalidation du cache.
+                        setActiveOrgId(org.id);
+                        changerOrganisationActive(org.id);
+                      }}
                     />
                   ))}
                 </div>

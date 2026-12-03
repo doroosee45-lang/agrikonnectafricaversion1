@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
 
 import { IconeCloche } from '@/components/Icons';
 import { Sidebar, useBreakpoint } from '@/design-system';
 import { cn } from '@/design-system/lib/utils';
 import type { SidebarGroup, SidebarItem, SidebarStatusCard } from '@/design-system';
-import { getActiveOrganizationId, getProfileRoute, resolveActiveContext, setActiveOrganizationId } from '@/lib/redirects';
+import { getProfileRoute, resolveActiveContext } from '@/lib/redirects';
+import { changerOrganisationActive, organisationActiveValide } from '@/services/organisationActive';
 import { filtrerCommunication, resolveEspace } from '@/lib/space-nav';
 import { CallOverlay } from '@/features/calls/CallOverlay';
 import { useAuthStore } from '@/store/auth';
@@ -31,10 +31,8 @@ const ADMIN_NAV_PERMISSIONS: Record<string, readonly AdminNavPermission[]> = {
   '/admin/users': ['admin.users'],
   '/admin/roles': ['admin.users'],
   '/admin/audit': ['admin.audit'],
-  '/admin/operations': ['admin.users'],
   '/admin/notifications': ['admin.users'],
   '/admin/settings': ['admin.settings'],
-  '/admin/jobs': ['admin.jobs'],
   '/admin/monitoring': ['admin.jobs'],
   '/admin/contact-messages': ['admin.contact'],
 };
@@ -132,7 +130,6 @@ function trouverLibelleActif(groupes: SidebarGroup[], pathname: string): string 
 export function AppLayout({ children }: AppLayoutProps) {
   const { t } = useI18n();
   const location = useLocation();
-  const queryClient = useQueryClient();
   const permissions = useAuthStore((state) => state.permissions);
   const user = useAuthStore((state) => state.user);
   const completeness = useAuthStore((state) => state.completeness);
@@ -189,21 +186,21 @@ export function AppLayout({ children }: AppLayoutProps) {
   };
   const navigationOuverte = isLg ? panneauOuvert : drawerOuvert;
   const basculerNavigation = () => (isLg ? basculerPanneau(!panneauOuvert) : setDrawerOuvert((v) => !v));
+  // Audit W-H2 — une organisation mémorisée qui n'appartient pas au compte est ignorée (et effacée).
   const [orgActive, setOrgActive] = useState<string>(
-    () => getActiveOrganizationId() ?? user?.organizations?.[0]?.id ?? '',
+    () => organisationActiveValide(user?.organizations) ?? user?.organizations?.[0]?.id ?? '',
   );
   const profileRoute = getProfileRoute(user, orgActive || undefined);
 
   useEffect(() => {
-    const saved = getActiveOrganizationId();
+    const saved = organisationActiveValide(user?.organizations);
     if (saved) setOrgActive(saved);
     else if (user?.organizations?.[0]?.id) setOrgActive(user.organizations[0].id);
   }, [user]);
 
   const changerOrganisation = (orgId: string) => {
     setOrgActive(orgId);
-    setActiveOrganizationId(orgId || null);
-    void queryClient.invalidateQueries();
+    changerOrganisationActive(orgId || null);
   };
 
   const groupesEspace: SidebarGroup[] = useMemo(() => {

@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 
-import { REALTIME_URL } from '@/lib/config';
+import { REALTIME_ENABLED, REALTIME_URL } from '@/lib/config';
 import { queryClient, queryKeys } from '@/services/query';
 
 import { sessionStore } from './api/session';
@@ -62,6 +62,8 @@ export const realtime = {
 
   /** Connexion idempotente : appelée après le login et au retour au premier plan. */
   connect(): void {
+    // Audit WM-F9 — temps réel désactivé côté serveur : aucune tentative de connexion.
+    if (!REALTIME_ENABLED) return;
     const token = sessionStore.accessToken;
     if (!token || socket?.connected) return;
 

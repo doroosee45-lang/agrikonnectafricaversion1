@@ -114,7 +114,8 @@ const PublicCooperatives = lazy(() => import('@/pages/public/Cooperatives'));
 const PublicCooperativeProfile = lazy(() => import('@/pages/public/CooperativeProfile'));
 const PublicCountryLanguageSelector = lazy(() => import('@/pages/public/CountryLanguageSelector'));
 const PublicLegal = lazy(() => import('@/pages/public/Legal'));
-const MapPage = lazy(() => import ('@/pages/public/MapPage')); 
+// Carte publique : une seule route, /public/map (audit WM-M8 : alias /MapPage retiré).
+const MapPage = lazy(() => import('@/pages/public/MapPage'));
 
 
 
@@ -162,8 +163,6 @@ function App() {
             <Route path="/public/blog" element={<PublicBlog />} />
             <Route path="/public/blog/:slug" element={<PublicBlogPost />} />
             <Route path="/public/map" element={<MapPage />} />
-            {/* Alias de l'URL de développement de la carte. */}
-            <Route path="/MapPage" element={<Navigate to="/public/map" replace />} />
 
             {/* Auth routes */}
             <Route path="/auth/login" element={<AuthLogin />} />

@@ -9,6 +9,7 @@ import { queryKeys } from '@/services/query';
 import { HOME_SLIDES } from './homeSlides';
 import { useI18n, tr } from '@/i18n';
 import { bcpLocale } from '@/lib/format';
+import { LIBELLES_A_PROPOS, ROLES_ATTRIBUES_V1, tx, versionsAPropos } from '@/lib/contenu-public';
 
 const CLOSING_IMAGE = new URL('../../assets/partenaires/hero.jpg', import.meta.url).href;
 
@@ -19,16 +20,10 @@ const PRINCIPLES = [
   { mark: '04', get title() { return tr('ui.lAideALaDecisionReste'); }, get body() { return tr('ui.lesAnalysesPresententLeursSourcesEt'); } },
 ];
 
-const RELEASES = [
-  { tag: 'V1', get name() { return tr('ui.releaseFarm'); }, get body() { return tr('ui.inscriptionDesProducteursExploitationsParcellesG'); } },
-  { tag: 'V2', get name() { return tr('ui.releaseMarket'); }, get body() { return tr('ui.annoncesEtDemandesDAchatOffres'); } },
-  { tag: 'V3', get name() { return tr('ui.releaseIntelligence'); }, get body() { return tr('ui.prixDeMarcheSourcesMeteoPar'); } },
-  { tag: 'V4', get name() { return tr('ui.releaseInvestment'); }, get body() { return tr('ui.dossiersDeProjetDataRoomA'); } },
-  { tag: 'V5', get name() { return tr('ui.releaseInternational'); }, get body() { return tr('ui.appelsDOffresInternationauxApiPublique'); } },
-];
 
 export default function About() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const versions = useMemo(() => versionsAPropos(locale), [locale]);
   const farms = useQuery({ queryKey: queryKeys.public.farms({ limit: 1 }), queryFn: () => publicApi.farms({ limit: 1 }) });
   const map = useQuery({ queryKey: queryKeys.public.map({ limit: 500 }), queryFn: () => publicApi.map({ limit: 500 }) });
   const soil = useQuery({ queryKey: queryKeys.public.soilStats({}), queryFn: () => publicApi.soilStats() });
@@ -97,14 +92,15 @@ export default function About() {
             <div className="about-section-heading">
               <span className="services-eyebrow">{t('ui.perimetre_a9110')}</span>
               <h2>{t('ui.ceQueLaPlateformeCouvre')}</h2>
-              <p>{t('ui.cinqVersionsFonctionnellesDeLaParcelle')}</p>
+              <p>{tx(LIBELLES_A_PROPOS.perimetre, locale)}</p>
             </div>
           </Reveal>
           <div className="about-release-list">
-            {RELEASES.map((release, index) => (
-              <Reveal key={release.tag} delay={index * 65}>
-                <article className="about-release">
-                  <div className="about-release-tag"><strong>{release.tag}</strong><span>{release.name}</span></div>
+            {/* Audit WM-M7 — feuille de route V1 → V10 (contenu-public.ts), V1 seule en service. */}
+            {versions.map((release, index) => (
+              <Reveal key={release.tag} delay={index * 45}>
+                <article className="about-release" data-disponible={release.disponible ? 'oui' : 'non'}>
+                  <div className="about-release-tag"><strong>{release.tag}</strong><span>{release.name}</span><span>{tx(release.disponible ? LIBELLES_A_PROPOS.enService : LIBELLES_A_PROPOS.prevue, locale)}</span></div>
                   <p>{release.body}</p>
                 </article>
               </Reveal>
@@ -133,8 +129,9 @@ export default function About() {
             <Reveal delay={100}>
               <article className="about-role-card">
                 <span className="about-kicker">{t('ui.attribuesParUnAdministrateur')}</span>
-                <p>{t('ui.lesRolesDeControleDonnentAcces')}</p>
-                <div className="about-chips">{['ADMIN', 'MODERATOR', 'VERIFIER', 'LAB_PARTNER', 'API_CLIENT'].map((role) => <span key={role}>{role}</span>)}</div>
+                <p>{tx(LIBELLES_A_PROPOS.rolesAttribues, locale)}</p>
+                {/* Audit WM-M7 — rôles attribués en V1 uniquement. */}
+                <div className="about-chips">{ROLES_ATTRIBUES_V1.map((role) => <span key={role}>{role}</span>)}</div>
               </article>
             </Reveal>
           </div>

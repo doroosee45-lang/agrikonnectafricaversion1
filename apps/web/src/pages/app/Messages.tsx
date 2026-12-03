@@ -158,16 +158,20 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
   const uploadBlobAndSend = async (blob: Blob, filename: string, mimeType: string, kind: 'AUDIO' | 'DOCUMENT' | 'IMAGE', label: string) => {
     setUploading(true);
     try {
-      const presign = await api.post<{ media: { id: string; publicUrl?: string; storageKey: string }; uploadUrl: string }>('/media/upload-url', {
+      const presign = await api.post<{ media: { id: string; storageKey: string }; uploadUrl: string }>('/media/upload-url', {
         filename,
         mimeType,
         sizeBytes: blob.size,
         kind,
       });
-      await fetch(presign.data.uploadUrl, { method: 'PUT', body: blob, headers: { 'Content-Type': mimeType } });
-      const confirmed = await api.post<{ publicUrl?: string; storageKey: string }>('/media/' + presign.data.media.id + '/confirm');
-      const url = confirmed.data.publicUrl || presign.data.media.publicUrl || presign.data.media.storageKey;
-      sendMsg.mutate({ body: label, attachments: [url] });
+      // Audit WM-F5 — l'envoi au stockage est VÉRIFIÉ avant confirmation (parité
+      // Mobile, OfflineSyncEngine.ts) : sinon une pièce jointe vide était publiée.
+      const envoi = await fetch(presign.data.uploadUrl, { method: 'PUT', body: blob, headers: { 'Content-Type': mimeType } });
+      if (!envoi.ok) throw new Error(`Échec de l'envoi du fichier (${envoi.status}).`);
+      await api.post(`/media/${presign.data.media.id}/confirm`);
+      // Le serveur n'accepte QUE la clé de stockage de la plateforme (toute URL est
+      // refusée : external_url_refused) ; il la signe à la lecture du fil.
+      sendMsg.mutate({ body: label, attachments: [presign.data.media.storageKey] });
     } catch (err) {
       setError(err);
     } finally {

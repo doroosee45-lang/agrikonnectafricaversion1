@@ -4,13 +4,38 @@ import { create } from 'zustand';
 import type { Locale } from '@/lib/format';
 import { STORAGE_KEYS, secureStorage } from '@/lib/secure-storage';
 
-import { en } from './en';
-import { fr, type Dictionary } from './fr';
+import type { Dictionary } from './fr';
 
-export { fr, en };
 export type { Dictionary };
 
-const DICTS: Record<Locale, Dictionary> = { fr, en };
+/**
+ * Audit WM-M9 — dictionnaires chargés À LA DEMANDE : seul le dictionnaire de la
+ * langue active est téléchargé au démarrage (≈ 170 ko bruts au lieu de ≈ 340 ko
+ * pour les deux). Chaque langue est un chunk Vite distinct (`import()`).
+ * `main.tsx` attend `hydrate()` — donc le dictionnaire actif — avant le premier
+ * rendu ; un changement de langue charge le dictionnaire AVANT de basculer.
+ */
+const CHARGEURS: Record<Locale, () => Promise<Dictionary>> = {
+  fr: () => import('./fr').then((module) => module.fr),
+  en: () => import('./en').then((module) => module.en),
+};
+
+const DICTS: Partial<Record<Locale, Dictionary>> = {};
+const enCours: Partial<Record<Locale, Promise<void>>> = {};
+
+/** Charge (une seule fois) le dictionnaire d'une langue. */
+export function chargerDictionnaire(locale: Locale): Promise<void> {
+  if (DICTS[locale]) return Promise.resolve();
+  enCours[locale] ??= CHARGEURS[locale]().then((dictionnaire) => {
+    DICTS[locale] = dictionnaire;
+  });
+  return enCours[locale];
+}
+
+/** Dictionnaire déjà en mémoire (tests, diagnostic). */
+export function dictionnaireCharge(locale: Locale): boolean {
+  return Boolean(DICTS[locale]);
+}
 
 type Paths<T> = T extends string
   ? never
@@ -37,8 +62,8 @@ function readPath(dict: unknown, segments: string[]): string | undefined {
 }
 
 /**
- * Traduit une clé. Repli systématique sur le français : une clé manquante en
- * anglais affiche du français plutôt que la clé brute.
+ * Traduit une clé. Repli sur le français s'il est chargé (le typage `Dictionary`
+ * impose déjà la parité des clés fr/en), sinon la clé brute.
  */
 export function translate(locale: Locale, key: TranslationKey, params?: Params): string {
   const segments = (key as string).split('.');
@@ -90,8 +115,11 @@ export const useI18nStore = create<I18nState>((set, get) => ({
 
   setLocale(next) {
     if (get().locale === next) return;
-    set({ locale: next });
-    void secureStorage.set(STORAGE_KEYS.locale, next);
+    // Le dictionnaire est chargé AVANT la bascule : jamais d'écran en clés brutes.
+    void chargerDictionnaire(next).then(() => {
+      set({ locale: next });
+      void secureStorage.set(STORAGE_KEYS.locale, next);
+    });
   },
 
   async hydrate() {
@@ -99,7 +127,8 @@ export const useI18nStore = create<I18nState>((set, get) => ({
     const stored = (await secureStorage.get(STORAGE_KEYS.locale)) as Locale | null;
     // Choix enregistré, sinon langue de l'appareil, sinon français.
     const locale = stored === 'en' || stored === 'fr' ? stored : detectDeviceLocale();
-    set({ locale, hydrated: true });
+    await chargerDictionnaire(locale).catch(() => chargerDictionnaire('fr'));
+    set({ locale: dictionnaireCharge(locale) ? locale : 'fr', hydrated: true });
   },
 }));
 

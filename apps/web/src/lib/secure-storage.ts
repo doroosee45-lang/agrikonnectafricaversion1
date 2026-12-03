@@ -1,16 +1,14 @@
 /**
- * Stockage sécurisé (web).
+ * Préférences NON sensibles du navigateur (langue d'interface), persistées
+ * d'une visite à l'autre.
  *
- * Sur le web, `sessionStorage`/`localStorage` ne sont pas chiffrés : les jetons
- * y sont donc stockés uniquement pour la durée de l'onglet et jamais exposés
- * dans l'URL, les cookies ou les logs. Le backend impose des jetons courts
- * (≤ 15 min) avec refresh rotatif, ce qui limite la fenêtre d'exposition.
+ * Audit WM-M1 — ce module ne porte AUCUN jeton : sur le web, ni
+ * `sessionStorage` ni `localStorage` ne sont chiffrés. Les jetons, la preuve
+ * MFA et le profil sont tenus par `services/session.ts`, en `sessionStorage`
+ * seul (durée de l'onglet).
  */
 
 export const STORAGE_KEYS = {
-  accessToken: 'agrikonnect.accessToken',
-  refreshToken: 'agrikonnect.refreshToken',
-  profile: 'agrikonnect.profile',
   locale: 'agrikonnect.locale',
 } as const;
 

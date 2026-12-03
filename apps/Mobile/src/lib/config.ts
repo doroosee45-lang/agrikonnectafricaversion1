@@ -19,6 +19,14 @@ export const REALTIME_URL = pick(
   API_BASE_URL.replace(/\/api\/v1\/?$/, ''),
 );
 
+/**
+ * Audit WM-F9 — miroir de `VITE_REALTIME_ENABLED` (Web) et de `REALTIME_ENABLED`
+ * (backend, render.yaml) : quand Socket.IO n'est pas monté côté serveur, toute
+ * tentative de connexion finit en 404 et en boucle de reconnexions (batterie,
+ * données mobiles). Absent ⇒ actif ; seule la valeur "false" désactive.
+ */
+export const REALTIME_ENABLED = process.env.EXPO_PUBLIC_REALTIME_ENABLED?.trim() !== 'false';
+
 export const IS_WEB = Platform.OS === 'web';
 export const IS_IOS = Platform.OS === 'ios';
 export const IS_ANDROID = Platform.OS === 'android';

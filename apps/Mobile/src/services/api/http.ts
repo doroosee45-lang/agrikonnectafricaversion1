@@ -102,18 +102,25 @@ function toRequestError(error: AxiosError): RequestError {
  * `request()` lit ensuite `response.data` (l'enveloppe) puis `.data`. Renvoyer
  * `response.data` ici faisait lire `enveloppe.data.data` → `undefined` pour
  * toute requête rejouée après expiration du jeton (écrans vides ou en erreur).
+ *
+ * Audit WM-F4 — une erreur au rejeu (403, 422…) est normalisée en
+ * `RequestError`, comme toute autre erreur du client (parité Web).
  */
 async function replay(config: InterceptedConfig): Promise<AxiosResponse> {
   const headers = { ...(config.headers as object) } as Record<string, unknown>;
   const token = sessionStore.accessToken;
   if (token) headers.Authorization = `Bearer ${token}`;
-  return axios.request({
-    ...config,
-    headers: headers as InternalAxiosRequestConfig['headers'],
-    baseURL: config.baseURL,
-    transformRequest: undefined,
-    transformResponse: undefined,
-  });
+  try {
+    return await axios.request({
+      ...config,
+      headers: headers as InternalAxiosRequestConfig['headers'],
+      baseURL: config.baseURL,
+      transformRequest: undefined,
+      transformResponse: undefined,
+    });
+  } catch (error) {
+    throw error instanceof AxiosError ? toRequestError(error) : error;
+  }
 }
 
 http.interceptors.response.use(

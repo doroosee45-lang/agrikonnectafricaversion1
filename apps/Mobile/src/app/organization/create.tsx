@@ -7,6 +7,7 @@ import { AppHeader } from '@/components/app/AppHeader';
 import { AuthGate, Button, Card, ChipRow, ErrorState, FilterChip, Input, Screen, Section, Text, TextArea } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { organizationApi, referenceApi } from '@/services/api/endpoints';
+import { urlHttps, urlsHttps } from '@/lib/validation-client';
 import { useAuthStore } from '@/store/auth';
 import { COLORS } from '@/theme/colors';
 import { SPACING } from '@/theme/space';
@@ -41,9 +42,9 @@ export default function OrganizationCreate() {
       address: address.trim() || undefined,
       phone: phone.trim() || undefined,
       email: email.trim() || undefined,
-      logoUrl: logoUrl.trim() || undefined,
+      logoUrl: urlHttps('URL du logo', logoUrl) || undefined,
       description: description.trim() || undefined,
-      documents: documents.split(',').map((url) => url.trim()).filter(Boolean),
+      documents: urlsHttps('Documents', documents.split(',')),
     }),
     onSuccess: () => { setError(null); router.push('/organization'); },
     onError: (caught) => setError(caught),

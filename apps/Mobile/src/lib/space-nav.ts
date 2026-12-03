@@ -315,10 +315,8 @@ export const ADMIN_NAV_PERMISSIONS: Readonly<Record<string, readonly string[]>> 
   '/admin/users': ['admin.users'],
   '/admin/roles': ['admin.users'],
   '/admin/audit': ['admin.audit'],
-  '/admin/operations': ['admin.users'],
   '/admin/notifications': ['admin.users'],
   '/admin/settings': ['admin.settings'],
-  '/admin/jobs': ['admin.jobs'],
   '/admin/monitoring': ['admin.jobs'],
   '/admin/contact-messages': ['admin.contact'],
 };

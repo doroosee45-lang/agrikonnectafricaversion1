@@ -1,11 +1,12 @@
 import axios, {
   AxiosError,
   type AxiosRequestConfig,
+  type AxiosResponse,
   type InternalAxiosRequestConfig,
   type Method,
 } from 'axios';
 
-import { API_BASE_URL, APP, IS_WEB, TIMEOUTS } from '@/lib/config';
+import { API_BASE_URL, APP, TIMEOUTS } from '@/lib/config';
 import { getActiveOrganizationId } from '@/lib/redirects';
 import { ulid } from '@/lib/ulid';
 import { tr, useI18nStore } from '@/i18n';
@@ -42,7 +43,8 @@ type InterceptedConfig = InternalAxiosRequestConfig & ExtraConfig & { _retried?:
 export const http = axios.create({
   baseURL: API_BASE_URL,
   timeout: TIMEOUTS.request,
-  headers: { 'X-Client': `mobile/${APP.version}${IS_WEB ? '-web' : ''}` },
+  // Audit WM-F3 — le site s'identifie comme client Web (journaux, quotas).
+  headers: { 'X-Client': `web/${APP.version}` },
 });
 
 /** Callback posé par le store d'authentification : purge l'écran connecté. */
@@ -93,19 +95,33 @@ function toRequestError(error: AxiosError): RequestError {
   });
 }
 
-/** Rejoue une requête après refresh, en conservant méthode, corps et options. */
-async function replay(config: InterceptedConfig): Promise<unknown> {
+/**
+ * Rejoue une requête après refresh, en conservant méthode, corps et options.
+ *
+ * Audit W-H1 — renvoie la RÉPONSE axios complète, comme le chemin normal de
+ * l'intercepteur : `request()` lit ensuite `response.data` (l'enveloppe) puis
+ * `.data`. Renvoyer `response.data` faisait lire `enveloppe.data.data` →
+ * `undefined` pour toute requête rejouée après expiration du jeton (15 min).
+ * Aligné sur apps/Mobile/src/services/api/http.ts.
+ *
+ * Audit WM-F4 — une erreur au rejeu (403, 422…) est normalisée en
+ * `RequestError`, comme toute autre erreur du client.
+ */
+export async function replay(config: InterceptedConfig): Promise<AxiosResponse> {
   const headers = { ...(config.headers as object) } as Record<string, unknown>;
   const token = sessionStore.accessToken;
   if (token) headers.Authorization = `Bearer ${token}`;
-  const response = await axios.request({
-    ...config,
-    headers: headers as InternalAxiosRequestConfig['headers'],
-    baseURL: config.baseURL,
-    transformRequest: undefined,
-    transformResponse: undefined,
-  });
-  return response.data;
+  try {
+    return await axios.request({
+      ...config,
+      headers: headers as InternalAxiosRequestConfig['headers'],
+      baseURL: config.baseURL,
+      transformRequest: undefined,
+      transformResponse: undefined,
+    });
+  } catch (error) {
+    throw error instanceof AxiosError ? toRequestError(error) : error;
+  }
 }
 
 http.interceptors.response.use(

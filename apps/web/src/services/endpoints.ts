@@ -4,6 +4,7 @@ import { api, cleanQuery, http } from './http';
 import { sessionStore } from './session';
 import {
   type AdminBlogPost,
+  type ImportMembresResultat,
   type AdminContactMessage,
   type ContactMessageStatus,
   type ContactSubject,
@@ -93,7 +94,6 @@ import {
   type ProductionStats,
   type PublicFarmListItem,
   type PublicFarmPage,
-  type PublicLot,
   type PublicOrganization,
   type PublicUser,
   type RegisterPayload,
@@ -207,8 +207,6 @@ export const publicApi = {
     api.get<SoilStatsResult>('/public/soil-stats', { params: cleanQuery(params), anonymous: true }),
 
   /** TRC-03 — fiche publique de lot (QR). */
-  lot: (code: string) =>
-    api.get<PublicLot>(`/public/lots/${encodeURIComponent(code)}`, { anonymous: true }),
 
   /** PUB-03 — QR du profil, rendu serveur (URL à charger directement). */
   farmQrUrl: (slug: string, format: 'png' | 'svg' = 'png', size = 512) =>
@@ -490,8 +488,9 @@ export const cooperativeApi = {
     api.get<CooperativeMember[]>(`/cooperatives/${id}/members`, { params: cleanQuery(params) }),
   addMember: (id: string, payload: Record<string, unknown>) =>
     api.post<CooperativeMember>(`/cooperatives/${id}/members`, payload, { idempotent: true }),
-  importMembers: (id: string, payload: Record<string, unknown>) =>
-    api.post<{ imported: number; skipped: number }>(`/cooperatives/${id}/members/import`, payload, { idempotent: true }),
+  /** Audit M-H1 — contrat exact : `{ csv, dryRun }` → `{ summary, results }`. */
+  importMembers: (id: string, payload: { csv: string; dryRun: boolean }) =>
+    api.post<ImportMembresResultat>(`/cooperatives/${id}/members/import`, payload, { idempotent: true }),
   updateMember: (id: string, memberId: string, payload: Record<string, unknown>) =>
     api.patch<CooperativeMember>(`/cooperatives/${id}/members/${memberId}`, payload),
   overview: (id: string) => api.get<CooperativeOverview>(`/cooperatives/${id}/overview`),
@@ -658,7 +657,13 @@ export const adminApi = {
     api.get<Record<string, unknown>>('/admin/notifications/history', { params: cleanQuery(params) }),
   settings: () => api.get<Record<string, unknown>>('/admin/settings'),
   updateSettings: (payload: Record<string, unknown>) => api.put<Record<string, unknown>>('/admin/settings', payload),
-  exportFarms: () => `${API_BASE_URL}/admin/export/farms`,
+  /**
+   * Audit WM-M3 — export CSV des exploitations, TÉLÉCHARGÉ avec la session
+   * (en-tête Authorization) : ouvrir l'URL dans un onglet ou un navigateur
+   * externe n'envoie pas le jeton → 401 systématique.
+   */
+  exportFarmsCsv: () =>
+    http.get<string>('/admin/export/farms', { responseType: 'text', transformResponse: (corps) => corps }).then((reponse) => reponse.data),
 };
 
 // ─── Médias (URL signées, TTL 300 s) ──────────────────────────

@@ -6,6 +6,7 @@ import { FarmerHeader } from '@/components/farmer/FarmerHeader';
 import { AuthGate, Button, Card, Chip, ErrorState, FilterChip, Input, Screen, Section, Text, TextArea } from '@/components/ui';
 import { ecrireOuMettreEnFile, ENREGISTRE_HORS_LIGNE } from '@/services/ecrituresHorsLigne';
 import { queryKeys } from '@/services/query';
+import { urlHttps } from '@/lib/validation-client';
 import { useAuthStore } from '@/store/auth';
 import { COLORS } from '@/theme/colors';
 import { SPACING } from '@/theme/space';
@@ -57,7 +58,7 @@ export default function FarmerProfile() {
         lastName: lastName.trim(),
         ...(phone.trim() ? { phone: phone.trim() } : {}),
         ...(whatsapp.trim() ? { whatsapp: whatsapp.trim() } : {}),
-        avatarUrl: avatarUrl.trim() || null,
+        avatarUrl: urlHttps('URL de la photo de profil', avatarUrl) || null,
         locale: language,
         accountPreferences: {
           ...(me?.accountPreferences ?? {}),

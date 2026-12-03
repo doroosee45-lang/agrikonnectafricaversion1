@@ -7,7 +7,6 @@ import type {
   MapResult,
   PageQuery,
   PublicFarmListItem,
-  PublicLot,
   SoilStatsResult,
 } from '@/services/api/types';
 import { useI18n } from '@/i18n';
@@ -60,17 +59,6 @@ export function useSoilStats(params: { countryCode?: string; parameter?: string 
     queryKey: queryKeys.public.soilStats(params),
     queryFn: () => publicApi.soilStats(params).then((result) => result.data),
     staleTime: 10 * 60_000,
-  });
-}
-
-/** Fiche publique d'un lot (`GET /public/lots/:code`), activée dès qu'un code est saisi. */
-export function usePublicLot(code: string | null): UseQueryResult<PublicLot> {
-  return useQuery({
-    queryKey: queryKeys.public.lot(code ?? ''),
-    queryFn: () => publicApi.lot(code as string).then((result) => result.data),
-    enabled: Boolean(code && code.trim().length >= 6),
-    retry: false,
-    staleTime: 60_000,
   });
 }
 

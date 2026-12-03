@@ -9,6 +9,7 @@ import { AuthGate, Button, Card, Chip, ChipRow, ErrorState, Input, LoadingState,
 import { authApi, organizationApi } from '@/services/api/endpoints';
 import { queryKeys } from '@/services/query';
 import { ecrireOuMettreEnFile, ENREGISTRE_HORS_LIGNE } from '@/services/ecrituresHorsLigne';
+import { urlHttps, urlsHttps } from '@/lib/validation-client';
 import { useAuthStore } from '@/store/auth';
 import { COLORS } from '@/theme/colors';
 import { SPACING } from '@/theme/space';
@@ -110,12 +111,12 @@ export default function OrganizationProfile() {
         address: address.trim(),
         ...(phone.trim() ? { phone: phone.trim() } : {}),
         ...(email.trim() ? { email: email.trim() } : {}),
-        documents: split(documents),
+        documents: urlsHttps('Documents', split(documents)),
         profileDetails: {
           officialName: officialName.trim(),
           tradingName: tradingName.trim(),
-          logoUrl: logoUrl.trim(),
-          coverUrl: coverUrl.trim(),
+          logoUrl: urlHttps('URL du logo', logoUrl),
+          coverUrl: urlHttps('URL de couverture', coverUrl),
           sector: sector.trim(),
           ...(foundedAt.trim() ? { foundedAt: foundedAt.trim() } : {}),
           registrationCountry: query.data?.countryCode,
@@ -126,7 +127,7 @@ export default function OrganizationProfile() {
           legalRepresentative: legalRepresentative.trim(),
           officialPhone: officialPhone.trim(),
           institutionalEmail: institutionalEmail.trim(),
-          website: website.trim(),
+          website: urlHttps('Site Internet', website),
           socialLinks: [],
           activities: split(activities),
           locations: split(locations),

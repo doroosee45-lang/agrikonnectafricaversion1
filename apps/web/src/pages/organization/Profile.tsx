@@ -8,6 +8,7 @@ import { queryKeys } from '@/services/query';
 import { useAuthStore } from '@/store/auth';
 import { COLORS } from '@/theme';
 import { getActiveOrganizationId } from '@/lib/redirects';
+import { urlHttps, urlsHttps } from '@/lib/validation-client';
 
 const csv = (value: string) => value.split(',').map((item) => item.trim()).filter(Boolean);
 
@@ -75,12 +76,12 @@ export default function OrganizationProfile() {
         address: form.address.trim(),
         ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
         ...(form.email.trim() ? { email: form.email.trim() } : {}),
-        documents: csv(form.documents),
+        documents: urlsHttps('Documents', csv(form.documents)),
         profileDetails: {
           officialName: form.officialName.trim(),
           tradingName: form.tradingName.trim(),
-          logoUrl: form.logoUrl.trim(),
-          coverUrl: form.coverUrl.trim(),
+          logoUrl: urlHttps('URL du logo', form.logoUrl),
+          coverUrl: urlHttps('URL de couverture', form.coverUrl),
           sector: form.sector.trim(),
           ...(form.foundedAt.trim() ? { foundedAt: form.foundedAt.trim() } : {}),
           registrationCountry: query.data?.countryCode,
@@ -91,7 +92,7 @@ export default function OrganizationProfile() {
           headquartersAddress: form.headquartersAddress.trim(),
           officialPhone: form.officialPhone.trim(),
           institutionalEmail: form.institutionalEmail.trim(),
-          website: form.website.trim(),
+          website: urlHttps('Site Internet', form.website),
           socialLinks: [],
           activities: csv(form.activities),
           locations: csv(form.locations),

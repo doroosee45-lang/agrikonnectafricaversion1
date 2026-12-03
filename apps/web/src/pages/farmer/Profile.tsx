@@ -5,6 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 
 import { AuthGate, Button, Card, Chip, ErrorState, Input, Section, Text, TextArea } from '@/components/ui';
 import { authApi } from '@/services/endpoints';
+import { urlHttps } from '@/lib/validation-client';
 import { useAuthStore } from '@/store/auth';
 import { COLORS, DURATION, EASE } from '@/theme';
 import { useI18n } from '@/i18n';
@@ -48,7 +49,7 @@ export default function FarmerProfile() {
         lastName: form.lastName.trim(),
         ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
         ...(form.whatsapp.trim() ? { whatsapp: form.whatsapp.trim() } : {}),
-        avatarUrl: form.avatarUrl.trim() || null,
+        avatarUrl: urlHttps('URL de la photo de profil', form.avatarUrl) || null,
         locale: form.language,
         accountPreferences: {
           ...(me?.accountPreferences ?? {}),

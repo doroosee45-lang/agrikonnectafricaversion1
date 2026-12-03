@@ -58,6 +58,9 @@ const ECRANS_RETIRES = [
   'app/farmer/plots/[id]/precision-report.tsx', 'app/farmer/plots/[id]/plan.tsx',
   'app/farmer/plots/[id]/rotation.tsx', 'app/farmer/plots/[id]/recommendations.tsx',
   'app/public-site/agriculture/[country].tsx',
+  // Audit WM-F7 — écrans admin orphelins (statiques ou sans entrée de menu, sans équivalent Web).
+  'app/admin/compliance.tsx', 'app/admin/moderation.tsx', 'app/admin/jobs.tsx',
+  'app/admin/operations.tsx', 'app/admin/messages.tsx',
 ];
 /**
  * Écrans hors V1 CONSERVÉS : uniquement des redirections, vers lesquelles aucun
@@ -99,9 +102,20 @@ describe('périmètre V1 — appels au Core API', () => {
     assert.deepEqual(presents, []);
   });
 
-  it('préserve la route de conformité existante sans la promouvoir dans la navigation V1', () => {
-    assert.ok(existsSync(join(SRC, 'app/admin/compliance.tsx')));
-    assert.doesNotMatch(lire(join(SRC, 'lib/space-nav.ts')), /\/admin\/compliance/);
+  it('audit WM-F7 — aucune table de droits ne référence un écran admin supprimé', () => {
+    const nav = lire(join(SRC, 'lib/space-nav.ts'));
+    const web = lire(join(SRC, '../../web/src/components/layout/AppLayout.tsx'));
+    for (const route of ['/admin/compliance', '/admin/moderation', '/admin/jobs', '/admin/operations', '/admin/messages']) {
+      assert.ok(!nav.includes(`'${route}'`), `space-nav.ts → ${route}`);
+      assert.ok(!web.includes(`'${route}'`), `AppLayout.tsx → ${route}`);
+    }
+  });
+
+  it('audit WM-F7 — le code mort /public/lots (TraceSection, usePublicLot, publicApi.lot) est retiré', () => {
+    assert.ok(!lire(join(SRC, 'components/public-site/home/DataSections.tsx')).includes('TraceSection'));
+    assert.ok(!lire(join(SRC, 'hooks/usePublicData.ts')).includes('usePublicLot'));
+    assert.ok(!lire(join(SRC, 'services/api/endpoints.ts')).includes('/public/lots'));
+    assert.ok(!lire(join(SRC, '../../web/src/services/endpoints.ts')).includes('/public/lots'));
   });
 
   it('aucun lien ne mène à un écran hors V1 (retiré ou conservé en redirection)', () => {
@@ -110,6 +124,10 @@ describe('périmètre V1 — appels au Core API', () => {
     const arbitrees: string[] = [];
     for (const f of fichiers(SRC)) {
       if (ECRANS_HORS_V1.has(rel(f))) continue;
+      // Le client d'API contient des chemins BACKEND (ex. `GET /admin/jobs`, encore
+      // monté et lu par le tableau de bord), pas des liens d'écran : ils sont
+      // contrôlés par le test « aucun écran … n'appelle une route non montée ».
+      if (rel(f).startsWith('services/api/')) continue;
       const s = lire(f);
       for (const { route, re } of cibles) {
         if (!re.test(s)) continue;

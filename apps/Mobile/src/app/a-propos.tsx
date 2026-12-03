@@ -6,7 +6,7 @@ import { PageHeader, PublicShell } from '@/components/public-site/PublicShell';
 import { ContactCta } from '@/components/public-site/home/ClosingSections';
 import { StatsBand } from '@/components/public-site/home/TrustAndStats';
 import { Button, Card, Chip, Reveal, Section, Text } from '@/components/ui';
-import { RELEASE_TRACK } from '@/lib/platform';
+import { LIBELLES_A_PROPOS, ROLES_ATTRIBUES_V1, tx, versionsAPropos } from '@/lib/contenu-public';
 import { COLORS, DARK, TINTS } from '@/theme/colors';
 import { RADIUS, SPACING } from '@/theme/space';
 import { usePublicFarms, usePublicMap, useSoilStats } from '@/hooks/usePublicData';
@@ -37,7 +37,7 @@ const PRINCIPLES = [
 ];
 
 export default function APropos() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { width } = useWindowDimensions();
   const wide = width >= 900;
 
@@ -101,11 +101,12 @@ export default function APropos() {
         index={2}
         eyebrow={t('ui.perimetre_b5d08')}
         title={t('ui.ceQueLaPlateformeCouvre')}
-        subtitle={t('ui.cinqVersionsFonctionnellesLivreesDeLa')}
+        subtitle={tx(LIBELLES_A_PROPOS.perimetre, locale)}
         background={COLORS.pureWhite}
       >
         <View style={styles.track}>
-          {RELEASE_TRACK.map((release, index) => (
+          {/* Audit WM-M7 — feuille de route V1 → V10 (contenu-public.ts), V1 seule en service. */}
+          {versionsAPropos(locale).map((release, index) => (
             <Reveal key={release.tag} index={index} variant="left">
               <View style={styles.trackRow}>
                 <View style={styles.trackTag}>
@@ -114,6 +115,9 @@ export default function APropos() {
                   </Text>
                   <Text preset="caption" color={COLORS.slateGray}>
                     {release.name}
+                  </Text>
+                  <Text preset="caption" color={release.disponible ? COLORS.forestGreen : COLORS.slateGray}>
+                    {tx(release.disponible ? LIBELLES_A_PROPOS.enService : LIBELLES_A_PROPOS.prevue, locale)}
                   </Text>
                 </View>
                 <Text preset="bodySm" color={COLORS.textPrimary} style={styles.trackBody}>
@@ -146,13 +150,10 @@ export default function APropos() {
 
           <Card tone="white" style={styles.roleCard}>
             <Text preset="overline" color={COLORS.forestGreen}>{t('ui.attribuesParUnAdministrateur_1517b')}</Text>
-            <Text preset="bodySm" color={COLORS.slateGray} style={styles.lineHeight}>{t('ui.administrateurModerateurVerificateurPartenaireLa')}</Text>
+            <Text preset="bodySm" color={COLORS.slateGray} style={styles.lineHeight}>{tx(LIBELLES_A_PROPOS.rolesAttribues, locale)}</Text>
+            {/* Audit WM-M7 — rôles attribués en V1 uniquement. */}
             <View style={styles.chipRow}>
-              <Chip label="ADMIN" tone="neutral" size="sm" />
-              <Chip label="MODERATOR" tone="neutral" size="sm" />
-              <Chip label="VERIFIER" tone="neutral" size="sm" />
-              <Chip label="LAB_PARTNER" tone="neutral" size="sm" />
-              <Chip label="API_CLIENT" tone="neutral" size="sm" />
+              {ROLES_ATTRIBUES_V1.map((role) => <Chip key={role} label={role} tone="neutral" size="sm" />)}
             </View>
           </Card>
         </View>

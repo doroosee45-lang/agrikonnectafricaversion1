@@ -16,6 +16,7 @@ import {
   TextArea,
 } from '@/components/ui';
 import { cooperativeApi } from '@/services/endpoints';
+import type { ImportMembresResultat } from '@/services/types';
 import { queryKeys } from '@/services/query';
 import { useAuthStore } from '@/store/auth';
 import { formatNumber } from '@/lib/format';
@@ -38,20 +39,6 @@ const EXAMPLE_CSV = `email,consentscopes
 producteur@example.com,profile|plots
 productrice@example.com,profile`;
 
-interface ImportSummary {
-  totalLines: number;
-  created: number;
-  duplicates: number;
-  errors: number;
-  dryRun: boolean;
-}
-
-interface ImportRow {
-  line: number;
-  status: string;
-  email?: string;
-  reason?: string;
-}
 
 export default function OrganizationMemberImport() {
   const { t } = useI18n();
@@ -59,7 +46,7 @@ export default function OrganizationMemberImport() {
   const queryClient = useQueryClient();
   const isAuthenticated = useAuthStore((state) => state.status === 'authenticated');
   const [csv, setCsv] = useState('');
-  const [report, setReport] = useState<{ summary: ImportSummary; results: ImportRow[] } | null>(null);
+  const [report, setReport] = useState<ImportMembresResultat | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
   const cooperative = useQuery({
@@ -76,9 +63,9 @@ export default function OrganizationMemberImport() {
       cooperativeApi.importMembers(cooperativeId!, { csv, dryRun }).then((result) => result.data),
     onSuccess: (data) => {
       setFailure(null);
-      setReport(data as unknown as { summary: ImportSummary; results: ImportRow[] });
-      const summary = (data as unknown as { summary: ImportSummary }).summary;
-      if (!summary.dryRun) {
+      // Audit M-H1 — réponse typée au contrat serveur (plus de transtypage).
+      setReport(data);
+      if (!data.summary.dryRun) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.cooperatives.members(cooperativeId!) });
         void queryClient.invalidateQueries({ queryKey: queryKeys.cooperatives.overview(cooperativeId!) });
       }
@@ -204,19 +191,19 @@ export default function OrganizationMemberImport() {
                     </div>
                   </div>
 
-                  {report && report.results.filter((row) => row.status !== 'created').length > 0 ? (
+                  {/* Le serveur ne renvoie QUE les lignes en erreur ou en doublon (contrat M-H1). */}
+                  {report && report.results.length > 0 ? (
                     <div>
                       <Text preset="h4" style={{ marginBottom: 12 }}>{t('ui.lignesNonCreees')}</Text>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                         {report.results
-                          .filter((row) => row.status !== 'created')
                           .slice(0, 20)
                           .map((row) => (
                             <div
-                              key={`${row.line}-${row.email ?? ''}`}
+                              key={`${row.line}-${row.status}`}
                               style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}
                             >
-                              <Text preset="caption" color={COLORS.textPrimary}>{t('ui.ligne', { line: row.line, value: row.email ? ` · ${row.email}` : '' })}</Text>
+                              <Text preset="caption" color={COLORS.textPrimary}>{t('ui.ligne', { line: row.line, value: '' })}</Text>
                               <Chip
                                 label={row.reason ?? row.status}
                                 tone={row.status === 'duplicate' ? 'neutral' : 'error'}

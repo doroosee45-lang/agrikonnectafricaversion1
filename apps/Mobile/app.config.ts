@@ -32,11 +32,67 @@ const fichierFirebase = (variables: string[], parDefaut: string): string | undef
   return require('fs').existsSync(`./${parDefaut}`) ? `./${parDefaut}` : undefined;
 };
 
+/** Profils EAS distribués : jamais construits sans API https (audit WM-M6). */
+export const PROFILS_DISTRIBUES = ['preview', 'production'] as const;
+
+/**
+ * Audit WM-M6 — un APK `preview` ou un AAB `production` construit sans
+ * `EXPO_PUBLIC_API_BASE_URL` démarrait sur le repli `http://localhost:4000`
+ * (src/lib/config.ts) : application installable mais incapable d'atteindre
+ * un serveur. Le build échoue désormais tout de suite, avec la cause.
+ */
+export function verifierUrlApiDistribuee(env: Record<string, string | undefined> = process.env): void {
+  const profil = env.EAS_BUILD_PROFILE ?? '';
+  if (!(PROFILS_DISTRIBUES as readonly string[]).includes(profil)) return;
+  const url = (env.EXPO_PUBLIC_API_BASE_URL ?? '').trim();
+  let valide = false;
+  try {
+    const analyse = new URL(url);
+    valide = analyse.protocol === 'https:' && analyse.hostname.length > 0;
+  } catch {
+    valide = false;
+  }
+  if (!valide) {
+    throw new Error(
+      `Build EAS « ${profil} » refusé : EXPO_PUBLIC_API_BASE_URL doit être une URL https:// `
+        + `(valeur reçue : ${url ? `« ${url} »` : 'absente'}). Définis-la dans l'environnement EAS « ${profil} ».`,
+    );
+  }
+}
+
+type Plugin = NonNullable<ExpoConfig['plugins']>[number];
+type OptionsBuild = { ios?: Record<string, unknown>; android?: Record<string, unknown> };
+
+/**
+ * Fusionne des options dans l'entrée `expo-build-properties` d'app.json
+ * (minSdk 24 ; compileSdk 37 et targetSdk 36 = valeurs de React Native 0.88,
+ * node_modules/react-native/gradle/libs.versions.toml ; ABI armeabi-v7a +
+ * arm64-v8a) au lieu d'en ajouter une seconde : deux entrées du même plugin
+ * s'écraseraient au prebuild.
+ */
+export function avecProprietesBuild(plugins: Plugin[], ajout: OptionsBuild): Plugin[] {
+  const index = plugins.findIndex((p) => p === 'expo-build-properties' || (Array.isArray(p) && p[0] === 'expo-build-properties'));
+  const existant = index >= 0 && Array.isArray(plugins[index]) ? ((plugins[index] as unknown[])[1] as OptionsBuild | undefined) : undefined;
+  const actuel: OptionsBuild = existant ?? {};
+  const fusion: Plugin = ['expo-build-properties', {
+    ...actuel,
+    ios: { ...(actuel.ios ?? {}), ...(ajout.ios ?? {}) },
+    android: { ...(actuel.android ?? {}), ...(ajout.android ?? {}) },
+  }];
+  return index >= 0 ? plugins.map((p, i) => (i === index ? fusion : p)) : [...plugins, fusion];
+}
+
 export default ({ config }: ConfigContext): ExpoConfig => {
+  verifierUrlApiDistribuee();
   const base = config as ExpoConfig;
+  // HTTP en clair autorisé UNIQUEMENT si l'API configurée est en http://
+  // (build de test vers un serveur local) ; jamais pour une API https.
+  const enClair = (process.env.EXPO_PUBLIC_API_BASE_URL ?? '').startsWith('http://');
   const appels = process.env.EXPO_PUBLIC_NATIVE_CALLS === 'true';
   const push = appels || process.env.EXPO_PUBLIC_PUSH === 'true';
-  if (!push) return base;
+  if (!push) {
+    return { ...base, plugins: avecProprietesBuild(base.plugins ?? [], { android: { usesCleartextTraffic: enClair } }) };
+  }
 
   const micro = 'AgriKonnect utilise le micro uniquement pendant les appels audio que vous passez ou acceptez.';
   // Sonneries : VIBRATE (motifs des canaux messages / appels), WAKE_LOCK (réveil
@@ -84,20 +140,15 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ),
     },
     plugins: [
-      ...(base.plugins ?? []),
+      // React Native Firebase exige des frameworks statiques sur iOS ; options
+      // fusionnées dans l'entrée unique `expo-build-properties` d'app.json.
+      ...avecProprietesBuild(base.plugins ?? [], {
+        ios: { useFrameworks: 'static' },
+        android: { usesCleartextTraffic: enClair },
+      }),
       'expo-dev-client',
       '@react-native-firebase/app',
       '@react-native-firebase/messaging',
-      // React Native Firebase exige des frameworks statiques sur iOS.
-      // HTTP en clair autorisé UNIQUEMENT si l'API configurée est en http://
-      // (build de test vers un serveur local) ; jamais pour une API https.
-      [
-        'expo-build-properties',
-        {
-          ios: { useFrameworks: 'static' },
-          android: { usesCleartextTraffic: (process.env.EXPO_PUBLIC_API_BASE_URL ?? '').startsWith('http://') },
-        },
-      ],
       // Pas d'option `color` : expo-notifications déclarerait
       // com.google.firebase.messaging.default_notification_color, déjà déclaré par
       // @react-native-firebase/messaging → échec de fusion du manifeste (build EAS).

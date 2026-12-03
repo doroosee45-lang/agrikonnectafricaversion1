@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 
 import { AuthGate, Button, Card, ErrorState, LoadingState, Section, Text } from '@/components/ui';
 import { adminApi } from '@/services/endpoints';
@@ -12,6 +12,22 @@ import { useI18n } from '@/i18n';
 export default function AdminReports() {
   const { t } = useI18n();
   const isAuthenticated = useAuthStore((state) => state.status === 'authenticated');
+
+  /**
+   * Audit WM-M3 — téléchargement authentifié (en-tête Authorization), puis
+   * enregistrement local via une URL `blob:` révoquée aussitôt.
+   */
+  const exportFarms = useMutation({
+    mutationFn: () => adminApi.exportFarmsCsv(),
+    onSuccess: (csv) => {
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const lien = document.createElement('a');
+      lien.href = url;
+      lien.download = `agrikonnect-exploitations-${new Date().toISOString().slice(0, 10)}.csv`;
+      lien.click();
+      URL.revokeObjectURL(url);
+    },
+  });
 
   const dashboard = useQuery({
         queryKey: queryKeys.admin.dashboard({}),
@@ -37,8 +53,9 @@ export default function AdminReports() {
                   <Text preset="bodyMd" color={COLORS.textPrimary} style={{ fontWeight: 600 }}>{t('ui.exportDesExploitations')}</Text>
                   <Text preset="caption" color={COLORS.slateGray}>{t('ui.getAdminExportFarmsFichierGenere')}</Text>
                 </div>
-                <Button label={t('ui.telecharger')} onClick={() => window.open(adminApi.exportFarms(), '_blank')} variant="outline" size="sm" />
+                <Button label={t('ui.telecharger')} onClick={() => exportFarms.mutate()} loading={exportFarms.isPending} variant="outline" size="sm" />
               </Card>
+              {exportFarms.isError ? <ErrorState error={exportFarms.error} showRequestId /> : null}
             </motion.div>
 
             <Card tone="pale" style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>

@@ -144,3 +144,21 @@ services:
       - type: rewrite
         source: /*
         destination: /index.html
+    # Audit WM-M2 — en-têtes de sécurité du site (toutes les routes).
+    # CSP : scripts du site seulement ; API et temps réel officiels ; stockage
+    # Supabase (médias signés, téléversements) ; Sentry ; LiveKit (appels) ;
+    # tuiles cartographiques (OpenStreetMap, Esri) ; polices Google Fonts.
+    # Toute nouvelle origine tierce doit être ajoutée ici, explicitement.
+    headers:
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://agrikonnect-api.onrender.com https://*.supabase.co https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://server.arcgisonline.com; media-src 'self' blob: https://agrikonnect-api.onrender.com https://*.supabase.co; connect-src 'self' https://agrikonnect-api.onrender.com wss://agrikonnect-api.onrender.com https://*.supabase.co https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io https://*.livekit.cloud wss://*.livekit.cloud; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: X-Frame-Options
+        value: DENY

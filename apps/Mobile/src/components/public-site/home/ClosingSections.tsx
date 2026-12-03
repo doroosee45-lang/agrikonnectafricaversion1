@@ -7,7 +7,7 @@ import { COLORS, DARK, TINTS } from '@/theme/colors';
 import { RADIUS, SPACING } from '@/theme/space';
 
 import { Accordion, Button, Card, Chip, Reveal, Section, Text } from '@/components/ui';
-import { RELEASE_TRACK } from '@/lib/platform';
+import { LIBELLES, LIBELLES_A_PROPOS, tx, versionsAPropos } from '@/lib/contenu-public';
 import { FAQ_ENTRIES } from '@/lib/faq';
 import { VERT } from '../../../theme/agrikonnect';
 
@@ -17,21 +17,22 @@ const HOME_FAQ_IDS = ['provenance', 'verification', 'contacts', 'carte', 'statis
 /**
  * Section 11 — le périmètre fonctionnel, version par version.
  *
- * Ce calendrier est celui du cahier des charges (V1 → V5) : il décrit ce qui
- * est livré, pas une promesse commerciale.
+ * Feuille de route V1 → V10 (contenu-public.ts) : la V1 est en service, les
+ * versions suivantes sont affichées comme évolutions prévues, jamais « livrées ».
  */
 export function RoadmapSection() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { width } = useWindowDimensions();
   const wide = width >= 900;
 
-  const versions = RELEASE_TRACK;
+  // Audit WM-M7 — feuille de route V1 → V10 (contenu-public.ts), V1 seule en service.
+  const versions = versionsAPropos(locale);
 
   return (
     <Section compact
       index={8}
       eyebrow={t('ui.perimetre_b5d08')}
-      title={t('ui.cinqVersionsUneMemeExigence')}
+      title={tx(LIBELLES.feuilleDeRouteTitre, locale)}
       subtitle={t('ui.chaqueVersionAjouteDesUsagesSans')}
       background={COLORS.naturalWhite}
     >
@@ -51,7 +52,11 @@ export function RoadmapSection() {
                 <Text preset="h3" color={COLORS.forestGreen}>
                   {version.tag} · {version.name}
                 </Text>
-                <Chip label={t('ui.livre')} tone="success" size="sm" icon="checkmark-circle" />
+                {version.disponible ? (
+                  <Chip label={tx(LIBELLES_A_PROPOS.enService, locale)} tone="success" size="sm" icon="checkmark-circle" />
+                ) : (
+                  <Chip label={tx(LIBELLES_A_PROPOS.prevue, locale)} tone="neutral" size="sm" />
+                )}
               </View>
               <Text preset="bodySm" color={COLORS.slateGray} style={styles.lineHeight}>
                 {version.body}

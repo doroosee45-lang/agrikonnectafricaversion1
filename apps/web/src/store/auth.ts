@@ -1,9 +1,35 @@
 import { create } from 'zustand';
 
+import { deconnecterTempsReel } from '@/features/calls/realtime';
+import { setActiveOrganizationId } from '@/lib/redirects';
 import { authApi } from '@/services/endpoints';
 import { setSessionLostHandler } from '@/services/http';
+import { queryClient } from '@/services/query';
+import { realtime } from '@/services/realtime';
 import { profileStorage, sessionStore } from '@/services/session';
 import type { LoginPayload, MeResult, PublicUser, RegisterPayload, Session } from '@/services/types';
+
+/**
+ * Audit W-H2 — purge locale COMPLÈTE d'une session (déconnexion volontaire,
+ * session expirée ou révoquée, restauration impossible).
+ *
+ * Sur un poste partagé, rien du compte précédent ne doit survivre :
+ * - le cache React Query (sinon le compte suivant voit les écrans en cache
+ *   du précédent pendant `staleTime`) ;
+ * - l'organisation active (sinon chaque requête porte un `X-Organization-Id`
+ *   étranger → 404 « Organisation introuvable » côté serveur) ;
+ * - les sockets temps réel (messagerie, appels) ;
+ * - les jetons, la preuve MFA et le profil.
+ * Parité : apps/Mobile/src/store/auth.ts (logout).
+ */
+export async function purgerSessionLocale(): Promise<void> {
+  realtime.disconnect();
+  deconnecterTempsReel();
+  queryClient.clear();
+  setActiveOrganizationId(null);
+  await sessionStore.clear();
+  await profileStorage.clear();
+}
 
 /**
  * Session applicative.
@@ -53,7 +79,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
   });
 
   setSessionLostHandler(() => {
-    void profileStorage.clear();
+    void purgerSessionLocale();
     set({ status: 'anonymous', user: null, permissions: [], pendingMfa: null });
   });
 
@@ -90,7 +116,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
           set({ status: 'authenticated', user: cached, permissions: [] });
           return;
         }
-        await sessionStore.clear();
+        await purgerSessionLocale();
         set({ status: 'anonymous', user: null, permissions: [] });
       }
     },
@@ -148,8 +174,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       } catch {
         // La déconnexion locale prime : le serveur révoquera le jeton à expiration.
       }
-      await sessionStore.clear();
-      await profileStorage.clear();
+      await purgerSessionLocale();
       set({ status: 'anonymous', user: null, permissions: [], pendingMfa: null });
     },
 

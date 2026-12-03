@@ -5,6 +5,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 
 import { AuthGate, Button, Card, ErrorState, Input, LoadingState, Section, Text, TextArea } from '@/components/ui';
 import { farmApi, plotApi, referenceApi } from '@/services/endpoints';
+import { lireGeometrie } from '@/lib/validation-client';
 import { queryKeys } from '@/services/query';
 import { useAuthStore } from '@/store/auth';
 import { COLORS, DURATION, EASE } from '@/theme';
@@ -50,12 +51,8 @@ export default function FarmerPlotCreate() {
   }, [plot.data]);
   const save = useMutation({
     mutationFn: async () => {
-      let parsedGeometry: unknown;
-      try {
-        parsedGeometry = JSON.parse(geometry);
-      } catch {
-        throw new Error('La géométrie doit être un GeoJSON valide.');
-      }
+      // Audit WM-F6 — GeoJSON analysé et borné (≤ 2 000 sommets par anneau, ≤ 10 anneaux) avant envoi.
+      const parsedGeometry = lireGeometrie(geometry);
       const payload = {
         farmId: farmId.trim(),
         name: name.trim(),

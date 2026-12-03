@@ -3,8 +3,11 @@ import type { PublicUser, Session } from './types';
 /**
  * Détenteur unique de la session.
  *
- * - les jetons vivent en mémoire + `sessionStorage` : jamais dans le state
- *   Zustand, donc jamais sérialisés dans un log ou un snapshot React ;
+ * - les jetons vivent en mémoire + `sessionStorage` UNIQUEMENT (audit WM-M1) :
+ *   jamais dans `localStorage` (qui survit à la fermeture du navigateur et
+ *   ferait d'une injection de script une prise de session durable), jamais
+ *   dans le state Zustand, donc jamais sérialisés dans un log ou un snapshot ;
+ *   conséquence assumée : fermer l'onglet ferme la session ;
  * - le refresh est rotatif (AUTH-05) : chaque rafraîchissement remplace les
  *   deux jetons. Un seul refresh à la fois — les 401 simultanés attendent la
  *   même promesse (`pendingRefresh`).
@@ -28,9 +31,30 @@ let expiresAt: number | null = null;
 let pendingRefresh: Promise<string | null> | null = null;
 let refreshHandler: ((token: string) => Promise<Session | null>) | null = null;
 
+/** Clés de session : jamais persistées dans `localStorage`. */
+export const CLES_SESSION = [ACCESS_KEY, REFRESH_KEY, PROFILE_KEY, MFA_PROOF_KEY] as const;
+
+/**
+ * Migration unique des versions antérieures, qui écrivaient AUSSI dans
+ * `localStorage` : la valeur est reprise dans `sessionStorage` (la session en
+ * cours n'est pas coupée), puis la copie persistante est EFFACÉE.
+ */
+export function migrerStockageHerite(): void {
+  try {
+    for (const cle of CLES_SESSION) {
+      const herite = localStorage.getItem(cle);
+      if (herite === null) continue;
+      if (sessionStorage.getItem(cle) === null) sessionStorage.setItem(cle, herite);
+      localStorage.removeItem(cle);
+    }
+  } catch {
+    // stockage désactivé : rien à migrer
+  }
+}
+
 function readStorage(key: string): string | null {
   try {
-    return sessionStorage.getItem(key) ?? localStorage.getItem(key);
+    return sessionStorage.getItem(key);
   } catch {
     return null;
   }
@@ -39,7 +63,6 @@ function readStorage(key: string): string | null {
 function writeStorage(key: string, value: string): void {
   try {
     sessionStorage.setItem(key, value);
-    localStorage.setItem(key, value);
   } catch {
     // quota dépassé ou stockage désactivé : la session reste en mémoire
   }
@@ -48,7 +71,7 @@ function writeStorage(key: string, value: string): void {
 function removeStorage(key: string): void {
   try {
     sessionStorage.removeItem(key);
-    localStorage.removeItem(key);
+    localStorage.removeItem(key); // reliquat éventuel d'une version antérieure
   } catch {
     // ignore
   }
@@ -92,6 +115,7 @@ export const sessionStore = {
   },
 
   async restore(): Promise<{ accessToken: string | null; refreshToken: string | null }> {
+    migrerStockageHerite();
     const storedAccess = readStorage(ACCESS_KEY);
     const storedRefresh = readStorage(REFRESH_KEY);
     accessToken = storedAccess;
@@ -147,9 +171,7 @@ export const sessionStore = {
 export const profileStorage = {
   async save(user: PublicUser): Promise<void> {
     try {
-      const raw = JSON.stringify(user);
-      sessionStorage.setItem(PROFILE_KEY, raw);
-      localStorage.setItem(PROFILE_KEY, raw);
+      sessionStorage.setItem(PROFILE_KEY, JSON.stringify(user));
     } catch {
       // ignore
     }
