@@ -105,6 +105,9 @@ const PublicAbout = lazy(() => import('@/pages/public/About'));
 const PublicServiceDetail = lazy(() => import('@/pages/public/ServiceDetail'));
 const PublicFarmers = lazy(() => import('@/pages/public/Farmers'));
 const PublicFarmProfile = lazy(() => import('@/pages/public/FarmProfile'));
+const PublicFilieres = lazy(() => import('@/pages/public/Filieres'));
+const PublicFiliere = lazy(() => import('@/pages/public/Filiere'));
+const PublicOpportunites = lazy(() => import('@/pages/public/Opportunites'));
 const PublicCooperatives = lazy(() => import('@/pages/public/Cooperatives'));
 const PublicCooperativeProfile = lazy(() => import('@/pages/public/CooperativeProfile'));
 const PublicCountryLanguageSelector = lazy(() => import('@/pages/public/CountryLanguageSelector'));
@@ -146,6 +149,9 @@ function App() {
             <Route path="/services/:serviceId" element={<PublicServiceDetail />} />
             <Route path="/public/farmers" element={<PublicFarmers />} />
             <Route path="/public/farms/:slug" element={<PublicFarmProfile />} />
+            <Route path="/public/filieres" element={<PublicFilieres />} />
+            <Route path="/public/filieres/:slug" element={<PublicFiliere />} />
+            <Route path="/public/opportunites" element={<PublicOpportunites />} />
             <Route path="/public/cooperatives" element={<PublicCooperatives />} />
             <Route path="/public/cooperatives/:slug" element={<PublicCooperativeProfile />} />
             <Route path="/public/country-language" element={<PublicCountryLanguageSelector />} />

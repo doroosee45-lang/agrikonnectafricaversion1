@@ -1434,3 +1434,56 @@ test('PUB-01 : la fiche publique expose parcelles et lots en liste blanche stric
     }
   }
 });
+
+test('PUB-01 : l’annuaire public expose le nom et l’avatar de l’exploitant, jamais ses coordonnées', async () => {
+  const ferme = (slug, organization) => ({
+    id: `farm_${slug}`,
+    organizationId: ORG,
+    slug,
+    name: `Ferme ${slug}`,
+    farmType: 'FAMILIALE',
+    countryCode: 'CD',
+    province: 'Kwilu',
+    territory: 'Kikwit',
+    isPublic: true,
+    deletedAt: null,
+    verificationStatus: null,
+    verifiedAt: null,
+    updatedAt: new Date('2026-12-01T00:00:00Z'),
+    crops: [{ crop: { slug: 'manioc', names: { fr: 'Manioc' } } }],
+    media: [{ url: 'https://cdn/ferme.jpg' }],
+    organization,
+  });
+  const responsable = {
+    firstName: 'Awa',
+    lastName: 'Kabila',
+    avatarUrl: 'https://cdn/awa.jpg',
+    phone: '+243810000000',
+    email: 'awa@test.cd',
+    whatsapp: '+243810000001',
+  };
+  const individuelle = { id: ORG, type: 'INDIVIDUAL', name: 'Espace Awa', settings: {}, profileDetails: {}, memberships: [{ userId: 'user_1', user: responsable }] };
+  const coop = {
+    id: OTHER,
+    type: 'COOPERATIVE',
+    name: 'Coopérative du Kivu',
+    settings: { publicProfile: true },
+    profileDetails: { logoUrl: 'https://cdn/logo.png', officialPhone: '+243820000000' },
+    memberships: [{ userId: 'user_2', user: { ...responsable, firstName: 'Président' } }],
+  };
+  const { restore } = await withFakePrisma(prisma, store({ farm: [ferme('a', individuelle), ferme('b', coop)], profile: [] }));
+  try {
+    const { items } = await publicService.listPublicFarms({ page: 1, limit: 20 });
+    const parSlug = Object.fromEntries(items.map((item) => [item.slug, item]));
+    assert.deepEqual(parSlug.a.owner, { displayName: 'Awa Kabila', avatarUrl: 'https://cdn/awa.jpg', role: 'PRODUCER' });
+    assert.deepEqual(parSlug.b.owner, { displayName: 'Coopérative du Kivu', avatarUrl: 'https://cdn/logo.png', role: 'COOPERATIVE' });
+    assert.equal(parSlug.a.imageUrl, 'https://cdn/ferme.jpg');
+    assert.equal(parSlug.a.territory, 'Kikwit');
+    const brut = JSON.stringify(items);
+    for (const interdit of ['+243', 'awa@test.cd', 'user_1', 'user_2', 'Président', 'memberships', 'settings', 'profileDetails', 'organizationId']) {
+      assert.equal(brut.includes(interdit), false, `donnée privée exposée : ${interdit}`);
+    }
+  } finally {
+    restore();
+  }
+});

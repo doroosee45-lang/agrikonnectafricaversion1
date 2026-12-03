@@ -1113,3 +1113,39 @@
 /* Fiche publique d’exploitation : grille 2/3 – 1/3, empilée sous 960 px. */
 .fiche-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 @media (max-width: 960px) { .fiche-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Annuaire public : carte d'exploitation illustrée (parité Mobile CarteExploitation). */
+.annuaire-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: stretch; }
+.carte-exploitation { display: flex; height: 100%; flex-direction: column; overflow: hidden; border: 1px solid rgba(18, 76, 52, .12); border-radius: 22px; background: #fff; box-shadow: 0 10px 28px rgba(18, 76, 52, .07); transition: transform 200ms ease, box-shadow 200ms ease; }
+.carte-exploitation:hover { transform: translateY(-4px); box-shadow: 0 18px 38px rgba(18, 76, 52, .13); }
+.carte-exploitation-visuel { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: var(--vert-50); }
+.carte-exploitation-visuel img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 300ms ease; }
+.carte-exploitation:hover .carte-exploitation-visuel img { transform: scale(1.035); }
+.carte-exploitation-visuel::after { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,36,26,0) 45%, rgba(8,36,26,.78) 100%); content: ''; pointer-events: none; }
+.carte-exploitation-statut { position: absolute; top: 12px; left: 12px; z-index: 1; padding: 5px 12px; border-radius: 999px; background: rgba(138, 91, 34, .92); color: #fff; font-size: 12px; font-weight: 700; }
+.carte-exploitation-statut.est-verifiee { background: rgba(14, 58, 41, .9); }
+.carte-exploitation-lieu { position: absolute; left: 14px; right: 14px; bottom: 12px; z-index: 1; color: #fafbfa; font-size: 13px; font-weight: 600; text-shadow: 0 2px 10px rgba(0,0,0,.4); }
+.carte-exploitation-profil { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid rgba(18, 76, 52, .08); background: #fbfaf6; }
+.carte-exploitation-avatar { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid #d6a64f; }
+.carte-exploitation-initiales { display: grid; place-items: center; background: #124c34; color: #f2d9a5; font-size: 15px; font-weight: 800; letter-spacing: .04em; }
+.carte-exploitation-corps { display: flex; flex: 1; flex-direction: column; gap: 10px; padding: 18px; }
+.carte-exploitation-description { margin: 0; color: #5b6b63; font-size: 14px; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.carte-exploitation-bouton { width: 100%; margin-top: auto; }
+@media (max-width: 1024px) { .annuaire-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .annuaire-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
+
+/* Opportunités : feuille de route V1 → V10 (V1 disponible mise en avant). */
+.feuille-de-route { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.etape-route { display: flex; flex-direction: column; gap: 8px; padding: 18px; border: 1px solid rgba(18, 76, 52, .12); border-radius: 18px; background: #fff; }
+.etape-route.est-disponible { grid-column: span 2; background: linear-gradient(135deg, #0e3a29 0%, #124c34 100%); border-color: #124c34; color: #fff; }
+.etape-route-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.etape-route-version { font-family: ui-serif, Georgia, serif; font-size: 26px; font-weight: 800; color: #124c34; }
+.est-disponible .etape-route-version { color: #f2d9a5; }
+.etape-route-statut { padding: 3px 10px; border-radius: 999px; background: rgba(138, 91, 34, .12); color: #8a5b22; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.est-disponible .etape-route-statut { background: #d6a64f; color: #1f1a10; }
+.etape-route-titre { margin: 0; font-size: 16px; line-height: 1.3; color: #1d2b24; }
+.est-disponible .etape-route-titre { color: #fff; font-size: 18px; }
+.etape-route-points { margin: 0; padding-left: 16px; color: #5b6b63; font-size: 13px; line-height: 1.55; }
+.est-disponible .etape-route-points { color: rgba(255, 255, 255, .9); }
+@media (max-width: 1100px) { .feuille-de-route { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .feuille-de-route { grid-template-columns: minmax(0, 1fr); } .etape-route.est-disponible { grid-column: auto; } }

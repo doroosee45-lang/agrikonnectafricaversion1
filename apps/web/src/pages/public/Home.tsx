@@ -1,5 +1,4 @@
-﻿import { motion } from 'framer-motion';
-import { Link, useLocation } from 'react-router-dom';
+﻿import { Link, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
@@ -11,9 +10,10 @@ import { publicApi } from '@/services/endpoints';
 
 import { BlogNewsSection } from './BlogNewsSection';
 import { CartePhoto } from '@/components/public/CartePhoto';
+import { IMAGES_CONTENU } from '@/components/public/imagesContenu';
+import { FILIERES, tx } from '@/lib/contenu-public';
 import { queryClient } from '@/services/query';
-import { SERVICES } from '@/lib/platform';
-import { COLORS, DURATION, EASE } from '@/theme';
+import { COLORS } from '@/theme';
 import { VERT, TERRE, CREME, ENCRE } from '@/theme/agrikonnect';
 import { useI18n } from '@/i18n';
 import MapPage from './MapPage';
@@ -38,6 +38,20 @@ const SECTION_IMAGES = {
   traceability: new URL('../../assets/partenaires/identite.jpg', import.meta.url).href,
   soil: new URL('../../assets/partenaires/sol-sonde.jpg', import.meta.url).href,
 };
+
+/**
+ * Section « Une plateforme complète pour l'agriculture africaine » : les six
+ * fonctionnalités de la plateforme, MÊME liste et MÊMES images que le Mobile
+ * (`PLATFORM_FEATURES`, WebHomeSections.tsx), affichées au style des cartes Services.
+ */
+const FONCTIONNALITES_PLATEFORME = [
+  { id: 'traceability', titre: 'ui.tracabiliteEtOrigine', texte: 'ui.chaqueLotPorteSonExploitationSa', image: SECTION_IMAGES.traceability },
+  { id: 'market', titre: 'ui.marcheEtCommandes', texte: 'ui.annoncesDemandesDAchatOffresEt', image: SECTION_IMAGES.market },
+  { id: 'investment', titre: 'ui.investissementEtProjets', texte: 'ui.portefeuilleDeProjetsDataRoomRapports', image: SECTION_IMAGES.project },
+  { id: 'insights', titre: 'ui.donneesDeMarche', texte: 'ui.prixVolumesEtActiviteAgregesAvec', image: SECTION_IMAGES.map },
+  { id: 'cooperative', titre: 'ui.cooperatives', texte: 'ui.regroupementDeProducteursVolumesConsolidesEt', image: SECTION_IMAGES.cooperative },
+  { id: 'ai', titre: 'ui.assistanceIa', texte: 'ui.analysesDeCulturesDocumentsEtCopilote', image: new URL('../../assets/hero/technologie-capteurs.jpg', import.meta.url).href },
+] as const;
 
 /* ────────────────────────────────────────────────────────────
  * Données des diapositives Hero — spécifiques à la page d’accueil.
@@ -219,7 +233,7 @@ function SoilsSection() {
 }
 
 export default function Home() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const location = useLocation();
 
   useEffect(() => {
@@ -318,30 +332,14 @@ export default function Home() {
             gap: 20,
           }}
         >
-          {[
-            {
-              titre: t('ui.filieresVegetales'),
-              description: t('ui.cerealesTuberculesLegumineusesEtCulturesDe'),
-            },
-            {
-              titre: t('ui.elevageEtCheptel'),
-              description: t('ui.suiviDesAnimauxDeclarationsDeProduction'),
-            },
-            {
-              titre: t('ui.aquacultureEtPisciculture'),
-              description: t('ui.bassinsAlimentsEtTracabiliteDesPoissons'),
-            },
-            {
-              titre: t('ui.apiculture'),
-              description: t('ui.ruchersProductionDeMielEtPollinisation'),
-            },
-          ].map((f, index) => (
-            <Card key={f.titre} tone="white" hover style={{ padding: 0, overflow: 'hidden' }}>
-              <img className="home-card-image" src={[CULTURE_IMAGES.manioc, new URL('../../assets/hero/elevage.jpg', import.meta.url).href, CULTURE_IMAGES.riz, SECTION_IMAGES.training][index]} alt={f.titre} loading="lazy" decoding="async" />
+          {/* Les 4 filières du contenu public (parité Mobile) : « Explorer » ouvre la page de lecture. */}
+          {FILIERES.map((f) => (
+            <Card key={f.slug} tone="white" hover style={{ padding: 0, overflow: 'hidden' }}>
+              <img className="home-card-image" src={IMAGES_CONTENU[f.image]} alt={tx(f.titre, locale)} loading="lazy" decoding="async" />
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 20 }}>
-                <Text preset="h4" color={ENCRE[900]}>{f.titre}</Text>
-                <Text preset="bodyMd" color={ENCRE[500]} style={{ flex: 1 }}>{f.description}</Text>
-                <Link to="/auth/register"><Button label={t('ui.explorer')} variant="ghost" size="sm" /></Link>
+                <Text preset="h4" color={ENCRE[900]}>{tx(f.titre, locale)}</Text>
+                <Text preset="bodyMd" color={ENCRE[500]} style={{ flex: 1 }}>{tx(f.sousTitre, locale)}</Text>
+                <Link to={`/public/filieres/${f.slug}`}><Button label={t('ui.explorer')} variant="ghost" size="sm" /></Link>
               </div>
             </Card>
           ))}
@@ -402,14 +400,17 @@ export default function Home() {
             {
               titre: t('ui.vendreMaProduction'),
               description: t('ui.publiezUneAnnonceEtRecevezDes'),
+              profil: 'producteurs',
             },
             {
               titre: t('ui.acheterEnGros'),
               description: t('ui.trouvezDesProducteursEtCooperativesPour'),
+              profil: 'acheteurs',
             },
             {
               titre: t('ui.organiserLeTransport'),
               description: t('ui.demandezUnDevisDeTransportPour'),
+              profil: 'transporteurs',
             },
           ].map((o, index) => (
             <Card key={o.titre} tone="white" hover style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -420,7 +421,7 @@ export default function Home() {
               <Text preset="bodyMd" color={ENCRE[500]} style={{ flex: 1 }}>
                 {o.description}
               </Text>
-              <Link to="/auth/register">
+              <Link to={`/public/opportunites#${o.profil}`}>
                 <Button label={t('ui.commencer')} variant="ghost" size="sm" />
               </Link>
             </Card>
@@ -452,40 +453,20 @@ export default function Home() {
           <Text preset="h2" style={{ marginBottom: 16 }}>{t('ui.unePlateformeCompletePourLAgriculture')}</Text>
           <Text preset="bodyMd" color={ENCRE[500]} style={{ maxWidth: 600, margin: '0 auto' }}>{t('ui.deLaParcelleAuMarcheEn')}</Text>
         </div>
-        <div
-          className="home-card-grid"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-            gap: 24,
-          }}
-        >
-          {SERVICES.map((service, index) => (
-            <motion.div
-              key={service.id}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-50px' }}
-              transition={{
-                duration: DURATION.base / 1000,
-                delay: index * 0.05,
-                ease: EASE.out,
-              }}
-            >
-              <Card tone="white" hover style={{ height: '100%', display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <img className="home-card-image" src={[SECTION_IMAGES.traceability, SECTION_IMAGES.market, SECTION_IMAGES.project, SECTION_IMAGES.map, SECTION_IMAGES.cooperative, new URL('../../assets/hero/technologie-capteurs.jpg', import.meta.url).href][index]} alt={service.title} loading="lazy" decoding="async" />
-                <div style={{ fontSize: 32, marginBottom: 8 }}>{service.icon}</div>
-                <Text preset="h4" color={COLORS.textPrimary}>
-                  {service.title}
-                </Text>
-                <Text preset="bodyMd" color={COLORS.slateGray} style={{ flex: 1 }}>
-                  {service.body}
-                </Text>
-                <Link to="/services">
-                  <Button label={t('ui.ouvrir')} variant="ghost" size="sm" />
-                </Link>
-              </Card>
-            </motion.div>
+        {/* Même style que les cartes de la page Services (photo + voile + bouton terre). */}
+        <div className="services-grid">
+          {FONCTIONNALITES_PLATEFORME.map((fonction, index) => (
+            <CartePhoto
+              key={fonction.id}
+              numero={index + 1}
+              image={fonction.image}
+              alt={t(fonction.titre)}
+              titre={t(fonction.titre)}
+              resume={t(fonction.texte)}
+              lignesResume={4}
+              vers="/services"
+              libelleBouton={t('ui.ouvrir')}
+            />
           ))}
         </div>
       </Section>

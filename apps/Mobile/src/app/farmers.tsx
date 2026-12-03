@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-import { FarmCard } from '@/components/public-site/FarmCard';
+import { CarteExploitation } from '@/components/public-site/CarteExploitation';
 import { PageHeader, PublicShell } from '@/components/public-site/PublicShell';
 import {
   Button,
@@ -30,7 +31,7 @@ export default function Farmers() {
   const { t } = useI18n();
   const { locale } = useI18n();
   const { width } = useWindowDimensions();
-  const wide = width >= 900;
+  const colonnes = width >= 1000 ? 3 : width >= 640 ? 2 : 1;
 
   const [search, setSearch] = useState('');
   const [country, setCountry] = useState<string | null>(null);
@@ -50,12 +51,12 @@ export default function Farmers() {
 
   return (
     <PublicShell active="farmers">
-      <PageHeader
-        index={1}
-        eyebrow={t('ui.annuaire')}
-        title={t('ui.lesProducteursDuReseau')}
-        subtitle={t('ui.fichesPubliquesSurfaceDeclareeCulturesStatut')}
-      />
+      {/* Hero officiel des pages publiques (parité Web /public/farmers). */}
+      <PageHeader compact eyebrow={t('ui.annuaireSurtitre')} title={t('ui.annuaireTitre')} subtitle={t('ui.annuaireSousTitre')}>
+        <Pressable accessibilityRole="link" onPress={() => router.push('/accueil' as never)} style={styles.retourHero}>
+          <Text preset="bodyMedium" color="#ffffff">{t('ui.actuRetourALAccueil')}</Text>
+        </Pressable>
+      </PageHeader>
 
       <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         <Reveal variant="up">
@@ -96,10 +97,10 @@ export default function Farmers() {
           />
         ) : (
           <>
-            <View style={[styles.grid, wide ? styles.gridWide : null]}>
+            <View style={styles.grid}>
               {farms.map((farm, index) => (
-                <Reveal key={farm.slug} index={index % 3} variant="up" style={styles.item}>
-                  <FarmCard farm={farm} locale={locale} />
+                <Reveal key={farm.slug} index={index % 3} variant="up" style={[styles.item, { width: `${100 / colonnes}%` }]}>
+                  <CarteExploitation farm={farm} />
                 </Reveal>
               ))}
             </View>
@@ -130,9 +131,17 @@ export default function Farmers() {
 const styles = StyleSheet.create({
   section: { paddingTop: 40, paddingBottom: 56, gap: SPACING.xl },
   filters: { gap: SPACING.md },
-  grid: { gap: SPACING.md },
-  gridWide: { flexDirection: 'row', flexWrap: 'wrap' },
-  item: { flex: 1, minWidth: 270 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -SPACING.sm },
+  item: { paddingHorizontal: SPACING.sm, paddingBottom: SPACING.lg },
+  retourHero: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.45)',
+    borderRadius: 999,
+  },
   pager: {
     flexDirection: 'row',
     alignItems: 'center',

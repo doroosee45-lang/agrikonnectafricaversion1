@@ -243,6 +243,14 @@ export interface PublicFarmListItem {
   verificationStatus: string | null;
   updatedAt: string;
   crops: Array<{ crop: { slug: string; names: Record<string, string> | null } }>;
+  farmType?: string | null;
+  territory?: string | null;
+  /** Vérifiée par AgriKonnect (verifiedAt ou niveau de vérification). */
+  verified?: boolean;
+  /** Photo principale publiée de l'exploitation, sinon null. */
+  imageUrl?: string | null;
+  /** Identité publique de l'exploitant : jamais de téléphone ni d'e-mail. */
+  owner?: { displayName: string | null; avatarUrl: string | null; role: 'PRODUCER' | 'COOPERATIVE' | 'COMPANY' };
 }
 
 export interface PublicFarmListResult {

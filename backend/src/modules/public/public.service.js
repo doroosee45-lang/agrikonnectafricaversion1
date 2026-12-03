@@ -356,6 +356,45 @@ export const map = async (query) => {
   };
 };
 
+/**
+ * Carte d'annuaire (`GET /public/farms`) — projection explicite, champ par champ.
+ *
+ * Identité affichée de l'exploitant (`owner`) :
+ * - exploitation d'un producteur individuel → prénom + nom et avatar du
+ *   responsable, comme sur la fiche publique (PUB-01) ;
+ * - exploitation d'une coopérative / entreprise → nom de l'organisation, et
+ *   son logo seulement si son profil public est activé.
+ * JAMAIS de téléphone, d'e-mail, de WhatsApp ni d'identifiant interne.
+ */
+const ROLE_PUBLIC = { INDIVIDUAL: 'PRODUCER', COOPERATIVE: 'COOPERATIVE', COMPANY: 'COMPANY' };
+const projectFarmListItem = (farm) => {
+  const organization = farm.organization ?? null;
+  const responsable = organization?.memberships?.[0]?.user ?? null;
+  const individuel = !organization || organization.type === 'INDIVIDUAL';
+  const nomResponsable = [responsable?.firstName, responsable?.lastName].filter(Boolean).join(' ').trim();
+  const profilPublic = organization?.settings?.publicProfile === true;
+  return {
+    slug: farm.slug,
+    name: farm.name,
+    farmType: farm.farmType ?? null,
+    countryCode: farm.countryCode,
+    province: farm.province ?? null,
+    territory: farm.territory ?? null,
+    description: farm.description ?? null,
+    totalAreaHa: farm.totalAreaHa ?? null,
+    verificationStatus: farm.verificationStatus ?? null,
+    verified: Boolean(farm.verifiedAt) || Boolean(farm.verificationStatus),
+    updatedAt: farm.updatedAt,
+    crops: farm.crops ?? [],
+    imageUrl: farm.media?.[0]?.url ?? null,
+    owner: {
+      displayName: individuel ? nomResponsable || organization?.name || null : organization.name,
+      avatarUrl: individuel ? responsable?.avatarUrl ?? null : profilPublic ? organization.profileDetails?.logoUrl ?? null : null,
+      role: ROLE_PUBLIC[organization?.type] ?? 'PRODUCER',
+    },
+  };
+};
+
 /** Annuaire public (SEO : /farmers, /cooperatives). */
 export const listPublicFarms = async (query) => {
   const { page = 1, limit = 20, countryCode, province, cropId, search } = query;
@@ -378,19 +417,38 @@ export const listPublicFarms = async (query) => {
       select: {
         slug: true,
         name: true,
+        farmType: true,
         countryCode: true,
         province: true,
+        territory: true,
         description: true,
         totalAreaHa: true,
         verificationStatus: true,
+        verifiedAt: true,
         updatedAt: true,
         crops: { select: { crop: { select: { slug: true, names: true } } } },
+        media: { where: { deletedAt: null }, orderBy: { position: 'asc' }, take: 1, select: { url: true } },
+        organization: {
+          select: {
+            type: true,
+            name: true,
+            settings: true,
+            profileDetails: true,
+            // Responsable : même règle que la fiche (PUB-01) — nom et avatar seulement.
+            memberships: {
+              where: { status: 'ACTIVE' },
+              orderBy: { joinedAt: 'asc' },
+              take: 1,
+              select: { user: { select: { firstName: true, lastName: true, avatarUrl: true } } },
+            },
+          },
+        },
       },
     }),
     prisma.farm.count({ where }),
   ]);
 
-  return { items, total, page: Number(page), limit: Number(limit) };
+  return { items: items.map(projectFarmListItem), total, page: Number(page), limit: Number(limit) };
 };
 
 /** Profil institutionnel public, filtré champ par champ selon les réglages de l'organisation. */

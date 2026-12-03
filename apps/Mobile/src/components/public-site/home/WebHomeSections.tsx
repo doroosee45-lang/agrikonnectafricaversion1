@@ -10,6 +10,9 @@ import { CREME, ENCRE, VERT } from '@/theme/agrikonnect';
 import { RADIUS, SPACING } from '@/theme/space';
 import { useI18n, tr } from '@/i18n';
 import { SectionActualitesAccueil } from '@/components/public-site/actualites/Actualites';
+import { CartePhoto } from '@/components/public-site/CartePhoto';
+import { imageContenu } from '@/components/public-site/contenu/PagesContenu';
+import { FILIERES, tx, type IdProfil } from '@/lib/contenu-public';
 
 /**
  * Sections de l'accueil mobile — miroir exact du site web
@@ -191,31 +194,8 @@ export function ProductsSection() {
 /* ────────────────────────────────────────────────────────────
  * 5 · Filières agricoles et élevage.
  * ──────────────────────────────────────────────────────────── */
-const VALUE_CHAINS: { titre: string; description: string; image: number }[] = [
-  {
-    get titre() { return tr('ui.filieresVegetales'); },
-    get description() { return tr('ui.cerealesTuberculesLegumineusesEtCulturesDe'); },
-    image: CULTURE_IMAGES.manioc,
-  },
-  {
-    get titre() { return tr('ui.elevageEtCheptel'); },
-    get description() { return tr('ui.suiviDesAnimauxDeclarationsDeProduction'); },
-    image: HERO_IMAGES.elevage,
-  },
-  {
-    get titre() { return tr('ui.aquacultureEtPisciculture'); },
-    get description() { return tr('ui.bassinsAlimentsEtTracabiliteDesPoissons'); },
-    image: CULTURE_IMAGES.riz,
-  },
-  {
-    get titre() { return tr('ui.apiculture'); },
-    get description() { return tr('ui.ruchersProductionDeMielEtPollinisation'); },
-    image: SECTION_IMAGES.training,
-  },
-];
-
 export function ValueChainsSection() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const columns = useGridColumns();
 
   return (
@@ -226,19 +206,20 @@ export function ValueChainsSection() {
       subtitle={t('ui.deLaProductionALaCommercialisation')}
     >
       <View style={styles.grid}>
-        {VALUE_CHAINS.map((filiere, index) => (
+        {/* Les 4 filières du contenu public (parité Web) : « Explorer » ouvre la page de lecture. */}
+        {FILIERES.map((filiere, index) => (
           <Reveal
-            key={filiere.titre}
+            key={filiere.slug}
             index={index % columns}
             variant="up"
             style={[styles.cell, { width: `${100 / columns}%` }]}
           >
             <MediaCard
-              image={filiere.image}
-              title={filiere.titre}
-              body={filiere.description}
+              image={imageContenu(filiere.image)}
+              title={tx(filiere.titre, locale)}
+              body={tx(filiere.sousTitre, locale)}
               ctaLabel={t('ui.explorer')}
-              onPress={() => router.push('/auth/register' as never)}
+              onPress={() => router.push(`/filieres/${filiere.slug}` as never)}
             />
           </Reveal>
         ))}
@@ -292,21 +273,24 @@ export function CooperativesSection() {
 /* ────────────────────────────────────────────────────────────
  * 8 · Opportunités de marché et mise en relation.
  * ──────────────────────────────────────────────────────────── */
-const MARKET_OPPORTUNITIES: { titre: string; description: string; image: number }[] = [
+const MARKET_OPPORTUNITIES: { titre: string; description: string; image: number; profil: IdProfil }[] = [
   {
     get titre() { return tr('ui.vendreMaProduction'); },
     get description() { return tr('ui.publiezUneAnnonceEtRecevezDes'); },
     image: SECTION_IMAGES.market,
+    profil: 'producteurs',
   },
   {
     get titre() { return tr('ui.acheterEnGros'); },
     get description() { return tr('ui.trouvezDesProducteursEtCooperativesPour'); },
     image: HERO_IMAGES.recolte,
+    profil: 'acheteurs',
   },
   {
     get titre() { return tr('ui.organiserLeTransport'); },
     get description() { return tr('ui.demandezUnDevisDeTransportPour'); },
     image: HERO_IMAGES.tracabiliteLot,
+    profil: 'transporteurs',
   },
 ];
 
@@ -334,7 +318,7 @@ export function MarketSection() {
               title={opportunite.titre}
               body={opportunite.description}
               ctaLabel={t('ui.commencer')}
-              onPress={() => router.push('/auth/register' as never)}
+              onPress={() => router.push(`/opportunites?profil=${opportunite.profil}` as never)}
             />
           </Reveal>
         ))}
@@ -465,33 +449,17 @@ export function HomeServicesSection() {
             variant="up"
             style={[styles.cell, { width: `${100 / columns}%` }]}
           >
-            <Card tone="white" style={styles.card}>
-              <Image
-                source={service.image}
-                contentFit="cover"
-                style={styles.cardImage}
-                accessibilityLabel={service.title}
-                transition={200}
-              />
-              <View style={styles.cardBody}>
-                <View style={styles.serviceIcon}>
-                  <Ionicons name={service.icon} size={20} color={COLORS.forestGreen} />
-                </View>
-                <Text preset="h3" color={COLORS.textPrimary}>
-                  {service.title}
-                </Text>
-                <Text preset="bodySm" color={COLORS.slateGray} style={styles.cardText}>
-                  {service.body}
-                </Text>
-                <Button
-                  label={t('ui.ouvrir')}
-                  variant="ghost"
-                  size="sm"
-                  onPress={() => router.push('/services' as never)}
-                  style={styles.cardButton}
-                />
-              </View>
-            </Card>
+            {/* Même style que les cartes de la page Services (photo + dégradé + bouton terre). */}
+            <CartePhoto
+              numero={index + 1}
+              image={service.image}
+              alt={service.title}
+              titre={service.title}
+              resume={service.body}
+              lignesResume={4}
+              libelleBouton={t('ui.ouvrir')}
+              onPress={() => router.push('/services' as never)}
+            />
           </Reveal>
         ))}
       </View>
