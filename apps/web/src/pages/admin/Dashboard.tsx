@@ -19,8 +19,9 @@ import type {
   HorizonTrackItem,
 } from '@/design-system';
 import { useI18n, tr } from '@/i18n';
+import { lireFileVerifications } from '@/lib/decision-verification';
 import { formatNumber } from '@/lib/format';
-import { adminApi, farmApi, queryKeys, referenceApi, verificationApi } from '@/services';
+import { adminApi, farmApi, queryKeys, referenceApi, verificationApi, type Verification } from '@/services';
 import { useAuthStore } from '@/store/auth';
 
 type SignupPoint = { month: string; count: number };
@@ -94,7 +95,9 @@ export default function AdminDashboard() {
 
   const verificationsQuery = useQuery({
     queryKey: ['admin', 'horizon', 'verifications'],
-    queryFn: () => verificationApi.adminQueue({ limit: 4 }).then((r) => r.data?.items ?? []),
+    // N1 : `GET /admin/verifications` renvoie le tableau directement dans `data`
+    // (`paginated()`), jamais `data.items` — même lecture que la page Vérifications.
+    queryFn: () => verificationApi.adminQueue({ limit: 4 }).then((r) => lireFileVerifications<Verification>(r.data)),
     enabled: isAuthenticated,
     retry: false,
   });
