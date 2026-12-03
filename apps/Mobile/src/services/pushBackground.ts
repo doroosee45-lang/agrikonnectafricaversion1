@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 
+import { canalPourDonnees, configurerCanaux } from './canauxNotifications';
 import { chargerMessagingPush, contenuPremierPlan, type MessagePush } from './pushNotifications';
 
 declare const require: (id: string) => any;
@@ -28,9 +29,12 @@ export function enregistrerPushArrierePlan(): void {
     if (!contenu) return;
     try {
       const notifications = require('expo-notifications');
+      // Application fermée : le canal peut ne pas encore exister (premier push
+      // reçu avant toute ouverture) — sa création est idempotente.
+      await configurerCanaux(notifications, Platform.OS);
       await notifications.scheduleNotificationAsync({
-        content: { title: contenu.titre, body: contenu.corps, data: message.data ?? {} },
-        trigger: null,
+        content: { title: contenu.titre, body: contenu.corps, data: message.data ?? {}, sound: 'default' },
+        trigger: { channelId: canalPourDonnees(message.data) },
       });
     } catch {
       /* module indisponible : message ignoré */

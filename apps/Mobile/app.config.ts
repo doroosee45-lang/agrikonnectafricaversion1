@@ -39,7 +39,14 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   if (!push) return base;
 
   const micro = 'AgriKonnect utilise le micro uniquement pendant les appels audio que vous passez ou acceptez.';
-  const permissionsPush = ['android.permission.POST_NOTIFICATIONS', 'android.permission.WAKE_LOCK'];
+  // Sonneries : VIBRATE (motifs des canaux messages / appels), WAKE_LOCK (réveil
+  // en Doze), USE_FULL_SCREEN_INTENT (appel entrant plein écran, téléphone verrouillé).
+  const permissionsPush = [
+    'android.permission.POST_NOTIFICATIONS',
+    'android.permission.WAKE_LOCK',
+    'android.permission.VIBRATE',
+    'android.permission.USE_FULL_SCREEN_INTENT',
+  ];
   const permissionsAppels = [
     'android.permission.RECORD_AUDIO',
     'android.permission.MODIFY_AUDIO_SETTINGS',

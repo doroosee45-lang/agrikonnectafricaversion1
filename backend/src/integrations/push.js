@@ -18,6 +18,14 @@
  *                    push VoIP sans appel CallKit est interdit par Apple) ;
  *   NOTIFICATION   → Android : notification + données ; iOS : alerte.
  *
+ * Canaux Android (créés par l'application au démarrage, mêmes identifiants) :
+ *   - `agrikonnect-messages` : messages, contact, notifications — son par
+ *     défaut, priorité haute (bloc `android.notification` du message FCM) ;
+ *   - `agrikonnect-calls` : appels — le message reste de DONNÉES (l'application
+ *     affiche l'écran d'appel natif), le canal, la catégorie `incoming-call`,
+ *     le type d'appel et le son voyagent dans `data`. TTL ≤ 30 s : un appel
+ *     livré en retard ne doit pas sonner.
+ *
  * Désactivé par défaut : un fournisseur n'est utilisé que si PUSH_ENABLED=true
  * et que toutes ses variables sont présentes. Secrets jamais journalisés ;
  * jetons d'appareils masqués dans les journaux. Les jetons refusés
@@ -87,11 +95,54 @@ const donneesChaines = (donnees = {}) =>
       .map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]),
   );
 
+/* ─────────────────────── canaux ─────────────────────── */
+
+/** Identifiants des canaux Android — identiques à apps/Mobile/src/services/canauxNotifications.ts. */
+export const CANAL_ANDROID_MESSAGES = 'agrikonnect-messages';
+export const CANAL_ANDROID_APPELS = 'agrikonnect-calls';
+/** Catégorie d'action (Accepter / Refuser) d'un appel entrant. */
+export const CATEGORIE_APPEL_ENTRANT = 'incoming-call';
+/** Un appel non livré dans ce délai ne sonne plus (Doze, réseau coupé). */
+export const TTL_APPEL_MAX_SECONDES = 30;
+
+/**
+ * Habillage d'un envoi selon son genre (pur, testé) : canal Android, TTL et
+ * données ajoutées pour que l'appareil sonne même verrouillé ou en Doze.
+ */
+export const habillagePush = (envoi) => {
+  const donnees = { type: envoi.type ?? envoi.genre, genre: envoi.genre, ...envoi.donnees };
+  const ttl = envoi.ttlSecondes ?? 60;
+  if (envoi.genre === 'APPEL_ENTRANT') {
+    return {
+      canalAndroid: CANAL_ANDROID_APPELS,
+      ttlSecondes: Math.min(ttl, TTL_APPEL_MAX_SECONDES),
+      categorie: CATEGORIE_APPEL_ENTRANT,
+      donnees: {
+        ...donnees,
+        channelId: CANAL_ANDROID_APPELS,
+        categoryId: CATEGORIE_APPEL_ENTRANT,
+        callType: envoi.donnees?.callType ?? 'audio',
+        sound: 'default',
+        priority: 'high',
+      },
+    };
+  }
+  if (envoi.genre === 'APPEL_TERMINE') {
+    return { canalAndroid: CANAL_ANDROID_APPELS, ttlSecondes: Math.min(ttl, TTL_APPEL_MAX_SECONDES), categorie: null, donnees: { ...donnees, channelId: CANAL_ANDROID_APPELS } };
+  }
+  return {
+    canalAndroid: CANAL_ANDROID_MESSAGES,
+    ttlSecondes: ttl,
+    categorie: null,
+    donnees: { ...donnees, channelId: CANAL_ANDROID_MESSAGES, sound: 'default', priority: 'high' },
+  };
+};
+
 /**
  * Message FCM v1. `notification` absent = message de DONNÉES (traité par
  * l'application même fermée, indispensable à l'écran d'appel plein écran).
  */
-export const messageFcm = ({ token, donnees, priorite = 'HIGH', ttlSecondes = 60, notification = null, collapseKey = null }) => ({
+export const messageFcm = ({ token, donnees, priorite = 'HIGH', ttlSecondes = 60, notification = null, collapseKey = null, canalAndroid = CANAL_ANDROID_MESSAGES }) => ({
   message: {
     token,
     data: donneesChaines(donnees),
@@ -100,6 +151,11 @@ export const messageFcm = ({ token, donnees, priorite = 'HIGH', ttlSecondes = 60
       priority: priorite,
       ttl: `${Math.max(0, Math.floor(ttlSecondes))}s`,
       ...(collapseKey ? { collapse_key: collapseKey } : {}),
+      // Seulement pour une notification : sur un message de données, ce bloc
+      // ferait afficher une notification système en plus de l'écran d'appel.
+      ...(notification
+        ? { notification: { channel_id: canalAndroid, sound: 'default', notification_priority: 'PRIORITY_HIGH', default_vibrate_timings: true } }
+        : {}),
     },
   },
 });
@@ -108,9 +164,9 @@ export const messageFcm = ({ token, donnees, priorite = 'HIGH', ttlSecondes = 60
  * Requête APNs. `type` : `voip` (sujet `<bundle>.voip`, priorité 10),
  * `alert` (priorité 10) ou `background` (priorité 5, contenu disponible).
  */
-export const requeteApns = ({ token, type, bundleId, donnees = {}, alerte = null, expirationSecondes = 60, collapseId = null, maintenantSecondes = Math.floor(Date.now() / 1000) }) => {
+export const requeteApns = ({ token, type, bundleId, donnees = {}, alerte = null, expirationSecondes = 60, collapseId = null, categorie = null, maintenantSecondes = Math.floor(Date.now() / 1000) }) => {
   const aps =
-    type === 'alert' ? { alert: { title: alerte?.titre, body: alerte?.corps }, sound: 'default' }
+    type === 'alert' ? { alert: { title: alerte?.titre, body: alerte?.corps }, sound: 'default', ...(categorie ? { category: categorie } : {}) }
       : type === 'background' ? { 'content-available': 1 }
         : undefined; // VoIP : charge libre, l'application la lit et signale l'appel à CallKit
   return {
@@ -240,18 +296,26 @@ export const planPourAppareil = (appareil, envoi, { installationsVoip = new Set(
   return installationsVoip.has(appareil.installationId) ? null : { canal: 'APNS', type: 'alert' };
 };
 
+/** Message FCM complet d'un envoi pour un appareil (pur, testé). */
+export const messageFcmPourEnvoi = (token, plan, envoi) => {
+  const habillage = habillagePush(envoi);
+  return messageFcm({
+    token,
+    donnees: habillage.donnees,
+    priorite: plan.priorite,
+    ttlSecondes: habillage.ttlSecondes,
+    notification: plan.notification ? { titre: envoi.titre, corps: envoi.corps } : null,
+    collapseKey: envoi.collapseId ?? null,
+    canalAndroid: habillage.canalAndroid,
+  });
+};
+
 const envoyerA = async (appareil, plan, envoi) => {
-  const ttl = envoi.ttlSecondes ?? 60;
+  const habillage = habillagePush(envoi);
+  const ttl = habillage.ttlSecondes;
   if (plan.canal === 'FCM') {
     if (!fcmConfigure()) return { ignore: 'FCM_NOT_CONFIGURED' };
-    const message = messageFcm({
-      token: appareil.token,
-      donnees: { type: envoi.type ?? envoi.genre, genre: envoi.genre, ...envoi.donnees },
-      priorite: plan.priorite,
-      ttlSecondes: ttl,
-      notification: plan.notification ? { titre: envoi.titre, corps: envoi.corps } : null,
-      collapseKey: envoi.collapseId ?? null,
-    });
+    const message = messageFcmPourEnvoi(appareil.token, plan, envoi);
     return transport.fcm({ projectId: identifiantsFcm().projectId, accessToken: await jetonAccesFcm(), message });
   }
   if (!apnsConfigure()) return { ignore: 'APNS_NOT_CONFIGURED' };
@@ -259,10 +323,11 @@ const envoyerA = async (appareil, plan, envoi) => {
     token: appareil.token,
     type: plan.type,
     bundleId: env.APNS_BUNDLE_ID,
-    donnees: { type: envoi.type ?? envoi.genre, genre: envoi.genre, ...envoi.donnees },
+    donnees: habillage.donnees,
     alerte: { titre: envoi.titre, corps: envoi.corps },
     expirationSecondes: ttl,
     collapseId: envoi.collapseId ?? null,
+    categorie: habillage.categorie,
   });
   return transport.apns({ environnement: env.APNS_ENVIRONMENT, jetonFournisseur: jetonApns(), requete });
 };

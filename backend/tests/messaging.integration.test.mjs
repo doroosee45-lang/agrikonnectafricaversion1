@@ -135,9 +135,11 @@ test('MSG-02 : message posté, notifié au destinataire, visible des deux partie
     assert.equal(buyerView.items.length, 1);
     assert.equal(buyerView.items[0].body, 'Colis prêt pour enlèvement');
 
-    // La notification est adressée à l'acheteur, pas au vendeur
-    assert.equal(fake._store.notification.length, 1);
-    assert.equal(fake._store.notification[0].userId, 'user_buyer');
+    // La notification est adressée à l'acheteur, pas au vendeur — en in-app ET en push
+    // (canal Android `agrikonnect-messages` : son et priorité haute).
+    assert.equal(fake._store.notification.length, 2);
+    assert.ok(fake._store.notification.every((n) => n.userId === 'user_buyer'));
+    assert.deepEqual(fake._store.notification.map((n) => n.channel).sort(), ['IN_APP', 'PUSH']);
   } finally {
     restore();
   }

@@ -18,6 +18,12 @@ import {
   masquer,
   avertissementPush,
   PORTEE_FCM,
+  habillagePush,
+  messageFcmPourEnvoi,
+  CANAL_ANDROID_MESSAGES,
+  CANAL_ANDROID_APPELS,
+  CATEGORIE_APPEL_ENTRANT,
+  TTL_APPEL_MAX_SECONDES,
 } from '../src/integrations/push.js';
 import { registerDeviceSchema } from '../src/modules/push/push.routes.js';
 
@@ -124,4 +130,85 @@ test('Enregistrement d’appareil : entrée stricte (pas d’utilisateur ni de s
   assert.equal(registerDeviceSchema.safeParse({ ...base, revokedAt: null }).success, false);
   assert.equal(registerDeviceSchema.safeParse({ ...base, provider: 'WEB' }).success, false);
   assert.equal(registerDeviceSchema.safeParse({ ...base, token: 'court' }).success, false);
+});
+
+/* ─────────── Canaux Android : messages ≠ appels (sonneries distinctes) ─────────── */
+
+test('PUSH-CANAUX : identifiants des canaux alignés sur l’application mobile', () => {
+  assert.equal(CANAL_ANDROID_MESSAGES, 'agrikonnect-messages');
+  assert.equal(CANAL_ANDROID_APPELS, 'agrikonnect-calls');
+  assert.equal(CATEGORIE_APPEL_ENTRANT, 'incoming-call');
+  assert.equal(TTL_APPEL_MAX_SECONDES, 30);
+});
+
+test('PUSH-CANAUX : appel entrant FCM = données priorité haute, canal agrikonnect-calls, TTL 30 s', () => {
+  const plan = planPourAppareil({ provider: 'FCM', installationId: 'a1' }, { genre: 'APPEL_ENTRANT' });
+  const { message } = messageFcmPourEnvoi('jeton', plan, {
+    genre: 'APPEL_ENTRANT',
+    type: 'call.incoming',
+    titre: 'Appel audio entrant',
+    corps: 'Un correspondant vous appelle.',
+    donnees: { callId: 'c1', callerName: 'Awa', ringExpiresAt: '2026-12-03T10:00:45.000Z' },
+    ttlSecondes: 45,
+    collapseId: 'c1',
+  });
+  assert.equal(message.android.priority, 'HIGH');
+  assert.equal(message.android.ttl, '30s', 'TTL plafonné à 30 s même si la sonnerie dure 45 s');
+  assert.equal(message.notification, undefined, 'message de données : l’écran d’appel natif est affiché par l’application');
+  assert.equal(message.android.notification, undefined, 'aucune notification système en double');
+  assert.equal(message.android.collapse_key, 'c1');
+  assert.equal(message.data.channelId, 'agrikonnect-calls');
+  assert.equal(message.data.categoryId, 'incoming-call');
+  assert.equal(message.data.callId, 'c1');
+  assert.equal(message.data.callerName, 'Awa');
+  assert.equal(message.data.callType, 'audio');
+  assert.equal(message.data.sound, 'default');
+  assert.equal(message.data.priority, 'high');
+  assert.equal(message.data.genre, 'APPEL_ENTRANT');
+});
+
+test('PUSH-CANAUX : une sonnerie plus courte que 30 s garde sa durée', () => {
+  assert.equal(habillagePush({ genre: 'APPEL_ENTRANT', ttlSecondes: 20, donnees: {} }).ttlSecondes, 20);
+  assert.equal(habillagePush({ genre: 'APPEL_ENTRANT', ttlSecondes: 20, donnees: { callType: 'video' } }).donnees.callType, 'video');
+});
+
+test('PUSH-CANAUX : fin d’appel sur le canal appels, sans catégorie ni son', () => {
+  const h = habillagePush({ genre: 'APPEL_TERMINE', ttlSecondes: 30, donnees: { callId: 'c1' } });
+  assert.equal(h.canalAndroid, 'agrikonnect-calls');
+  assert.equal(h.categorie, null);
+  assert.equal(h.donnees.sound, undefined);
+});
+
+for (const type of ['MESSAGE_NEW', 'CONTACT_MESSAGE_NEW', 'message.received']) {
+  test(`PUSH-CANAUX : ${type} → notification canal agrikonnect-messages, son par défaut, priorité haute`, () => {
+    const plan = planPourAppareil({ provider: 'FCM', installationId: 'a1' }, { genre: 'NOTIFICATION' });
+    const { message } = messageFcmPourEnvoi('jeton', plan, {
+      genre: 'NOTIFICATION',
+      type,
+      titre: 'Nouveau message de contact',
+      corps: 'Une nouvelle demande a été reçue.',
+      donnees: { link: '/admin/contact-messages' },
+      ttlSecondes: 86_400,
+    });
+    assert.equal(message.android.priority, 'HIGH');
+    assert.equal(message.android.ttl, '86400s');
+    assert.deepEqual(message.notification, { title: 'Nouveau message de contact', body: 'Une nouvelle demande a été reçue.' });
+    assert.equal(message.android.notification.channel_id, 'agrikonnect-messages');
+    assert.equal(message.android.notification.sound, 'default');
+    assert.equal(message.android.notification.notification_priority, 'PRIORITY_HIGH');
+    assert.equal(message.data.type, type);
+    assert.equal(message.data.channelId, 'agrikonnect-messages');
+    assert.equal(message.data.sound, 'default');
+    assert.equal(message.data.link, '/admin/contact-messages');
+  });
+}
+
+test('PUSH-CANAUX : APNs — repli alerte d’un appel avec catégorie incoming-call et son', () => {
+  const h = habillagePush({ genre: 'APPEL_ENTRANT', ttlSecondes: 45, donnees: { callId: 'c1' } });
+  const r = requeteApns({ token: 'ab', type: 'alert', bundleId: 'africa.agrikonnect', alerte: { titre: 'T', corps: 'C' }, categorie: h.categorie, donnees: h.donnees, expirationSecondes: h.ttlSecondes, maintenantSecondes: 0 });
+  assert.equal(r.body.aps.category, 'incoming-call');
+  assert.equal(r.body.aps.sound, 'default');
+  assert.equal(r.headers['apns-expiration'], '30');
+  const n = requeteApns({ token: 'ab', type: 'alert', bundleId: 'africa.agrikonnect', alerte: { titre: 'T', corps: 'C' } });
+  assert.equal(n.body.aps.category, undefined);
 });

@@ -1,4 +1,4 @@
-import { AppState, PermissionsAndroid, Platform, Vibration } from 'react-native';
+import { AppState, PermissionsAndroid, Platform } from 'react-native';
 import { create } from 'zustand';
 import type { Room } from 'livekit-client';
 
@@ -9,6 +9,8 @@ import { ETAT_INITIAL, codeErreur, estTermine, reduire, type CallEvent, type Cal
 import { appelsNatifsPossibles, chargerLiveKit, chargerMessaging } from './native';
 import { enregistrerCetAppareil } from './pushDevices';
 import { lireInvitation } from './pushPlan';
+import { actionSonnerie, delaiExpiration } from './sonnerie';
+import { sonnerieAppel } from './sonnerieNative';
 import { ecouterReponsesSysteme, marquerAppelSystemeActif, retirerAppelSysteme } from './systemCall';
 import type { CallsConfig, CallView, LiveKitAccess } from './types';
 
@@ -21,7 +23,6 @@ import type { CallsConfig, CallView, LiveKitAccess } from './types';
  */
 
 const INTERVALLE_SONDAGE_MS = 15_000;
-const VIBRATION_SONNERIE = [0, 800, 1200];
 
 interface CallsStore extends CallUiState {
   config: CallsConfig | null;
@@ -42,6 +43,14 @@ let salle: Room | null = null;
 let sondage: ReturnType<typeof setInterval> | null = null;
 let fermetureAuto: ReturnType<typeof setTimeout> | null = null;
 let nettoyages: Array<() => void> = [];
+let expirationSonnerie: ReturnType<typeof setTimeout> | null = null;
+
+/** Coupe son + vibration et annule l'arrêt programmé (réponse, refus, fin, expiration). */
+function arreterSonnerie(): void {
+  if (expirationSonnerie) clearTimeout(expirationSonnerie);
+  expirationSonnerie = null;
+  sonnerieAppel.arreter();
+}
 
 /**
  * Micro AVANT tout appel : sans l'autorisation Android RECORD_AUDIO, WebRTC
@@ -74,8 +83,24 @@ export const useCalls = create<CallsStore>((set, get) => {
     const avant = get();
     const apres = reduire(avant, evenement);
     set(apres);
-    if (apres.phase === 'incoming' && avant.phase !== 'incoming') Vibration.vibrate(VIBRATION_SONNERIE, true);
-    if (apres.phase !== 'incoming') Vibration.cancel();
+    const sonnerie = actionSonnerie(avant.phase, apres.phase);
+    if (sonnerie === 'demarrer') {
+      sonnerieAppel.demarrer();
+      // Filet local : même sans réseau, l'appareil cesse de sonner à l'échéance ;
+      // le serveur (calls.expireRinging) confirme ensuite l'appel manqué.
+      const delai = delaiExpiration(apres.call?.ringExpiresAt);
+      if (delai !== null) {
+        if (expirationSonnerie) clearTimeout(expirationSonnerie);
+        const callId = apres.call?.id;
+        expirationSonnerie = setTimeout(() => {
+          expirationSonnerie = null;
+          sonnerieAppel.arreter();
+          if (callId) void get().rafraichir(callId);
+        }, delai);
+      }
+    } else if (sonnerie === 'arreter') {
+      arreterSonnerie();
+    }
     if (apres.phase === 'in_call' && apres.call) marquerAppelSystemeActif(apres.call.id);
     if (apres.phase === 'ended' && avant.phase !== 'ended') {
       if (apres.call) retirerAppelSysteme(apres.call.id, apres.endStatus === 'MISSED' ? 'missed' : 'ended');
@@ -193,7 +218,7 @@ export const useCalls = create<CallsStore>((set, get) => {
       nettoyages = [];
       if (sondage) clearInterval(sondage);
       sondage = null;
-      Vibration.cancel();
+      arreterSonnerie();
       void quitterSalle();
       set({ ...ETAT_INITIAL, config: null, demarre: false, disponible: false });
     },
@@ -222,7 +247,7 @@ export const useCalls = create<CallsStore>((set, get) => {
     async accepter(callId) {
       const id = callId ?? get().call?.id;
       if (!id) return;
-      Vibration.cancel();
+      arreterSonnerie();
       try {
         await assurerMicro();
         const { data } = await callsApi.accept(id);
@@ -239,7 +264,7 @@ export const useCalls = create<CallsStore>((set, get) => {
     async refuser(callId) {
       const id = callId ?? get().call?.id;
       if (!id) return;
-      Vibration.cancel();
+      arreterSonnerie();
       try {
         const appel = (await callsApi.decline(id)).data;
         if (get().call?.id === id || !get().call) depuisServeur(appel);
@@ -280,7 +305,7 @@ export const useCalls = create<CallsStore>((set, get) => {
     fermer() {
       if (fermetureAuto) clearTimeout(fermetureAuto);
       fermetureAuto = null;
-      Vibration.cancel();
+      arreterSonnerie();
       void quitterSalle();
       const { config, demarre, disponible } = get();
       set({ ...ETAT_INITIAL, config, demarre, disponible });

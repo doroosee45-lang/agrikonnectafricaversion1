@@ -473,6 +473,8 @@ export const creerAppel = async ({ conversationId, inviteeUserIds }, req) => {
       kind: appel.kind,
       callerId: req.user.id,
       callerName: nomAppelant,
+      // V1 : appels audio uniquement (LiveKit, sans vidéo).
+      callType: 'audio',
       ringExpiresAt: appel.ringExpiresAt.toISOString(),
     },
     dedupeKey: `call:${id}:incoming`,

@@ -6,6 +6,7 @@ import { APP } from '@/lib/config';
 import { MODULES_NATIFS, estExpoGo, moduleNatifPresent } from '@/lib/nativeEnv';
 import { api } from '@/services/api/http';
 
+import { canalPourDonnees, configurerCanaux } from './canauxNotifications';
 import { cheminPourNotification, contenuPremierPlan, lienInterne, type DonneesPush, type MessagePush } from './pushRoutage';
 
 export { cheminPourNotification, contenuPremierPlan, lienInterne, type DonneesPush, type MessagePush };
@@ -133,12 +134,9 @@ function chargerNotifications(): any | null {
           shouldSetBadge: false,
         }),
       });
-      if (Platform.OS === 'android') {
-        void notifications.setNotificationChannelAsync('default', {
-          name: 'AgriKonnect',
-          importance: notifications.AndroidImportance.HIGH,
-        });
-      }
+      // Canaux Android `agrikonnect-messages` et `agrikonnect-calls` (mêmes
+      // identifiants que le serveur) + catégorie `incoming-call`.
+      void configurerCanaux(notifications, Platform.OS, (e) => console.warn('[push] canaux Android non créés :', messageErreur(e)));
       moduleNotifications = notifications;
     } catch {
       moduleNotifications = null;
@@ -195,8 +193,8 @@ async function afficherAuPremierPlan(message: MessagePush): Promise<void> {
   if (notifications) {
     try {
       await notifications.scheduleNotificationAsync({
-        content: { title: contenu.titre, body: contenu.corps, data: message.data ?? {} },
-        trigger: null,
+        content: { title: contenu.titre, body: contenu.corps, data: message.data ?? {}, sound: 'default' },
+        trigger: { channelId: canalPourDonnees(message.data) },
       });
       return;
     } catch {

@@ -726,8 +726,12 @@ export const postMessage = async (conversationId, { body, attachments, localTemp
     type: 'message.received',
     title: 'Nouveau message',
     body: body.slice(0, 120),
+    // PUSH : canal Android `agrikonnect-messages` (son, priorité haute) ;
+    // désactivable par l'utilisateur via ses préférences (type × canal).
+    channels: ['IN_APP', 'PUSH'],
     payload: { conversationId },
     dedupeKey: `msg:${message.id}`,
+    push: { genre: 'NOTIFICATION', collapseId: conversationId },
   });
 
   // Temps réel : le contenu part uniquement vers les membres du fil
