@@ -1,5 +1,5 @@
 /**
- * Contenu éditorial public — Filières et Opportunités (V1).
+ * Contenu éditorial public — Filières, Opportunités et Contact direct (V1).
  *
  * FICHIER IDENTIQUE sur le Web (`apps/web/src/lib/contenu-public.ts`) et le
  * Mobile (`apps/Mobile/src/lib/contenu-public.ts`) : un test Mobile vérifie
@@ -603,3 +603,126 @@ export const FEUILLE_DE_ROUTE: EtapeFeuilleDeRoute[] = [
     points: [{ fr: 'Multi-pays, API ouverte aux partenaires et souveraineté des données agricoles africaines', en: 'Multi-country, open partner API and sovereignty of African agricultural data' }],
   },
 ];
+
+// ─────────────────────────────────────────────────────────────
+// CONTACT DIRECT — page publique (Web /public/contact, Mobile /contact)
+// Envoi sans compte : POST /api/v1/public/contact (persistance + copie e-mail).
+// ─────────────────────────────────────────────────────────────
+
+/** Objets acceptés par l'API (`backend/src/modules/public/public.schema.js`). */
+export type ObjetContact = 'PARTNERSHIP' | 'SUPPORT' | 'COOPERATIVE_PRODUCER' | 'GENERAL_INFORMATION' | 'OTHER';
+
+export const OBJETS_CONTACT: { id: ObjetContact; libelle: Texte }[] = [
+  { id: 'PARTNERSHIP', libelle: { fr: 'Partenariat', en: 'Partnership' } },
+  { id: 'SUPPORT', libelle: { fr: 'Support / Assistance', en: 'Support / Assistance' } },
+  { id: 'COOPERATIVE_PRODUCER', libelle: { fr: 'Coopérative / Producteur', en: 'Cooperative / Producer' } },
+  { id: 'GENERAL_INFORMATION', libelle: { fr: 'Information générale', en: 'General information' } },
+  { id: 'OTHER', libelle: { fr: 'Autre', en: 'Other' } },
+];
+
+/** Coordonnées officielles de la structure (validées le 2026-12-03). */
+export const COORDONNEES_OFFICIELLES = {
+  email: 'contact@agrikonnect.africa',
+  adresse: { fr: 'Kinshasa, République démocratique du Congo', en: 'Kinshasa, Democratic Republic of the Congo' },
+  horaires: { fr: 'Du lundi au samedi, de 8 h à 18 h (heure de Kinshasa, WAT)', en: 'Monday to Saturday, 8 am to 6 pm (Kinshasa time, WAT)' },
+} as const;
+
+export const LIBELLES_CONTACT = {
+  surtitre: { fr: 'CONTACT DIRECT', en: 'DIRECT CONTACT' },
+  titre: { fr: 'Contactez AgriKonnect Africa', en: 'Contact AgriKonnect Africa' },
+  sousTitre: {
+    fr: 'Une question, un projet de partenariat, besoin d’assistance ? Écrivez-nous sans créer de compte : notre équipe vous répond par e-mail.',
+    en: 'A question, a partnership project, need assistance? Write to us without an account: our team replies by e-mail.',
+  },
+  retourAccueil: { fr: '← Retour à l’accueil', en: '← Back to home' },
+  coordonneesTitre: { fr: 'Coordonnées officielles', en: 'Official contact details' },
+  adresse: { fr: 'Adresse', en: 'Address' },
+  email: { fr: 'E-mail', en: 'E-mail' },
+  horaires: { fr: 'Horaires d’assistance', en: 'Support hours' },
+  liensTitre: { fr: 'Aller plus loin', en: 'Go further' },
+  inscription: { fr: 'Créer un compte gratuitement', en: 'Create a free account' },
+  opportunites: { fr: 'Découvrir les opportunités', en: 'Discover the opportunities' },
+  producteur: { fr: 'Écrire à un producteur (annuaire)', en: 'Write to a producer (directory)' },
+  formulaireTitre: { fr: 'Envoyer un message', en: 'Send a message' },
+  formulaireSousTitre: {
+    fr: 'Les champs marqués * sont obligatoires. Aucun compte n’est nécessaire.',
+    en: 'Fields marked * are required. No account is needed.',
+  },
+  champNom: { fr: 'Nom complet ou nom de la structure *', en: 'Full name or organisation name *' },
+  champEmail: { fr: 'Adresse e-mail de réponse *', en: 'Reply e-mail address *' },
+  champTelephone: { fr: 'Téléphone / WhatsApp', en: 'Phone / WhatsApp' },
+  facultatif: { fr: 'facultatif', en: 'optional' },
+  champObjet: { fr: 'Objet de la demande *', en: 'Subject of your request *' },
+  choisirObjet: { fr: 'Choisir un objet', en: 'Choose a subject' },
+  champMessage: { fr: 'Message détaillé *', en: 'Detailed message *' },
+  aideMessage: { fr: '10 caractères minimum.', en: '10 characters minimum.' },
+  erreurNom: { fr: 'Indiquez votre nom ou celui de votre structure (2 caractères minimum).', en: 'Enter your name or your organisation’s (2 characters minimum).' },
+  erreurEmail: { fr: 'Adresse e-mail invalide.', en: 'Invalid e-mail address.' },
+  erreurTelephone: { fr: 'Numéro invalide : chiffres, espaces, parenthèses, tirets et + uniquement.', en: 'Invalid number: digits, spaces, brackets, dashes and + only.' },
+  erreurObjet: { fr: 'Choisissez l’objet de votre demande.', en: 'Choose the subject of your request.' },
+  erreurMessage: { fr: 'Votre message doit contenir au moins 10 caractères.', en: 'Your message must contain at least 10 characters.' },
+  envoyer: { fr: 'Envoyer le message', en: 'Send the message' },
+  envoi: { fr: 'Envoi en cours…', en: 'Sending…' },
+  succesTitre: { fr: 'Message bien reçu', en: 'Message received' },
+  succesTexte: {
+    fr: 'Merci ! Votre message est enregistré. L’équipe AgriKonnect Africa vous répondra à l’adresse indiquée.',
+    en: 'Thank you! Your message has been recorded. The AgriKonnect Africa team will reply to the address you provided.',
+  },
+  nouveauMessage: { fr: 'Écrire un autre message', en: 'Write another message' },
+  confidentialite: {
+    fr: 'Vos coordonnées servent uniquement à vous répondre : elles ne sont ni publiées ni transmises à des tiers.',
+    en: 'Your details are only used to reply to you: they are never published or passed on to third parties.',
+  },
+} satisfies Record<string, Texte>;
+
+export interface ValeursContact {
+  fullName: string;
+  email: string;
+  phone: string;
+  subject: ObjetContact | '';
+  message: string;
+}
+
+export type ErreursContact = Partial<Record<keyof ValeursContact, Texte>>;
+
+/**
+ * Validation côté client, alignée sur le schéma Zod du serveur (qui reste
+ * l'autorité : une règle contournée ici est refusée en 422 par l'API).
+ */
+export const validerContact = (valeurs: ValeursContact): ErreursContact => {
+  const erreurs: ErreursContact = {};
+  if (valeurs.fullName.trim().length < 2) erreurs.fullName = LIBELLES_CONTACT.erreurNom;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(valeurs.email.trim())) erreurs.email = LIBELLES_CONTACT.erreurEmail;
+  if (valeurs.phone.trim() && !/^\+?[0-9 ().-]{6,30}$/.test(valeurs.phone.trim())) erreurs.phone = LIBELLES_CONTACT.erreurTelephone;
+  if (!valeurs.subject) erreurs.subject = LIBELLES_CONTACT.erreurObjet;
+  if (valeurs.message.trim().length < 10) erreurs.message = LIBELLES_CONTACT.erreurMessage;
+  return erreurs;
+};
+
+// ─────────────────────────────────────────────────────────────
+// ÉCRIRE AU PRODUCTEUR — fiche publique d'exploitation
+// (Web /public/farms/:slug, Mobile /public-site/farm/:slug).
+// Envoi : POST /api/v1/public/farms/:slug/contact (PUB-06) ; le message est
+// déposé dans les notifications du producteur, sans jamais révéler ses
+// coordonnées. Canal distinct du contact direct AgriKonnect Africa ci-dessus.
+// ─────────────────────────────────────────────────────────────
+
+export const LIBELLES_PRODUCTEUR = {
+  titre: { fr: 'Écrire au producteur', en: 'Write to the farmer' },
+  confidentialite: {
+    fr: 'Le message est transmis au producteur sans révéler vos coordonnées ni les siennes. Pour une mise en relation commerciale, la messagerie interne de votre espace reste le canal privilégié.',
+    en: 'The message is forwarded to the farmer without revealing your contact details or theirs. For a business connection, the internal messaging in your space remains the preferred channel.',
+  },
+  champNom: { fr: 'Votre nom', en: 'Your name' },
+  aideNom: { fr: 'Nom et prénom', en: 'Full name' },
+  champEmail: { fr: 'E-mail de réponse', en: 'Reply email' },
+  champTelephone: { fr: 'Téléphone', en: 'Phone' },
+  facultatif: { fr: 'facultatif', en: 'optional' },
+  champMessage: { fr: 'Message', en: 'Message' },
+  aideMessage: { fr: 'Volume recherché, période, conditions…', en: 'Volume sought, period, terms…' },
+  erreurMessage: { fr: 'Message trop court (10 caractères minimum).', en: 'Message too short (10 characters minimum).' },
+  erreurEmail: { fr: 'Adresse e-mail invalide.', en: 'Invalid e-mail address.' },
+  envoyer: { fr: 'Transmettre le message', en: 'Forward the message' },
+  envoi: { fr: 'Envoi en cours…', en: 'Sending…' },
+  succes: { fr: 'Message transmis au producteur.', en: 'Message forwarded to the farmer.' },
+} satisfies Record<string, Texte>;

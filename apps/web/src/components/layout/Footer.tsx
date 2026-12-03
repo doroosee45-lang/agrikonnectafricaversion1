@@ -24,6 +24,7 @@ const FOOTER_COLUMNS = [
       { get label() { return tr('ui.aPropos'); }, href: '/a-propos' },
       { get label() { return tr('ui.producteurs'); }, href: '/public/farmers' },
       { get label() { return tr('ui.cooperatives'); }, href: '/public/cooperatives' },
+      { get label() { return tr('ui.contact'); }, href: '/public/contact' },
       { get label() { return tr('ui.choisirUnPaysEtUneLangue'); }, href: '/public/country-language' },
       { get label() { return tr('ui.informationsLegales'); }, href: '/public/legal' },
     ],

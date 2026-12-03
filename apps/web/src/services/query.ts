@@ -263,6 +263,8 @@ export const queryKeys = {
   admin: {
     blogPosts: (params: unknown) => ['admin', 'blog-posts', params] as const,
     blogPostsAll: ['admin', 'blog-posts'] as const,
+    contactMessages: (params: unknown) => ['admin', 'contact-messages', params] as const,
+    contactMessagesAll: ['admin', 'contact-messages'] as const,
     dashboard: (params: unknown) => ['admin', 'dashboard', params] as const,
     users: (params: unknown) => ['admin', 'users', params] as const,
     /** M2 — fiche utilisateur (U-M2-2). */

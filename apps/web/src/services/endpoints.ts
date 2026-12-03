@@ -4,6 +4,11 @@ import { api, cleanQuery, http } from './http';
 import { sessionStore } from './session';
 import {
   type AdminBlogPost,
+  type AdminContactMessage,
+  type ContactMessageStatus,
+  type ContactSubject,
+  type SiteContactPayload,
+  type SiteContactReceipt,
   type BlogPost,
   type BlogPostInput,
   type BlogPostStatus,
@@ -192,6 +197,10 @@ export const publicApi = {
       payload,
       { anonymous: true, idempotent: true },
     ),
+
+  /** Contact direct AgriKonnect Africa — sans compte, enregistré et transmis à l'équipe. */
+  contact: (payload: SiteContactPayload) =>
+    api.post<SiteContactReceipt>('/public/contact', payload, { anonymous: true }),
 
   /** SOIL-16 — statistiques agrégées, k-anonymat ≥ 10. */
   soilStats: (params: { countryCode?: string; parameter?: string } = {}) =>
@@ -535,6 +544,12 @@ export const adminApi = {
     api.patch<AdminBlogPost>(`/admin/blog-posts/${encodeURIComponent(id)}`, payload),
   deleteBlogPost: (id: string) =>
     api.delete<{ id: string }>(`/admin/blog-posts/${encodeURIComponent(id)}`),
+
+  /** Contact direct — messages reçus ; le serveur exige `admin.contact` (SUPER_ADMIN, ADMIN). */
+  contactMessages: (params: PageQuery & { status?: ContactMessageStatus; subject?: ContactSubject } = {}) =>
+    api.get<AdminContactMessage[]>('/admin/contact-messages', { params: cleanQuery(params) }),
+  updateContactMessage: (id: string, status: ContactMessageStatus) =>
+    api.patch<AdminContactMessage>(`/admin/contact-messages/${encodeURIComponent(id)}`, { status }),
 
   /** M1 — KPIs du tableau de bord (filtres pays/période, RG-M1-1). */
   dashboard: (params: { country?: string; from?: string; to?: string } = {}) =>

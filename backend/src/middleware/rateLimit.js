@@ -164,6 +164,30 @@ export const contactLimiter = rateLimit({
   message: errorBody('CONTACT_RATE_LIMITED', 'Trop de messages envoyés, réessaie dans une heure'),
 });
 
+/**
+ * Contact direct AgriKonnect Africa (`POST /public/contact`, sans compte).
+ * Deux plafonds complémentaires, réglables par l'environnement :
+ * - par IP : un poste ne peut pas inonder la boîte de l'équipe ;
+ * - par adresse e-mail déclarée (empreinte, jamais en clair) : protège même si
+ *   l'émetteur change d'IP. Placé APRÈS la validation Zod (e-mail normalisé).
+ */
+export const siteContactLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: () => env.PUBLIC_CONTACT_MAX_PER_IP_PER_HOUR ?? (env.isProd ? 5 : 1_000),
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: errorBody('CONTACT_RATE_LIMITED', 'Trop de messages envoyés, réessaie dans une heure'),
+});
+
+export const siteContactPerEmailLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: () => env.PUBLIC_CONTACT_MAX_PER_EMAIL_PER_HOUR ?? (env.isProd ? 3 : 1_000),
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => `contact-email:${empreinte(String(req.body?.email ?? '').trim().toLowerCase())}`,
+  message: errorBody('CONTACT_RATE_LIMITED', 'Trop de messages envoyés depuis cette adresse, réessaie dans une heure'),
+});
+
 export const contactPerFarmLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: env.isProd ? 20 : 1_000,

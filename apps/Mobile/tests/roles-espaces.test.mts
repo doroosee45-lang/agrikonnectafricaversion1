@@ -172,7 +172,8 @@ describe('SUPERADMIN — non-régression', () => {
   const tout = ['*'];
   const ADMIN_COCKPIT = [
     // Messages et Appels pour les 8 rôles V1 (décision du 2026-12-01, commit 1d310f1), même place que le Web.
-    '/admin/dashboard', '/admin/verifications', '/admin/cooperatives', '/admin/audit', '/profil',
+    // Messages du contact direct (2026-12-03) : permission `admin.contact`, SUPER_ADMIN et ADMIN.
+    '/admin/dashboard', '/admin/verifications', '/admin/cooperatives', '/admin/audit', '/admin/contact-messages', '/profil',
     '/messages', '/calls', '/notifications',
   ];
   it('menu Admin compact (permissions « * » et permissions réelles du SUPER_ADMIN)', () => {
@@ -188,6 +189,13 @@ describe('SUPERADMIN — non-régression', () => {
   });
   it('MODERATOR : même filtrage que la barre latérale Web (seul le tableau de bord est autorisé)', () => {
     assert.deepEqual(routesMenu('admin', permissionsDe('MODERATOR'), ['MODERATOR']), ['/admin/dashboard']);
+  });
+  it('Messages de contact : visibles pour ADMIN, jamais pour MODERATOR ni SUPPORT_AGENT', () => {
+    assert.ok(routesMenu('admin', permissionsDe('ADMIN'), ['ADMIN']).includes('/admin/contact-messages'));
+    assert.ok(existe('/admin/contact-messages'));
+    for (const role of ['MODERATOR', 'SUPPORT_AGENT']) {
+      assert.ok(!permissionsDe(role).includes('admin.contact'), role);
+    }
   });
   it('ADMIN sans admin.settings : pas d’entrée « Paramètres système »', () => {
     const perms = permissionsDe('ADMIN').filter((p) => p !== 'admin.settings');

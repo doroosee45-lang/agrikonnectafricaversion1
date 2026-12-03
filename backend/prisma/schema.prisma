@@ -3186,6 +3186,51 @@ model BlogPost {
 }
 
 // ─────────────────────────────────────────────────────────────
+// CONTACT DIRECT (page publique /contact, sans compte)
+// ─────────────────────────────────────────────────────────────
+
+/// Objet d'une demande de contact adressée à AgriKonnect Africa.
+enum ContactSubject {
+  PARTNERSHIP
+  SUPPORT
+  COOPERATIVE_PRODUCER
+  GENERAL_INFORMATION
+  OTHER
+
+  @@map("contact_subject")
+}
+
+/// Suivi d'une demande par l'administration : NEW → READ → ARCHIVED.
+enum ContactMessageStatus {
+  NEW
+  READ
+  ARCHIVED
+
+  @@map("contact_message_status")
+}
+
+/// Message envoyé par un visiteur, sans compte, à la structure AgriKonnect Africa.
+/// Données personnelles : jamais exposé publiquement, jamais publié dans l'outbox
+/// `domain_events` ; lu uniquement par SUPER_ADMIN / ADMIN (`admin.contact`).
+model ContactMessage {
+  id          String               @id @default(uuid()) @db.Uuid
+  fullName    String               @map("full_name") @db.VarChar(160)
+  email       String               @db.VarChar(254)
+  phone       String?              @db.VarChar(30)
+  subject     ContactSubject
+  message     String               @db.Text
+  locale      String?              @db.VarChar(5)
+  status      ContactMessageStatus @default(NEW)
+  handledById String?              @map("handled_by_id") @db.Uuid
+  handledAt   DateTime?            @map("handled_at") @db.Timestamp(3)
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamp(3)
+  updatedAt   DateTime             @updatedAt @map("updated_at") @db.Timestamp(3)
+
+  @@index([status, createdAt], map: "contact_messages_status_created_at_idx")
+  @@map("contact_messages")
+}
+
+// ─────────────────────────────────────────────────────────────
 // APPELS AUDIO (LiveKit Cloud transporte l'audio ; PostgreSQL décide)
 // ─────────────────────────────────────────────────────────────
 

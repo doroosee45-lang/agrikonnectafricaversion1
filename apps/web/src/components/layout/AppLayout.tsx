@@ -22,7 +22,8 @@ type AdminNavPermission =
   | 'admin.users'
   | 'admin.audit'
   | 'admin.settings'
-  | 'admin.jobs';
+  | 'admin.jobs'
+  | 'admin.contact';
 
 const ADMIN_NAV_PERMISSIONS: Record<string, readonly AdminNavPermission[]> = {
   '/admin': ['admin.dashboard'],
@@ -35,6 +36,7 @@ const ADMIN_NAV_PERMISSIONS: Record<string, readonly AdminNavPermission[]> = {
   '/admin/settings': ['admin.settings'],
   '/admin/jobs': ['admin.jobs'],
   '/admin/monitoring': ['admin.jobs'],
+  '/admin/contact-messages': ['admin.contact'],
 };
 
 /**

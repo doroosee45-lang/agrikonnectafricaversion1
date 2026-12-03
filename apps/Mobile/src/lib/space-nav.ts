@@ -72,6 +72,7 @@ export const ESPACES_MOBILE: EspaceMobile[] = [
           { route: '/admin/verifications', libelle: l('Utilisateurs à vérifier', 'Users to verify'), icone: 'shield-checkmark-outline' },
           { route: '/admin/cooperatives', libelle: l('Organisations en attente', 'Organizations pending'), icone: 'business-outline' },
           { route: '/admin/audit', libelle: l('Journaux autorisés', 'Authorized logs'), icone: 'document-text-outline' },
+          { route: '/admin/contact-messages', libelle: l('Messages de contact', 'Contact messages'), icone: 'mail-outline' },
           { route: '/profil', libelle: l('Mon profil', 'My profile'), icone: 'person-outline' },
           { route: '/messages', libelle: l('Messages', 'Messages'), icone: 'chatbubbles-outline' },
           { route: '/calls', libelle: l('Appels', 'Calls'), icone: 'call-outline' },
@@ -165,6 +166,7 @@ export const ESPACES_MOBILE: EspaceMobile[] = [
         { route: '/admin/producers', libelle: l('Organisations (validation)', 'Organizations (validation)'), icone: 'business-outline' },
         { route: '/admin/audit', libelle: l('Journaux d’audit', 'Audit logs'), icone: 'document-text-outline' },
         { route: '/admin/security', libelle: l('Sécurité et sessions', 'Security and sessions'), icone: 'shield-checkmark-outline' },
+        { route: '/admin/contact-messages', libelle: l('Messages de contact', 'Contact messages'), icone: 'mail-outline' },
         { route: '/profil', libelle: l('Mon profil', 'My profile'), icone: 'person-outline' },
         { route: '/messages', libelle: l('Messages', 'Messages'), icone: 'chatbubbles-outline' },
         { route: '/calls', libelle: l('Appels', 'Calls'), icone: 'call-outline' },
@@ -318,6 +320,7 @@ export const ADMIN_NAV_PERMISSIONS: Readonly<Record<string, readonly string[]>> 
   '/admin/settings': ['admin.settings'],
   '/admin/jobs': ['admin.jobs'],
   '/admin/monitoring': ['admin.jobs'],
+  '/admin/contact-messages': ['admin.contact'],
 };
 
 function filtrerItemsAdmin(items: LienEspaceMobile[], peut: (p: string) => boolean): LienEspaceMobile[] {

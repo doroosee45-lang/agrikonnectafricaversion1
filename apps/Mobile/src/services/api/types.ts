@@ -18,6 +18,8 @@ export interface ApiMeta {
   totalPages?: number;
   nextCursor?: string | null;
   hasMore?: boolean;
+  /** Messages de contact non traités (GET /admin/contact-messages). */
+  unread?: number;
 }
 
 export interface TenantDashboard extends Record<string, unknown> {
@@ -399,6 +401,41 @@ export interface PublicOrganization {
     website?: string | null;
     socialLinks?: string[];
   };
+}
+
+/** Contact direct AgriKonnect Africa (`POST /public/contact`, sans compte) — même contrat que le Web. */
+export type ContactSubject = 'PARTNERSHIP' | 'SUPPORT' | 'COOPERATIVE_PRODUCER' | 'GENERAL_INFORMATION' | 'OTHER';
+export type ContactMessageStatus = 'NEW' | 'READ' | 'ARCHIVED';
+
+export interface SiteContactPayload {
+  fullName: string;
+  email: string;
+  phone?: string;
+  subject: ContactSubject;
+  message: string;
+  /** Pot de miel anti-spam : doit rester vide. */
+  website?: string;
+}
+
+export interface SiteContactReceipt {
+  id: string;
+  receivedAt: string;
+}
+
+/** Message de contact lu par l'administration (`admin.contact`). */
+export interface AdminContactMessage {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  subject: ContactSubject;
+  message: string;
+  locale: string | null;
+  status: ContactMessageStatus;
+  handledById: string | null;
+  handledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface ContactFarmPayload {

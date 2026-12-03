@@ -14,6 +14,7 @@ import verificationRoutes, { adminRouter as adminVerificationRoutes } from "../m
 import reportsRoutes, { adminRouter as adminReportRoutes } from "../modules/reports/reports.routes.js";
 import publicRoutes from "../modules/public/public.routes.js";
 import { publicBlogRoutes, adminBlogRoutes } from "../modules/blog/blog.routes.js";
+import { publicContactRoutes, adminContactRoutes } from "../modules/contact/contact.routes.js";
 import adminRoutes from "../modules/admin/admin.routes.js";
 import dashboardRoutes from "../modules/dashboard/dashboard.routes.js";
 import countriesRoutes from "../modules/countries/countries.routes.js";
@@ -57,6 +58,8 @@ router.get("/health", (_req, res) => {
 // Public V1
 router.use("/public", publicRoutes);
 router.use("/public/blog-posts", publicBlogRoutes);
+// Contact direct AgriKonnect Africa (sans compte) — persistance + copie e-mail.
+router.use("/public/contact", publicContactRoutes);
 router.use("/countries", countriesRoutes);
 
 // Authentification & Identité V1
@@ -91,6 +94,7 @@ router.use("/integration", integrationRoutes);
 // Administration V1
 router.use("/admin/verifications", adminVerificationRoutes);
 router.use("/admin/reports", adminReportRoutes);
+router.use("/admin/contact-messages", adminContactRoutes);
 router.use("/admin", adminRoutes);
 router.use("/admin/blog-posts", adminBlogRoutes);
 

@@ -32,6 +32,7 @@ const AdminSecurity = lazy(() => import('@/pages/admin/Security'));
 const AdminNotifications = lazy(() => import('@/pages/admin/Notifications'));
 const AdminProducers = lazy(() => import('@/pages/admin/Producers'));
 const AdminBlogPosts = lazy(() => import('@/pages/admin/BlogPosts'));
+const AdminContactMessages = lazy(() => import('@/pages/admin/ContactMessages'));
 
 
 
@@ -108,6 +109,7 @@ const PublicFarmProfile = lazy(() => import('@/pages/public/FarmProfile'));
 const PublicFilieres = lazy(() => import('@/pages/public/Filieres'));
 const PublicFiliere = lazy(() => import('@/pages/public/Filiere'));
 const PublicOpportunites = lazy(() => import('@/pages/public/Opportunites'));
+const PublicContact = lazy(() => import('@/pages/public/Contact'));
 const PublicCooperatives = lazy(() => import('@/pages/public/Cooperatives'));
 const PublicCooperativeProfile = lazy(() => import('@/pages/public/CooperativeProfile'));
 const PublicCountryLanguageSelector = lazy(() => import('@/pages/public/CountryLanguageSelector'));
@@ -152,6 +154,7 @@ function App() {
             <Route path="/public/filieres" element={<PublicFilieres />} />
             <Route path="/public/filieres/:slug" element={<PublicFiliere />} />
             <Route path="/public/opportunites" element={<PublicOpportunites />} />
+            <Route path="/public/contact" element={<PublicContact />} />
             <Route path="/public/cooperatives" element={<PublicCooperatives />} />
             <Route path="/public/cooperatives/:slug" element={<PublicCooperativeProfile />} />
             <Route path="/public/country-language" element={<PublicCountryLanguageSelector />} />
@@ -195,6 +198,7 @@ function App() {
             <Route path="/admin/notifications" element={<AdminNotifications />} />
             <Route path="/admin/producers" element={<AdminProducers />} />
             <Route path="/admin/blog-posts" element={<AdminBlogPosts />} />
+            <Route path="/admin/contact-messages" element={<AdminContactMessages />} />
 
             {/* Agent routes */}
             {/* AI routes */}

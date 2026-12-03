@@ -79,7 +79,12 @@ export const TESTS_UNITAIRES_V1 = [
   'tests/twilioSms.test.mjs',
 ];
 
-export const TESTS_E2E_V1 = ['tests/e2eV1Flow.test.mjs', 'tests/e2eCorrectionsAuditV1.test.mjs'];
+export const TESTS_E2E_V1 = [
+  'tests/e2eV1Flow.test.mjs',
+  'tests/e2eCorrectionsAuditV1.test.mjs',
+  // Contact direct AgriKonnect Africa (page publique /contact, sans compte).
+  'tests/e2e/contactDirectV1.e2e.test.mjs',
+];
 
 /** Base volontairement injoignable : port 1, jamais ouvert. */
 const BASE_ISOLEE = 'postgresql://isolation:isolation@127.0.0.1:1/test_v1_isole';

@@ -319,6 +319,29 @@ const schema = z.object({
     (value) => (value === '' ? undefined : value),
     z.string().optional(),
   ),
+  /**
+   * Contact direct (page publique /contact) : boîte de l'équipe AgriKonnect qui
+   * reçoit une copie de chaque message, par le fournisseur EMAIL_PROVIDER
+   * (Resend en production). Vide = aucune copie e-mail : le message reste
+   * enregistré en base et consultable dans l'administration.
+   */
+  CONTACT_NOTIFY_EMAIL: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.string().email().optional(),
+  ),
+  /**
+   * Anti-spam du contact direct : messages acceptés par heure, par IP et par
+   * adresse e-mail. Vide = 5 / 3 en production, 1000 ailleurs (mêmes valeurs
+   * que le contact d'un producteur, M-06).
+   */
+  PUBLIC_CONTACT_MAX_PER_IP_PER_HOUR: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.coerce.number().int().positive().optional(),
+  ),
+  PUBLIC_CONTACT_MAX_PER_EMAIL_PER_HOUR: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.coerce.number().int().positive().optional(),
+  ),
 
   // Règles métier paramétrables (aucune valeur en dur dans le code)
   OTP_TTL_MINUTES: z.coerce.number().int().positive().default(10),

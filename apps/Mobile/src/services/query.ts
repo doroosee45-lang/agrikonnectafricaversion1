@@ -262,6 +262,8 @@ export const queryKeys = {
     list: (params: unknown) => ['transport', 'list', params] as const,
   },
   admin: {
+    contactMessages: (params: unknown) => ['admin', 'contact-messages', params] as const,
+    contactMessagesAll: ['admin', 'contact-messages'] as const,
     dashboard: (params: unknown) => ['admin', 'dashboard', params] as const,
     users: (params: unknown) => ['admin', 'users', params] as const,
     /** M2 — fiche utilisateur (U-M2-2). */

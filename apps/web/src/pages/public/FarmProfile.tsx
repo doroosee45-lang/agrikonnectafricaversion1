@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { Card, Chip, ErrorState, LoadingState, ProvenanceTag, Section, Text } from '@/components/ui';
 import { HeroCarousel } from '@/components/hero/HeroCarousel';
 import { IMAGE_REPLI_AGRICOLE } from '@/components/public/CartePhoto';
+import { FormulaireProducteur } from '@/components/public/FormulaireProducteur';
 import { publicApi } from '@/services/endpoints';
 import { queryKeys } from '@/services/query';
 import type { PublicFarm } from '@/services/types';
@@ -242,6 +243,9 @@ export default function PublicFarmProfile() {
                   {farm.contact.masked ? t('ui.ficheContactMasque') : t('ui.contactezLeProducteurViaLaMessagerie')}
                 </Text>
               </Card>
+
+              {/* « Écrire au producteur » — parité Mobile ; coordonnées du producteur jamais dévoilées. */}
+              <FormulaireProducteur slug={farm.slug} />
             </aside>
           </div>
         )}

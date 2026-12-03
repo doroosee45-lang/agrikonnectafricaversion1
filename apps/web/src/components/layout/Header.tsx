@@ -13,6 +13,7 @@ const NAV = [
   { get label() { return tr('ui.aPropos'); }, href: '/a-propos' },
   { get label() { return tr('ui.services'); }, href: '/services' },
   { get label() { return tr('ui.producteurs'); }, href: '/public/farmers' },
+  { get label() { return tr('ui.contact'); }, href: '/public/contact' },
 ];
 
 export function Header() {

@@ -131,6 +131,7 @@ export const createApp = () => {
           '/public/farms/:slug',
           '/public/farms/:slug/qr.:format',
           '/public/farms/:slug/contact',
+          '/public/contact',
           '/public/organizations/:slug',
           '/public/soil-stats',
           '/public/blog-posts',

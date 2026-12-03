@@ -1,228 +1,195 @@
-import { useMemo, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation } from '@tanstack/react-query';
 import { router } from 'expo-router';
 
 import { PageHeader, PublicShell } from '@/components/public-site/PublicShell';
+import { Button, Card, ErrorState, FilterChip, Input, Reveal, Section, Text, TextArea } from '@/components/ui';
 import {
-  Button,
-  Card,
-  Chip,
-  ErrorState,
-  Input,
-  LoadingState,
-  PressableScale,
-  Reveal,
-  Section,
-  TextArea,
-  Text,
-} from '@/components/ui';
-import { usePublicFarms } from '@/hooks/usePublicData';
-import { publicApi } from '@/services/api/endpoints';
-import type { RequestError } from '@/services/api/types';
-import { COLORS, TINTS } from '@/theme/colors';
-import { RADIUS, SPACING } from '@/theme/space';
+  COORDONNEES_OFFICIELLES,
+  LIBELLES_CONTACT as L,
+  OBJETS_CONTACT,
+  tx,
+  validerContact,
+  type ErreursContact,
+  type ValeursContact,
+} from '@/lib/contenu-public';
 import { useI18n } from '@/i18n';
+import { publicApi } from '@/services/api/endpoints';
+import { COLORS } from '@/theme/colors';
+import { RADIUS, SPACING } from '@/theme/space';
+
+const VIDE: ValeursContact = { fullName: '', email: '', phone: '', subject: '', message: '' };
 
 /**
- * Contact.
+ * Contact direct AgriKonnect Africa (`/contact`), sans compte — parité Web `/public/contact`.
  *
- * Le seul canal public exposé par le backend est le formulaire d’une fiche
- * producteur (`POST /public/farms/:slug/contact`) : il transmet le message sans
- * révéler les coordonnées. Cette page s’appuie donc dessus, en laissant le
- * visiteur choisir le destinataire.
+ * Hero officiel (`PageHeader` vert forêt, bouton « ← Retour à l'accueil »), puis
+ * coordonnées officielles et formulaire, empilés (côte à côte sur grand écran).
+ * Envoi : `POST /public/contact` — enregistré en base et transmis à l'équipe.
+ * Textes et validation partagés avec le Web (`lib/contenu-public.ts`).
+ *
+ * Écrire à un producteur reste possible depuis sa fiche publique (PUB-06).
  */
 export default function Contact() {
-  const { t } = useI18n();
+  const { locale } = useI18n();
   const { width } = useWindowDimensions();
-  const wide = width >= 900;
+  const large = width >= 900;
+  const [valeurs, setValeurs] = useState<ValeursContact>(VIDE);
+  const [erreurs, setErreurs] = useState<ErreursContact>({});
 
-  const [slug, setSlug] = useState<string | null>(null);
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [message, setMessage] = useState('');
-  const [touched, setTouched] = useState(false);
-
-  const { data, isLoading } = usePublicFarms({ limit: 50 });
-  const farms = useMemo(() => data?.items ?? [], [data]);
-  const selected = farms.find((farm) => farm.slug === slug) ?? null;
-
-  const messageError = touched && message.trim().length < 10 ? t('ui.messageTropCourt10CaracteresMinimum') : null;
-
-  const mutation = useMutation({
-    mutationFn: () =>
-      publicApi.contactFarm(slug as string, {
-        name: name.trim() || undefined,
-        email: email.trim() || undefined,
-        phone: phone.trim() || undefined,
-        message: message.trim(),
-        // Pot de miel : ce champ doit rester vide (validation côté serveur).
-        website: '',
-      }),
+  const envoi = useMutation({
+    mutationFn: () => publicApi.contact({
+      fullName: valeurs.fullName.trim(),
+      email: valeurs.email.trim(),
+      phone: valeurs.phone.trim() || undefined,
+      subject: valeurs.subject as Exclude<ValeursContact['subject'], ''>,
+      message: valeurs.message.trim(),
+      // Pot de miel : toujours vide depuis l'application (validation côté serveur).
+      website: '',
+    }),
     onSuccess: () => {
-      setMessage('');
-      setTouched(false);
+      setValeurs(VIDE);
+      setErreurs({});
     },
   });
 
-  const submit = () => {
-    setTouched(true);
-    if (!slug || message.trim().length < 10) return;
-    mutation.mutate();
+  const changer = (champ: keyof ValeursContact) => (valeur: string) => {
+    setValeurs((courant) => ({ ...courant, [champ]: valeur }));
+    if (erreurs[champ]) setErreurs((courant) => ({ ...courant, [champ]: undefined }));
   };
+
+  const soumettre = () => {
+    const trouvees = validerContact(valeurs);
+    setErreurs(trouvees);
+    if (Object.keys(trouvees).length > 0) return;
+    envoi.mutate();
+  };
+
+  const erreur = (champ: keyof ValeursContact) => (erreurs[champ] ? tx(erreurs[champ]!, locale) : null);
 
   return (
     <PublicShell active="contact">
-      <PageHeader
-        index={1}
-        eyebrow={t('ui.contact')}
-        title={t('ui.ecrireAUnProducteur')}
-        subtitle={t('ui.leMessageEstTransmisAuProducteur')}
-      />
+      <PageHeader compact eyebrow={tx(L.surtitre, locale)} title={tx(L.titre, locale)} subtitle={tx(L.sousTitre, locale)}>
+        <Pressable accessibilityRole="link" onPress={() => router.push('/accueil' as never)} style={styles.retourHero}>
+          <Text preset="bodyMedium" color="#ffffff">{tx(L.retourAccueil, locale)}</Text>
+        </Pressable>
+      </PageHeader>
 
       <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
-        <View style={[styles.layout, wide ? styles.layoutWide : null]}>
-          <Reveal variant="left" style={styles.formColumn}>
-            <Card tone="white" style={styles.form}>
-              <Text preset="overline" color={COLORS.livingGreen}>{t('ui.destinataire')}</Text>
-
-              {isLoading ? (
-                <LoadingState count={2} height={60} />
-              ) : farms.length === 0 ? (
-                <Card tone="pale">
-                  <Text preset="bodySm" color={COLORS.slateGray} style={styles.lineHeight}>{t('ui.aucunProfilPublicNEstPublie')}</Text>
-                </Card>
-              ) : (
-                <View style={styles.farmList}>
-                  {farms.slice(0, 8).map((farm) => {
-                    const active = farm.slug === slug;
-                    return (
-                      <PressableScale
-                        key={farm.slug}
-                        onPress={() => setSlug(farm.slug)}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: active }}
-                        style={[styles.farmRow, active ? styles.farmRowActive : null]}
-                      >
-                        <Ionicons
-                          name={active ? 'radio-button-on' : 'radio-button-off'}
-                          size={16}
-                          color={active ? COLORS.forestGreen : COLORS.slateGray}
-                        />
-                        <View style={styles.farmRowBody}>
-                          <Text preset="bodyMedium" color={COLORS.textPrimary} numberOfLines={1}>
-                            {farm.name}
-                          </Text>
-                          <Text preset="caption" color={COLORS.slateGray}>
-                            {farm.countryCode}
-                            {farm.province ? ` · ${farm.province}` : ''}
-                          </Text>
-                        </View>
-                        {farm.verificationStatus ? <Chip label={t('common.verified')} tone="success" size="sm" /> : null}
-                      </PressableScale>
-                    );
-                  })}
-                </View>
-              )}
-
-              <Input
-                label={t('ui.votreNom')}
-                value={name}
-                onChangeText={setName}
-                placeholder={t('ui.nomEtPrenom')}
-                icon="person-outline"
-                optionalLabel={t('common.optional')}
-                autoCapitalize="words"
-              />
-              <Input
-                label={t('ui.eMailDeReponse')}
-                value={email}
-                onChangeText={setEmail}
-                placeholder="vous@exemple.com"
-                icon="mail-outline"
-                optionalLabel={t('common.optional')}
-                keyboardType="email-address"
-                autoCapitalize="none"
-              />
-              <Input
-                label={t('ui.telephone_d3b02')}
-                value={phone}
-                onChangeText={setPhone}
-                placeholder="+225 07 00 00 00 00"
-                icon="call-outline"
-                optionalLabel={t('common.optional')}
-                keyboardType="phone-pad"
-              />
-              <TextArea
-                label={t('ui.message')}
-                value={message}
-                onChangeText={setMessage}
-                onBlur={() => setTouched(true)}
-                placeholder={t('ui.volumeRecherchePeriodeConditionsDeLivraison')}
-                error={messageError}
-                helper={t('ui.n10CaracteresMinimumLeMessageEst')}
-              />
-
-              <Button
-                label={t('ui.envoyerLeMessage')}
-                onPress={submit}
-                variant="primary"
-                icon="send-outline"
-                fullWidth
-                loading={mutation.isPending}
-                disabled={!slug}
-              />
-
-              {mutation.isSuccess ? (
-                <Card tone="pale" style={styles.feedback}>
-                  <Ionicons name="checkmark-circle-outline" size={18} color={COLORS.success} />
-                  <Text preset="bodySm" color={COLORS.textPrimary}>{t('ui.messageTransmisAuProducteurIlVous')}</Text>
-                </Card>
-              ) : null}
-
-              {mutation.isError ? (
-                <ErrorState error={mutation.error as RequestError} onRetry={submit} />
-              ) : null}
+        <View style={[styles.disposition, large ? styles.dispositionLarge : null]}>
+          {/* 1. Coordonnées officielles */}
+          <Reveal variant="left" style={large ? styles.colonneCoordonnees : null}>
+            <Card tone="forest" style={styles.coordonnees}>
+              <Text preset="h3" color="#ffffff">{tx(L.coordonneesTitre, locale)}</Text>
+              <Coordonnee icone="location-outline" titre={tx(L.adresse, locale)}>
+                <Text preset="body" color="#ffffff">{tx(COORDONNEES_OFFICIELLES.adresse, locale)}</Text>
+              </Coordonnee>
+              <Coordonnee icone="mail-outline" titre={tx(L.email, locale)}>
+                <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(`mailto:${COORDONNEES_OFFICIELLES.email}`)}>
+                  <Text preset="bodyMedium" color="#ffffff" style={styles.souligne}>{COORDONNEES_OFFICIELLES.email}</Text>
+                </Pressable>
+              </Coordonnee>
+              <Coordonnee icone="time-outline" titre={tx(L.horaires, locale)}>
+                <Text preset="body" color="#ffffff">{tx(COORDONNEES_OFFICIELLES.horaires, locale)}</Text>
+              </Coordonnee>
+              <View style={styles.liens}>
+                <Text preset="overline" color="rgba(255,255,255,0.75)">{tx(L.liensTitre, locale)}</Text>
+                <LienUtile libelle={tx(L.inscription, locale)} vers="/auth/register" />
+                <LienUtile libelle={tx(L.opportunites, locale)} vers="/opportunites" />
+                <LienUtile libelle={tx(L.producteur, locale)} vers="/farmers" />
+              </View>
             </Card>
           </Reveal>
 
-          <Reveal index={1} variant="right" style={styles.asideColumn}>
-            <Card tone="ink" style={styles.aside}>
-              <Text preset="overline" color={COLORS.gold}>{t('ui.ceQueCeFormulaireNeFait')}</Text>
-              {[
-                t('ui.ilNeReveleNiVotreNumero'),
-                t('ui.ilNAjouteAucunDestinataireA'),
-                t('ui.ilNeGarantitPasDeReponse'),
-              ].map((item) => (
-                <View key={item} style={styles.asideRow}>
-                  <Ionicons name="close-circle-outline" size={14} color={COLORS.gold} />
-                  <Text preset="bodySm" color="rgba(246, 247, 242, 0.8)" style={styles.lineHeight}>
-                    {item}
-                  </Text>
+          {/* 2. Formulaire sans compte */}
+          <Reveal index={1} variant="right" style={large ? styles.colonneFormulaire : null}>
+            <Card tone="white" style={styles.formulaire}>
+              <Text preset="h3" color={COLORS.textPrimary}>{tx(L.formulaireTitre, locale)}</Text>
+              <Text preset="bodySm" color={COLORS.slateGray}>{tx(L.formulaireSousTitre, locale)}</Text>
+
+              {envoi.isSuccess ? (
+                <View accessibilityRole="alert" style={styles.succes}>
+                  <View style={styles.succesTete}>
+                    <Ionicons name="checkmark-circle" size={22} color={COLORS.success} />
+                    <Text preset="h3" color={COLORS.forestGreen}>{tx(L.succesTitre, locale)}</Text>
+                  </View>
+                  <Text preset="body" color={COLORS.textPrimary}>{tx(L.succesTexte, locale)}</Text>
+                  <Button label={tx(L.nouveauMessage, locale)} variant="outline" size="sm" onPress={() => envoi.reset()} />
                 </View>
-              ))}
-            </Card>
+              ) : (
+                <>
+                  <Input
+                    label={tx(L.champNom, locale)}
+                    value={valeurs.fullName}
+                    onChangeText={changer('fullName')}
+                    error={erreur('fullName')}
+                    icon="person-outline"
+                    autoCapitalize="words"
+                    maxLength={160}
+                  />
+                  <Input
+                    label={tx(L.champEmail, locale)}
+                    value={valeurs.email}
+                    onChangeText={changer('email')}
+                    error={erreur('email')}
+                    icon="mail-outline"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoComplete="email"
+                    maxLength={254}
+                  />
+                  <Input
+                    label={tx(L.champTelephone, locale)}
+                    optionalLabel={tx(L.facultatif, locale)}
+                    value={valeurs.phone}
+                    onChangeText={changer('phone')}
+                    error={erreur('phone')}
+                    icon="call-outline"
+                    keyboardType="phone-pad"
+                    placeholder="+243 …"
+                    maxLength={30}
+                  />
+                  <View style={styles.objet}>
+                    <Text preset="bodyMedium" color={COLORS.textPrimary}>{tx(L.champObjet, locale)}</Text>
+                    <View style={styles.objets}>
+                      {OBJETS_CONTACT.map((objet) => (
+                        <FilterChip
+                          key={objet.id}
+                          label={tx(objet.libelle, locale)}
+                          active={valeurs.subject === objet.id}
+                          onPress={() => changer('subject')(objet.id)}
+                        />
+                      ))}
+                    </View>
+                    {erreurs.subject ? <Text preset="caption" color={COLORS.error}>{erreur('subject')}</Text> : null}
+                  </View>
+                  <TextArea
+                    label={tx(L.champMessage, locale)}
+                    value={valeurs.message}
+                    onChangeText={changer('message')}
+                    error={erreur('message')}
+                    helper={tx(L.aideMessage, locale)}
+                    maxLength={5000}
+                    minHeight={140}
+                  />
 
-            <Card tone="white" style={styles.aside}>
-              <Text preset="h3" color={COLORS.textPrimary}>{t('ui.vousCherchezAAcheterOuA')}</Text>
-              <Text preset="bodySm" color={COLORS.slateGray} style={styles.lineHeight}>{t('ui.lesAnnoncesDemandesDAchatEt')}</Text>
-              <View style={styles.asideActions}>
-                <Button label={t('ui.creerUnCompte')} onPress={() => router.push('/auth/register')} variant="primary" size="sm" />
-                <Button label={t('ui.voirLAnnuaire_21320')} onPress={() => router.push('/farmers')} variant="outline" size="sm" />
-              </View>
-            </Card>
+                  {envoi.isError ? <ErrorState error={envoi.error} /> : null}
 
-            {selected ? (
-              <Card tone="pale" style={styles.aside}>
-                <Text preset="caption" color={COLORS.slateGray}>{t('ui.destinataireSelectionne')}</Text>
-                <Text preset="h3" color={COLORS.textPrimary}>
-                  {selected.name}
-                </Text>
-                <Text preset="caption" color={COLORS.slateGray}>{t('ui.fiche_f5c1c', { countryCode: selected.countryCode, value: selected.province ? ` · ${selected.province}` : '', slug: selected.slug })}</Text>
-              </Card>
-            ) : null}
+                  <Button
+                    label={envoi.isPending ? tx(L.envoi, locale) : tx(L.envoyer, locale)}
+                    onPress={soumettre}
+                    variant="primary"
+                    icon="send-outline"
+                    fullWidth
+                    loading={envoi.isPending}
+                    disabled={envoi.isPending}
+                  />
+                  <Text preset="caption" color={COLORS.slateGray}>{tx(L.confidentialite, locale)}</Text>
+                </>
+              )}
+            </Card>
           </Reveal>
         </View>
       </Section>
@@ -230,29 +197,58 @@ export default function Contact() {
   );
 }
 
+function Coordonnee({ icone, titre, children }: { icone: keyof typeof Ionicons.glyphMap; titre: string; children: ReactNode }) {
+  return (
+    <View style={styles.coordonnee}>
+      <Ionicons name={icone} size={20} color="#ffffff" style={styles.icone} />
+      <View style={styles.coordonneeCorps}>
+        <Text preset="overline" color="rgba(255,255,255,0.75)">{titre}</Text>
+        {children}
+      </View>
+    </View>
+  );
+}
+
+function LienUtile({ libelle, vers }: { libelle: string; vers: string }) {
+  return (
+    <Pressable accessibilityRole="link" onPress={() => router.push(vers as never)} style={styles.lien}>
+      <Ionicons name="arrow-forward" size={16} color="#ffffff" />
+      <Text preset="bodyMedium" color="#ffffff">{libelle}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  section: { paddingTop: 40, paddingBottom: 56 },
-  lineHeight: { lineHeight: 20 },
-  layout: { gap: SPACING.lg },
-  layoutWide: { flexDirection: 'row', alignItems: 'flex-start' },
-  formColumn: { flex: 1.3 },
-  asideColumn: { flex: 1, gap: SPACING.md },
-  form: { gap: SPACING.md },
-  farmList: { gap: SPACING.xs, maxHeight: 260 },
-  farmRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    padding: SPACING.md,
-    borderRadius: RADIUS.md,
+  section: { paddingTop: 32, paddingBottom: 56 },
+  retourHero: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: COLORS.lightBorder,
-    backgroundColor: COLORS.pureWhite,
+    borderColor: 'rgba(255,255,255,0.45)',
+    borderRadius: 999,
+    marginTop: SPACING.md,
   },
-  farmRowActive: { borderColor: COLORS.forestGreen, backgroundColor: TINTS.forestGreenBg },
-  farmRowBody: { flex: 1, gap: 1 },
-  feedback: { flexDirection: 'row', gap: SPACING.sm, alignItems: 'flex-start' },
-  aside: { gap: SPACING.sm },
-  asideRow: { flexDirection: 'row', gap: SPACING.sm, alignItems: 'flex-start' },
-  asideActions: { flexDirection: 'row', gap: SPACING.sm, flexWrap: 'wrap' },
+  disposition: { gap: SPACING.lg },
+  dispositionLarge: { flexDirection: 'row', alignItems: 'flex-start' },
+  colonneCoordonnees: { flex: 1 },
+  colonneFormulaire: { flex: 1.4 },
+  coordonnees: { gap: SPACING.lg },
+  coordonnee: { flexDirection: 'row', gap: SPACING.md, alignItems: 'flex-start' },
+  coordonneeCorps: { flex: 1, gap: 2 },
+  icone: { marginTop: 2 },
+  souligne: { textDecorationLine: 'underline' },
+  liens: { gap: SPACING.sm, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.18)', paddingTop: SPACING.md },
+  lien: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 44 },
+  formulaire: { gap: SPACING.md },
+  objet: { gap: SPACING.sm },
+  objets: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  succes: {
+    gap: SPACING.md,
+    padding: SPACING.lg,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.paleGreen,
+  },
+  succesTete: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
 });

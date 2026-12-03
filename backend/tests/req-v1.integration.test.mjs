@@ -1487,3 +1487,47 @@ test('PUB-01 : l’annuaire public expose le nom et l’avatar de l’exploitant
     restore();
   }
 });
+
+test('CONTACT-01 : le contact direct public est validé, limité (IP puis e-mail) et la consultation réservée aux administrateurs', async () => {
+  const { publicContactRoutes, adminContactRoutes } = await import('../src/modules/contact/contact.routes.js');
+  const { siteContactSchema } = await import('../src/modules/public/public.schema.js');
+  const { siteContactLimiter, siteContactPerEmailLimiter } = await import('../src/middleware/rateLimit.js');
+  const { can } = await import('../src/shared/permissions.js');
+
+  // Chaîne de la route publique : limiteur IP → validation Zod → limiteur e-mail → handler.
+  const couche = publicContactRoutes.stack.find((l) => l.route?.path === '/' && l.route.methods.post);
+  assert.ok(couche, 'route POST /public/contact introuvable');
+  const fonctions = couche.route.stack.map((s) => s.handle);
+  const ip = fonctions.indexOf(siteContactLimiter);
+  const email = fonctions.indexOf(siteContactPerEmailLimiter);
+  assert.ok(ip === 0, 'le limiteur par IP passe en premier (requêtes invalides comptées)');
+  assert.ok(email > ip && email < fonctions.length - 1, 'le limiteur par e-mail suit la validation et précède le handler');
+
+  // Schéma : champs obligatoires, objet fermé, pot de miel, champ inconnu retiré.
+  const valide = {
+    fullName: '  Coopérative Lukala  ', email: ' Contact@Lukala.CD ', phone: '+243 812 345 678',
+    subject: 'PARTNERSHIP', message: 'Nous souhaitons un partenariat.', role: 'SUPER_ADMIN',
+  };
+  const ok = siteContactSchema.parse(valide);
+  assert.equal(ok.fullName, 'Coopérative Lukala');
+  assert.equal(ok.email, 'contact@lukala.cd');
+  assert.equal('role' in ok, false, 'champ inconnu retiré');
+  assert.equal(siteContactSchema.parse({ ...valide, phone: '' }).phone, undefined, 'téléphone facultatif');
+  for (const [champ, valeur] of [['fullName', ''], ['email', 'pas-un-email'], ['subject', 'SPAM'], ['message', 'court'], ['website', 'http://spam'], ['phone', 'abc']]) {
+    assert.equal(siteContactSchema.safeParse({ ...valide, [champ]: valeur }).success, false, `${champ} invalide refusé`);
+  }
+  for (const champ of ['fullName', 'email', 'subject', 'message']) {
+    const { [champ]: _retire, ...sans } = valide;
+    assert.equal(siteContactSchema.safeParse(sans).success, false, `${champ} obligatoire`);
+  }
+
+  // Consultation : authentification sur tout le routeur, puis `admin.contact` sur chaque route.
+  for (const route of adminContactRoutes.stack.filter((l) => l.route)) {
+    assert.ok(route.route.stack.length >= 2, `${route.route.path} : permission + handler`);
+  }
+  assert.equal(can(['SUPER_ADMIN'], 'admin.contact'), true);
+  assert.equal(can(['ADMIN'], 'admin.contact'), true);
+  for (const role of ['MODERATOR', 'SUPPORT_AGENT', 'FARMER', 'COOPERATIVE_MANAGER']) {
+    assert.equal(can([role], 'admin.contact'), false, `${role} ne lit pas les messages de contact`);
+  }
+});
