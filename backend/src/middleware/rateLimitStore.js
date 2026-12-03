@@ -12,10 +12,16 @@
  * limiteur global reste en mémoire pour ne pas ajouter un aller-retour SQL à
  * chaque requête de l'API.
  *
- * Panne de la base : `passOnStoreError` laisse passer la requête (journalisée
- * par express-rate-limit) plutôt que de bloquer toute connexion.
+ * Panne de la base (FAIL-SAFE, jamais fail-open) : chaque appel en erreur est
+ * compté dans un magasin MÉMOIRE de repli (`MagasinPartageAvecRepli`), avec le
+ * même plafond et la même fenêtre. La protection anti-bruteforce reste donc
+ * active pendant une coupure ; une alerte est journalisée et envoyée à Sentry
+ * (au plus une fois par minute et par limiteur).
  */
+import * as Sentry from '@sentry/node';
+import { MemoryStore } from 'express-rate-limit';
 import { prisma } from '../config/prisma.js';
+import { logger } from '../shared/http/logger.js';
 
 /** Purge des compteurs expirés : environ une fois tous les 500 incréments. */
 const PROBABILITE_PURGE = 1 / 500;
@@ -64,5 +70,80 @@ export class PostgresRateLimitStore {
 
   async resetKey(key) {
     await this.db.$executeRaw`DELETE FROM rate_limit_hits WHERE key = ${this.cle(key)}`;
+  }
+}
+
+/** Intervalle minimal entre deux alertes de repli d'un même limiteur. */
+export const INTERVALLE_ALERTE_MS = 60_000;
+
+/**
+ * Magasin partagé avec repli mémoire (audit M-11, fail-safe).
+ *
+ * - Base disponible : compteur PostgreSQL partagé entre instances.
+ * - Erreur PostgreSQL : le même appel est compté dans un `MemoryStore` local ;
+ *   la requête est limitée exactement comme d'habitude, jamais laissée passer.
+ * - Alerte : `logger.error` + `Sentry.captureException` (limitées dans le temps).
+ * `decrement` / `resetKey` sont appliqués aux deux magasins.
+ */
+export class MagasinPartageAvecRepli {
+  constructor(prefixe, { principal = new PostgresRateLimitStore(prefixe), repli = new MemoryStore(), alerter } = {}) {
+    this.prefixe = prefixe;
+    this.principal = principal;
+    this.repli = repli;
+    this.localKeys = false;
+    this.prefix = `${prefixe}:`;
+    this.derniereAlerte = 0;
+    this.alerter = alerter ?? ((erreur) => {
+      logger.error(`Limiteur « ${prefixe} » : magasin PostgreSQL indisponible, repli sur le magasin mémoire.`, erreur?.message ?? erreur);
+      Sentry.captureException(erreur, { tags: { composant: 'rate-limit-store', limiteur: prefixe }, level: 'error' });
+    });
+    /** Nombre d'appels servis par le repli (observabilité et tests). */
+    this.appelsEnRepli = 0;
+  }
+
+  init(options) {
+    this.principal.init?.(options);
+    this.repli.init?.(options);
+  }
+
+  signaler(erreur) {
+    this.appelsEnRepli += 1;
+    const maintenant = Date.now();
+    if (maintenant - this.derniereAlerte >= INTERVALLE_ALERTE_MS) {
+      this.derniereAlerte = maintenant;
+      try { this.alerter(erreur); } catch { /* l'alerte ne doit jamais casser le limiteur */ }
+    }
+  }
+
+  async increment(key) {
+    try {
+      return await this.principal.increment(key);
+    } catch (erreur) {
+      this.signaler(erreur);
+      return this.repli.increment(key);
+    }
+  }
+
+  async get(key) {
+    try {
+      return await this.principal.get(key);
+    } catch (erreur) {
+      this.signaler(erreur);
+      return this.repli.get(key);
+    }
+  }
+
+  async decrement(key) {
+    await this.repli.decrement(key);
+    try { await this.principal.decrement(key); } catch (erreur) { this.signaler(erreur); }
+  }
+
+  async resetKey(key) {
+    await this.repli.resetKey(key);
+    try { await this.principal.resetKey(key); } catch (erreur) { this.signaler(erreur); }
+  }
+
+  shutdown() {
+    this.repli.shutdown?.();
   }
 }

@@ -7,19 +7,21 @@
 import { createHash } from 'node:crypto';
 import rateLimit from 'express-rate-limit';
 import { env } from '../config/env.js';
-import { PostgresRateLimitStore } from './rateLimitStore.js';
+import { MagasinPartageAvecRepli } from './rateLimitStore.js';
 
 const QUINZE_MINUTES = 15 * 60 * 1000;
 
 /**
  * Audit M-11 — limiteurs sensibles adossés à un magasin partagé (PostgreSQL)
  * quand `env.rateLimitStore === 'postgres'` (défaut en production). En cas de
- * panne du magasin, la requête passe (`passOnStoreError`) : une base
- * indisponible ne doit pas bloquer toute connexion.
+ * panne de la base, repli AUTOMATIQUE sur un magasin mémoire (fail-safe) :
+ * la protection anti-bruteforce n'est jamais désactivée. `passOnStoreError`
+ * reste à `false` : même une erreur imprévue du repli bloque la requête (500)
+ * plutôt que de la laisser passer sans limite.
  */
 const magasinPartage = (prefixe) =>
   env.rateLimitStore === 'postgres'
-    ? { store: new PostgresRateLimitStore(prefixe), passOnStoreError: true }
+    ? { store: new MagasinPartageAvecRepli(prefixe), passOnStoreError: false }
     : {};
 
 /** Empreinte courte : aucune valeur sensible (identifiant, jeton) n'est conservée en clair dans les compteurs. */

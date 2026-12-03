@@ -112,7 +112,7 @@ before(async () => {
   /*
    * Trois routes sont déclarées directement sur `app` dans `src/app.js`, hors du
    * routeur `/api/v1` : la racine et la documentation OpenAPI. Sans elles, la
-   * sonde couvre 382 routes alors que le contrat en compte 385.
+   * sonde omettrait ces trois routes du contrat.
    */
   routes.push(
     // `/docs` et `/docs/openapi.json` portent déjà le préfixe dans `app.js`, et
@@ -149,7 +149,9 @@ after(async () => {
 });
 
 test('Surface publique : l’inventaire couvre l’ensemble du routeur', () => {
-  assert.ok(carte.length >= 380, `inventaire trop court : ${carte.length} routes`);
+  // Surface V1 (modules V2 non montés) : 181 routes au 2026-12-03. Le détail
+  // route par route est verrouillé par la fixture `surface-anonyme.json`.
+  assert.ok(carte.length >= 180, `inventaire trop court : ${carte.length} routes`);
   assert.equal(carte.filter((c) => c.route === 'GET /health').length, 1);
 });
 
@@ -204,17 +206,15 @@ test('Surface publique : les webhooks refusent une requête non signée', () => 
    * Les webhooks ne portent pas de jeton : leur authentification **est** la
    * signature. Sans secret configuré ni signature valide, ils doivent refuser.
    */
-  const twilio = carte.find((c) => c.route === 'POST /webhooks/twilio/status');
-  assert.ok(twilio, 'POST /webhooks/twilio/status absente de l’inventaire');
-  assert.ok(twilio.status < 200 || twilio.status >= 300,
-    `le webhook Twilio a accepté une requête non signée (${twilio.status})`);
+  // V1 : seul le webhook LiveKit (appels) est monté ; il exige une signature.
+  const livekit = carte.find((c) => c.route === 'POST /webhooks/livekit');
+  assert.ok(livekit, 'POST /webhooks/livekit absente de l’inventaire');
+  assert.equal(livekit.status, 401, `le webhook LiveKit doit refuser une requête non signée (${livekit.status})`);
 
-  const whatsapp = carte.filter((c) => c.route.includes('/channels/whatsapp/webhook'));
-  assert.ok(whatsapp.length >= 2, 'les deux webhooks WhatsApp sont attendus');
-  for (const w of whatsapp) {
-    assert.ok(w.status < 200 || w.status >= 300,
-      `${w.route} a accepté une requête non signée (${w.status})`);
-  }
+  // Les webhooks Twilio et WhatsApp appartiennent aux modules V2 : ils ne
+  // doivent pas être exposés par le serveur V1.
+  const horsPerimetre = carte.filter((c) => c.route.includes('/webhooks/twilio') || c.route.includes('/channels/whatsapp'));
+  assert.deepEqual(horsPerimetre.map((c) => c.route), [], 'webhook V2 exposé en V1');
 });
 
 test('Surface publique : la carte des statuts anonymes n’a pas bougé', () => {
@@ -255,7 +255,8 @@ test('Surface publique : la carte des statuts anonymes n’a pas bougé', () => 
 test('Surface publique : la majorité des routes exigent un jeton', () => {
   const nonAuthentifie = carte.filter((c) => c.status === 401);
   assert.ok(
-    nonAuthentifie.length >= 340,
+    // V1 : 154 routes sur 181 renvoient 401 sans jeton (au 2026-12-03).
+    nonAuthentifie.length >= 150,
     `seulement ${nonAuthentifie.length} routes renvoient 401 — la garde globale a changé`,
   );
 });

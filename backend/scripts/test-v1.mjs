@@ -79,6 +79,7 @@ export const TESTS_UNITAIRES_V1 = [
   'tests/twilioSms.test.mjs',
   // Remédiation pré-production (audit docs/AUDIT_PREPROD_BACKEND_DB_V1.md)
   'tests/remediationPreprodV1.test.mjs',
+  'tests/rateLimitFailSafe.test.mjs',
 ];
 
 export const TESTS_E2E_V1 = [
@@ -88,6 +89,9 @@ export const TESTS_E2E_V1 = [
   'tests/e2e/contactDirectV1.e2e.test.mjs',
   // Remédiation pré-production : H-01, H-02, M-03 à M-08, M-11, F-05.
   'tests/e2e/remediationPreprodV1.e2e.test.mjs',
+  // Surface anonyme V1 : statut de chaque route sans jeton, figé par
+  // tests/e2e/fixtures/surface-anonyme.json (aucun 2xx hors liste publique).
+  'tests/e2e/surfacePublique.e2e.test.mjs',
 ];
 
 /** Base volontairement injoignable : port 1, jamais ouvert. */
