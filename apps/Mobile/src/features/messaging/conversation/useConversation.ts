@@ -16,6 +16,7 @@ import {
   tirerPageServeur,
   type FicheConversation,
 } from './conversationApi';
+import { doitSonderConversation, INTERVALLE_SONDAGE_CONVERSATION_MS } from './sondage';
 import { aAcquitter, construireFil, type AppelFil, type ElementFil } from './timeline';
 
 /** Taille d'une page locale (ouverture instantanée) et pas de chargement vers le haut. */
@@ -98,6 +99,30 @@ export function useConversation(conversationId: string) {
       sub.remove();
     };
   }, [conversationId, rafraichir]);
+
+  /*
+   * ───── R10 : interrogation sans temps réel ─────
+   * Conversation ouverte, application au premier plan, socket absent : la page
+   * serveur récente est relue toutes les 5 s. Les messages sont écrits dans
+   * SQLite (`applyServerDelta`, dédupliqué par identifiant serveur) ; l'abonnement
+   * `localDb.subscribe` ci-dessus les affiche. Volontairement léger : ni file
+   * d'envoi ni historique des appels à chaque tour (voir `rafraichir`).
+   */
+  useEffect(() => {
+    let enCours = false;
+    const minuterie = setInterval(() => {
+      if (!doitSonderConversation({
+        tempsReelConnecte: realtime.connected,
+        etatApplication: AppState.currentState,
+        requeteEnCours: enCours,
+      })) return;
+      enCours = true;
+      void tirerPageServeur(conversationId)
+        .catch(() => undefined) // hors ligne : affichage local, on retentera
+        .finally(() => { enCours = false; });
+    }, INTERVALLE_SONDAGE_CONVERSATION_MS);
+    return () => clearInterval(minuterie);
+  }, [conversationId]);
 
   /* ───── présence ───── */
   const lirePresence = useCallback(async () => {
