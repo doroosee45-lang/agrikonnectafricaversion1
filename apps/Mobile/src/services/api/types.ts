@@ -1380,7 +1380,16 @@ export interface Verification {
   reviewedAt: string | null;
   createdAt: string;
   updatedAt: string;
-  documents?: Array<{ id: string; kind: string; status: string }> | undefined;
+  /**
+   * Levée R1 — forme RÉELLE renvoyée par `GET /admin/verifications`
+   * (verification.service#listForReview : `include documents → document`).
+   * Métadonnées seulement : aucune route V1 ne délivre le fichier (réserve RK1).
+   */
+  documents?: Array<{
+    verificationId?: string;
+    documentId?: string;
+    document?: { id: string; name: string; category?: string | null; mimeType?: string | null };
+  }>;
 }
 
 export interface Certification {
