@@ -14,11 +14,22 @@ export interface MessagePush {
   data?: DonneesPush;
 }
 
+/**
+ * Lien d'action porté par une notification (`payload.link`, ex. `/admin/contact-messages`).
+ * Chemin INTERNE de l'application uniquement : jamais d'URL externe (`http:`, `//hôte`),
+ * pour qu'un push ou une notification ne puisse pas ouvrir un site tiers.
+ */
+export function lienInterne(lien: unknown): string | null {
+  return typeof lien === 'string' && /^\/(?!\/)[A-Za-z0-9/_-]*$/.test(lien) ? lien : null;
+}
+
 /** Écran à ouvrir pour une notification (pur, testé). `null` = rester où l'on est. */
 export function cheminPourNotification(donnees: DonneesPush | undefined | null): string | null {
   if (!donnees) return null;
   if (donnees.genre && GENRES_APPEL.has(donnees.genre)) return null;
   if (donnees.conversationId) return `/messages/${encodeURIComponent(donnees.conversationId)}`;
+  const lien = lienInterne(donnees.link);
+  if (lien) return lien;
   if (donnees.type === 'PUSH_TEST') return null;
   return '/notifications';
 }

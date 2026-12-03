@@ -24,6 +24,7 @@ import {
 import { useI18n, tr } from '@/i18n';
 import { formatNumber, formatRelative } from '@/lib/format';
 import { notificationApi } from '@/services/api/endpoints';
+import { lienInterne } from '@/services/pushRoutage';
 import { useAuthStore } from '@/store/auth';
 import { queryKeys } from '@/services/query';
 import { COLORS, TINTS } from '@/theme/colors';
@@ -117,7 +118,12 @@ export default function Notifications() {
                   {items.map((item, index) => (
                     <Reveal key={item.id} index={index} variant="up">
                       <PressableCard
-                        onPress={() => (item.readAt ? undefined : markRead.mutate(item.id))}
+                        onPress={() => {
+                          if (!item.readAt) markRead.mutate(item.id);
+                          // Lien d'action interne (ex. contact direct → /admin/contact-messages).
+                          const lien = lienInterne(item.payload?.link);
+                          if (lien) router.push(lien as never);
+                        }}
                         style={[styles.card, item.readAt ? styles.cardRead : null]}
                       >
                         <View style={[styles.dot, item.readAt ? null : styles.dotUnread]} />

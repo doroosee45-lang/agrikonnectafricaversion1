@@ -4,8 +4,11 @@
  * Chaîne : formulaire public (Web /public/contact, Mobile /contact)
  *   → POST /public/contact (limiteurs IP + e-mail, validation Zod, pot de miel)
  *   → `submitContactMessage` : message + trace d'audit dans UNE transaction
- *   → copie e-mail à l'équipe (CONTACT_NOTIFY_EMAIL, fournisseur EMAIL_PROVIDER),
- *     APRÈS validation de la transaction et sans pouvoir l'annuler.
+ *   → APRÈS validation de la transaction, en parallèle, et sans jamais pouvoir
+ *     l'annuler ni faire échouer la requête :
+ *       - copie e-mail à l'équipe (CONTACT_NOTIFY_EMAIL, fournisseur EMAIL_PROVIDER) ;
+ *       - notification in-app + push mobile à chaque SUPER_ADMIN / ADMIN actif
+ *         (`notifyMany`, canaux IN_APP et PUSH), lien d'action /admin/contact-messages.
  *
  * Consultation : GET / PATCH /admin/contact-messages, permission `admin.contact`
  * (SUPER_ADMIN, ADMIN).
@@ -20,6 +23,7 @@ import { audit, auditAs } from '../../shared/audit.js';
 import { ApiError } from '../../shared/errors/ApiError.js';
 import { logger } from '../../shared/http/logger.js';
 import { sendEmail } from '../../integrations/email.js';
+import { notifyMany } from '../../shared/events.js';
 
 /** Libellés français des objets, pour l'e-mail adressé à l'équipe. */
 const LIBELLES_OBJET = {
@@ -74,6 +78,48 @@ const notifierEquipe = async (contact) => {
   }
 };
 
+/** Rôles alertés à chaque nouveau message — ceux qui détiennent `admin.contact`. */
+const ROLES_ALERTES = ['SUPER_ADMIN', 'ADMIN'];
+/** Écran d'administration ouvert depuis la notification (Web et Mobile). */
+export const LIEN_ADMIN_CONTACT = '/admin/contact-messages';
+
+/**
+ * Alerte in-app + push des administrateurs : comptes actifs, non supprimés,
+ * ayant une adhésion ACTIVE portant SUPER_ADMIN ou ADMIN. Le corps ne contient
+ * aucune donnée personnelle du visiteur (ni nom, ni e-mail, ni téléphone, ni
+ * contenu) : seulement l'objet de la demande. Best effort, journalisé.
+ */
+const notifierAdministrateurs = async (contact) => {
+  try {
+    const adhesions = await prisma.membership.findMany({
+      where: {
+        status: 'ACTIVE',
+        roles: { hasSome: ROLES_ALERTES },
+        user: { status: 'ACTIVE', deletedAt: null },
+      },
+      select: { userId: true },
+    });
+    const destinataires = [...new Set(adhesions.map((a) => a.userId))];
+    if (destinataires.length === 0) {
+      logger.warn(`Contact direct ${contact.id} : aucun administrateur actif à notifier.`);
+      return 0;
+    }
+    const creees = await notifyMany(destinataires, {
+      type: 'CONTACT_MESSAGE_NEW',
+      title: 'Nouveau message de contact',
+      body: `Une nouvelle demande (${LIBELLES_OBJET[contact.subject]}) a été reçue via le formulaire public.`,
+      channels: ['IN_APP', 'PUSH'],
+      payload: { link: LIEN_ADMIN_CONTACT, contactMessageId: contact.id, subject: contact.subject },
+      // Une seule alerte par message, par administrateur et par canal.
+      dedupeKey: `contact-message:${contact.id}`,
+    });
+    return creees.length;
+  } catch (error) {
+    logger.error(`Contact direct ${contact.id} : notification des administrateurs non envoyée —`, error?.message ?? error);
+    return 0;
+  }
+};
+
 /** Enregistre le message d'un visiteur (sans compte) et prévient l'équipe. */
 export const submitContactMessage = async (input, req) => {
   const contact = await prisma.$transaction(async (tx) => {
@@ -100,7 +146,8 @@ export const submitContactMessage = async (input, req) => {
     return cree;
   });
 
-  await notifierEquipe(contact);
+  // Après le commit : e-mail et notifications en parallèle ; chacun absorbe et journalise ses échecs.
+  await Promise.allSettled([notifierEquipe(contact), notifierAdministrateurs(contact)]);
 
   return { id: contact.id, receivedAt: contact.createdAt };
 };

@@ -6,9 +6,9 @@ import { APP } from '@/lib/config';
 import { MODULES_NATIFS, estExpoGo, moduleNatifPresent } from '@/lib/nativeEnv';
 import { api } from '@/services/api/http';
 
-import { cheminPourNotification, contenuPremierPlan, type DonneesPush, type MessagePush } from './pushRoutage';
+import { cheminPourNotification, contenuPremierPlan, lienInterne, type DonneesPush, type MessagePush } from './pushRoutage';
 
-export { cheminPourNotification, contenuPremierPlan, type DonneesPush, type MessagePush };
+export { cheminPourNotification, contenuPremierPlan, lienInterne, type DonneesPush, type MessagePush };
 
 /**
  * Notifications push Firebase Cloud Messaging (Android et iOS).

@@ -14,6 +14,9 @@ import { startHarness } from './support/harness.mjs';
  * Prouvé ici :
  *   - envoi anonyme `POST /public/contact` → 201, ligne en base, trace d'audit
  *     sans donnée personnelle, copie e-mail à CONTACT_NOTIFY_EMAIL ;
+ *   - alerte in-app + push de chaque SUPER_ADMIN / ADMIN actif (jamais d'un
+ *     compte suspendu ni d'un non-administrateur), sans donnée personnelle ;
+ *     un échec de notification ne fait jamais échouer l'envoi ;
  *   - validation (422, rien n'est écrit) et pot de miel ;
  *   - anti-spam : plafond par adresse e-mail → 429 `CONTACT_RATE_LIMITED` ;
  *   - consultation : 401 sans jeton, 403 pour un producteur, 200 pour ADMIN ;
@@ -59,6 +62,10 @@ before(async () => {
   h = await startHarness();
   await inscrire('admin', '+243820000101', ['ADMIN']);
   await inscrire('producteur', '+243820000102', null);
+  await inscrire('superadmin', '+243820000103', ['SUPER_ADMIN']);
+  // Administrateur dont le compte est suspendu : ne doit recevoir aucune alerte.
+  await inscrire('adminSuspendu', '+243820000104', ['ADMIN']);
+  await h.prisma.profile.update({ where: { id: comptes.adminSuspendu.id }, data: { status: 'SUSPENDED' } });
 }, { timeout: 300_000 });
 
 after(async () => {
@@ -94,6 +101,50 @@ test('CONTACT-01 — un visiteur sans compte envoie un message : 201, enregistr�
   assert.match(copie.subject, /Partenariat/);
   assert.match(copie.text, /direction@lukala\.test/);
   assert.match(copie.text, new RegExp(id));
+
+  // Alerte in-app + push des administrateurs actifs (après le commit).
+  const alertes = await h.prisma.notification.findMany({ where: { type: 'CONTACT_MESSAGE_NEW', payload: { path: ['contactMessageId'], equals: id } } });
+  for (const cle of ['admin', 'superadmin']) {
+    const pourLui = alertes.filter((n) => n.userId === comptes[cle].id);
+    assert.deepEqual(pourLui.map((n) => n.channel).sort(), ['IN_APP', 'PUSH'], `${cle} : in-app + push`);
+    const inApp = pourLui.find((n) => n.channel === 'IN_APP');
+    assert.equal(inApp.title, 'Nouveau message de contact');
+    assert.equal(inApp.body, 'Une nouvelle demande (Partenariat) a été reçue via le formulaire public.');
+    assert.equal(inApp.payload.link, '/admin/contact-messages');
+    assert.equal(inApp.readAt, null);
+    const texte = `${inApp.title} ${inApp.body} ${JSON.stringify(inApp.payload)}`.toLowerCase();
+    assert.ok(!texte.includes('lukala') && !texte.includes('812') && !texte.includes('partenariat pour'), 'aucune donnée personnelle du visiteur');
+  }
+  for (const cle of ['producteur', 'adminSuspendu']) {
+    assert.equal(alertes.filter((n) => n.userId === comptes[cle].id).length, 0, `${cle} : aucune alerte`);
+  }
+
+  // Côté client : la notification apparaît dans le centre de notifications de l'ADMIN.
+  const centre = await h.request('GET', '/notifications?unread=true', { token: comptes.admin.token });
+  assert.equal(centre.status, 200, JSON.stringify(centre.body));
+  const recue = centre.body.data.items.find((n) => n.type === 'CONTACT_MESSAGE_NEW' && n.payload?.contactMessageId === id);
+  assert.ok(recue, 'notification in-app visible par l’administrateur');
+  assert.equal(recue.channel, 'IN_APP');
+  assert.ok(centre.body.data.unreadCount >= 1);
+});
+
+test('CONTACT-01 — un échec de notification des administrateurs ne fait jamais échouer l’envoi', async () => {
+  const avant = await h.prisma.contactMessage.count();
+  // Table des adhésions indisponible : la recherche des administrateurs échoue.
+  await h.prisma.$executeRawUnsafe('ALTER TABLE "memberships" RENAME TO "memberships_hors_service"');
+  let r;
+  try {
+    r = await h.request('POST', '/public/contact', { body: { ...VISITEUR, email: 'resilience@lukala.test', subject: 'OTHER' } });
+  } finally {
+    await h.prisma.$executeRawUnsafe('ALTER TABLE "memberships_hors_service" RENAME TO "memberships"');
+  }
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.equal(await h.prisma.contactMessage.count(), avant + 1, 'message enregistré malgré l’échec de notification');
+  assert.equal(
+    await h.prisma.notification.count({ where: { payload: { path: ['contactMessageId'], equals: r.body.data.id } } }),
+    0,
+    'aucune alerte, échec seulement journalisé',
+  );
 });
 
 test('CONTACT-01 — validation stricte : champs obligatoires, objet fermé, pot de miel ; rien n’est écrit', async () => {

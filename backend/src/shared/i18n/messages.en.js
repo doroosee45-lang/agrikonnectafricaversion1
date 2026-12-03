@@ -444,6 +444,8 @@ export const MESSAGES_EN = [
   ["Nouvelle demande d'accès à votre data room", "New access request to your data room"],
   ["Nouvelle demande de mise en relation", "New connection request"],
   ["Nouveau message d’un visiteur", "New message from a visitor"],
+  ["Nouveau message de contact", "New contact message"],
+  ["Une nouvelle demande ({subject}) a été reçue via le formulaire public.", "A new request ({subject}) was received through the public form.", ["subject"]],
   ["Nouvelle offre de transport", "New transport offer"],
   ["Nouvelle offre sur votre demande d'achat", "New offer on your purchase request"],
   ["Nouvelle réponse à votre appel d'offres", "New response to your tender"],

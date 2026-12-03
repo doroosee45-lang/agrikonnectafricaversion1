@@ -10,6 +10,10 @@ import { formatRelative } from '@/lib/format';
 import { useI18n } from '@/i18n';
 import { COLORS, DURATION, EASE } from '@/theme';
 
+/** Lien d'action interne d'une notification (`payload.link`) — même règle que le Mobile (`lienInterne`). */
+const lienInterne = (lien: unknown): string | null =>
+  typeof lien === 'string' && /^\/(?!\/)[A-Za-z0-9/_-]*$/.test(lien) ? lien : null;
+
 export default function Notifications() {
   const { t } = useI18n();
   const { locale } = useI18n();
@@ -92,9 +96,16 @@ export default function Notifications() {
                       {formatRelative(item.createdAt, locale)}
                     </Text>
                   </div>
-                  {!item.readAt ? (
-                    <Button label={t('ui.marquerLu')} onClick={() => read.mutate(item.id)} variant="ghost" size="sm" loading={read.isPending && read.variables === item.id} />
-                  ) : null}
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    {lienInterne(item.payload?.link) ? (
+                      <Link to={lienInterne(item.payload?.link)!} onClick={() => { if (!item.readAt) read.mutate(item.id); }} style={{ textDecoration: 'none' }}>
+                        <Button label={`${t('ui.ouvrir')} →`} variant="outline" size="sm" type="button" />
+                      </Link>
+                    ) : null}
+                    {!item.readAt ? (
+                      <Button label={t('ui.marquerLu')} onClick={() => read.mutate(item.id)} variant="ghost" size="sm" loading={read.isPending && read.variables === item.id} />
+                    ) : null}
+                  </div>
                 </Card>
               </motion.div>
             ))}

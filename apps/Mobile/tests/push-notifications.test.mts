@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { cheminPourNotification, contenuPremierPlan } from '../src/services/pushRoutage.ts';
+import { cheminPourNotification, contenuPremierPlan, lienInterne } from '../src/services/pushRoutage.ts';
 
 describe('notifications push — écran ouvert au clic', () => {
   it('message : ouvre la conversation (identifiant encodé)', () => {
@@ -9,6 +9,13 @@ describe('notifications push — écran ouvert au clic', () => {
   });
   it('appel : jamais traité ici (features/calls)', () => {
     assert.equal(cheminPourNotification({ genre: 'APPEL_ENTRANT', conversationId: 'c' }), null);
+  });
+  it('lien d’action interne : ouvert (contact direct → administration) ; URL externe : ignorée', () => {
+    assert.equal(cheminPourNotification({ type: 'CONTACT_MESSAGE_NEW', link: '/admin/contact-messages' }), '/admin/contact-messages');
+    for (const lien of ['https://exemple.com', '//exemple.com/admin', 'javascript:alert(1)', 'admin/contact-messages', '/admin/../x?y=1']) {
+      assert.equal(lienInterne(lien), null, lien);
+      assert.equal(cheminPourNotification({ type: 'CONTACT_MESSAGE_NEW', link: lien }), '/notifications', lien);
+    }
   });
   it('test : reste sur l’écran courant ; autre type : boîte de notifications', () => {
     assert.equal(cheminPourNotification({ type: 'PUSH_TEST' }), null);

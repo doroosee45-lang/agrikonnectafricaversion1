@@ -48,6 +48,20 @@ Le formulaire « Écrire au producteur » ne révèle jamais les coordonnées du
 ### 2.4 Configuration
 `.env.example` : ajout de `CONTACT_NOTIFY_EMAIL` (vide = aucune copie e-mail ; le message reste consultable dans l'administration) et des deux plafonds anti-spam.
 
+### 2.5 Alerte in-app et push des administrateurs (ajout du 2026-12-03)
+- **Destinataires.** Après le commit de la transaction, en parallèle de la copie e-mail (`Promise.allSettled`), chaque compte **actif et non supprimé** ayant une adhésion `ACTIVE` avec `SUPER_ADMIN` ou `ADMIN` reçoit une notification par `notifyMany` (service `shared/events.js`).
+- **Canaux et contenu :**
+  - canaux `IN_APP` et `PUSH` (FCM / APNs) ;
+  - type `CONTACT_MESSAGE_NEW`, titre « Nouveau message de contact » ;
+  - corps « Une nouvelle demande (Partenariat) a été reçue via le formulaire public. », sans nom, e-mail, téléphone ni contenu du visiteur ;
+  - `payload` : `{ link: '/admin/contact-messages', contactMessageId, subject }` ;
+  - `dedupeKey` par message, par administrateur et par canal.
+- **Langue.** Le texte est traduit dans la langue du destinataire (catalogue EN).
+- **Échec.** Il est journalisé et n'empêche jamais la réponse 201.
+- **Lien d'action.** `payload.link` est suivi s'il s'agit d'un chemin interne (`lienInterne` : jamais d'URL externe) :
+  - Mobile : en touchant le push (`cheminPourNotification`) et en touchant la notification ;
+  - Web : bouton « Ouvrir → » dans le centre de notifications.
+
 ## 3. Web et Mobile
 
 ### 3.1 Page Contact
@@ -82,6 +96,12 @@ Le formulaire « Écrire au producteur » ne révèle jamais les coordonnées du
   - plafond par e-mail : 429 `CONTACT_RATE_LIMITED`, insensible à la casse ;
   - accès : 401, 403, puis 200 pour `ADMIN` ; statut audité ; 404 ;
   - migration idempotente.
+- **Alerte des administrateurs** (même fichier e2e) :
+  - `ADMIN` et `SUPER_ADMIN` actifs reçoivent la notification `IN_APP` et `PUSH`, visible dans `GET /notifications` ;
+  - un administrateur suspendu et un producteur ne reçoivent rien ;
+  - la notification ne contient aucune donnée personnelle ;
+  - quand la recherche des administrateurs échoue, l'envoi répond quand même 201.
+- **`apps/Mobile/tests/push-notifications.test.mts`** : le lien interne est ouvert ; les URL externes et les chemins invalides sont ignorés.
 - **`tests/req-v1.integration.test.mjs`** (CONTACT-01) : ordre des middlewares, schéma et matrice de permissions.
 - **`apps/Mobile/tests/contenu-public-parite.test.mts`** : séparation des deux canaux sur le Web et le Mobile.
 - **`apps/Mobile/tests/roles-espaces.test.mts`** : entrée de menu visible pour `ADMIN`, absente pour `MODERATOR` et `SUPPORT_AGENT`.
