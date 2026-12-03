@@ -52,7 +52,7 @@ export default function FarmerVerification() {
                       </Text>
                       <Text preset="caption">{formatDate(request.createdAt, locale)}</Text>
                     </div>
-                    <Chip label={request.status} tone={request.status === 'VERIFIED' ? 'success' : request.status === 'REJECTED' ? 'error' : 'warning'} size="sm" />
+                    <Chip label={request.status} tone={request.status === 'APPROVED' ? 'success' : request.status === 'REJECTED' ? 'error' : 'warning'} size="sm" />
                   </div>
                   {request.reason ? <Text preset="bodySm" color={COLORS.slateGray}>{request.reason}</Text> : null}
                 </Card>

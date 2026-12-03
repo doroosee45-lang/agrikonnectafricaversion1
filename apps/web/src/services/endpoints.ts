@@ -154,7 +154,6 @@ import {
   type RangeSourceType,
   type RangeParameterKey,
   type VerificationMineResult,
-  type VerificationQueue,
   type OrganizationDetail,
 } from './types';
 
@@ -506,9 +505,12 @@ export const verificationApi = {
    * critères cochés. VER-05 : des critères, jamais un score opaque.
    */
   mine: () => api.get<VerificationMineResult>('/verifications/me'),
-  /** Queue administrateur / vérificateur, paginée. Sans `status`, le backend filtre sur PENDING. */
+  /**
+   * Queue administrateur / vérificateur, paginée. Sans `status`, le backend filtre sur PENDING.
+   * Contrat `paginated()` : le TABLEAU est `data` ; la pagination est dans `meta` (ApiMeta).
+   */
   adminQueue: (params: { status?: string; level?: string; page?: number; limit?: number } = {}) =>
-    api.get<VerificationQueue>('/admin/verifications', { params: cleanQuery(params) }),
+    api.get<Verification[]>('/admin/verifications', { params: cleanQuery(params) }),
   decide: (id: string, payload: Record<string, unknown>) =>
     api.patch<Verification>(`/admin/verifications/${id}`, payload),
 };

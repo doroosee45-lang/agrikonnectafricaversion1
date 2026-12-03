@@ -2004,13 +2004,6 @@ export interface VerificationMineResult {
   criteria: VerificationCriterion[];
 }
 
-export interface VerificationQueue {
-  items: Verification[];
-  total: number;
-  page: number;
-  limit: number;
-}
-
 /** GET /organizations/:id — `shape()` côté backend. */
 export interface OrganizationDetail {
   id: string;

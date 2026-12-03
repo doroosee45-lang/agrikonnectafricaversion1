@@ -166,11 +166,13 @@ export default function AdminDashboard() {
       id: v.id,
       code: `${v.subjectType.slice(0, 4).toUpperCase()}-${v.id.slice(0, 5).toUpperCase()}`,
       subtitle: new Date(v.createdAt).toLocaleDateString(locale),
-      statusLabel: v.status === 'VERIFIED' ? t('common.verified') : v.status === 'REJECTED' ? t('ui.rejete') : t('ui.enAttente'),
-      tone: v.status === 'VERIFIED' ? 'green' : v.status === 'REJECTED' ? 'red' : 'amber',
+      // N2 : statut de DEMANDE = PENDING | APPROVED | REJECTED (enum VerificationStatus) ;
+      // le niveau (`level`, ex. PROFILE_VERIFIED) est une autre notion, affichée à part.
+      statusLabel: v.status === 'APPROVED' ? t('common.verified') : v.status === 'REJECTED' ? t('ui.rejete') : t('ui.enAttente'),
+      tone: v.status === 'APPROVED' ? 'green' : v.status === 'REJECTED' ? 'red' : 'amber',
       leftCode: v.level || 'N1',
       leftLabel: v.subjectType,
-      rightCode: v.status === 'VERIFIED' ? 'OK' : t('ui.trackCodeReview'),
+      rightCode: v.status === 'APPROVED' ? 'OK' : t('ui.trackCodeReview'),
       rightLabel: t('ui.conformite'),
       icon: 'shield',
       href: '/admin/verifications',
