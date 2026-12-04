@@ -90,7 +90,7 @@ export function EcranConversation({ conversationId, titreDeRepli }: { conversati
             <CarteAppel
               appel={item.appel}
               heure={item.heure}
-              onRappeler={item.appel.status === 'ENDED' && item.appel.outgoing ? undefined : () => void appel.lancer()}
+              onRappeler={!appel.disponible || (item.appel.status === 'ENDED' && item.appel.outgoing) ? undefined : () => void appel.lancer()}
             />
           );
         default:
@@ -121,6 +121,7 @@ export function EcranConversation({ conversationId, titreDeRepli }: { conversati
         ecrit={conv.ecrit}
         onAppelVocal={() => void appel.lancer()}
         appelOccupe={appel.occupe}
+        appelDisponible={appel.disponible}
         onArchiver={canWrite && ouverte && statut && !archivage.isPending ? demanderArchivage : undefined}
       />
       {/*

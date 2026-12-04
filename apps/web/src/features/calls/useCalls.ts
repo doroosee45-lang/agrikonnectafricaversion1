@@ -5,6 +5,7 @@ import { callsApi } from './callsApi';
 import { ETAT_INITIAL, codeErreur, estTermine, reduire, type CallEvent, type CallUiState } from './callMachine';
 import { arreterSonnerie, demarrerSonnerie } from './ringtone';
 import { connecterTempsReel, deconnecterTempsReel } from './realtime';
+import { DELAI_RELECTURE_CONFIG_MS, doitRelireConfig } from './configAppels';
 import type { CallsConfig, CallView, LiveKitAccess } from './types';
 
 /**
@@ -36,6 +37,8 @@ interface CallsStore extends CallUiState {
 
 let salle: Room | null = null;
 let sondage: ReturnType<typeof setInterval> | null = null;
+/** AG-03 — nouvelle lecture de la configuration après une erreur de transport. */
+let relecture: ReturnType<typeof setTimeout> | null = null;
 let fermetureAuto: ReturnType<typeof setTimeout> | null = null;
 
 const elementsAudio = new Set<HTMLMediaElement>();
@@ -127,8 +130,17 @@ export const useCalls = create<CallsStore>((set, get) => {
       let config: CallsConfig | null = null;
       try {
         config = (await callsApi.config()).data;
-      } catch {
+      } catch (erreur) {
         config = null; // module coupé par l'administration (403) ou API indisponible
+        if (doitRelireConfig(erreur)) {
+          // AG-03 : API injoignable → on relira, sans attendre une reconnexion.
+          set({ config: null, demarre: false });
+          relecture = setTimeout(() => {
+            relecture = null;
+            void get().demarrer();
+          }, DELAI_RELECTURE_CONFIG_MS);
+          return;
+        }
       }
       set({ config });
       if (!config?.enabled) return;
@@ -162,6 +174,8 @@ export const useCalls = create<CallsStore>((set, get) => {
     },
 
     arreter() {
+      if (relecture) clearTimeout(relecture);
+      relecture = null;
       deconnecterTempsReel();
       if (sondage) clearInterval(sondage);
       sondage = null;

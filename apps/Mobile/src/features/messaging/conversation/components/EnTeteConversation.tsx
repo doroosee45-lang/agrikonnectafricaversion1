@@ -37,6 +37,8 @@ interface Props {
   ecrit: boolean;
   onAppelVocal: () => void;
   appelOccupe: boolean;
+  /** AG-03 — appels activés par le serveur ET présents dans ce build (parité Web : bouton masqué sinon). */
+  appelDisponible: boolean;
   /** AG-02 — archivage (absent si la discussion est fermée ou sans `messages.write`). */
   onArchiver?: () => void;
 }
@@ -45,7 +47,7 @@ interface Props {
  * En-tête fixe : retour · avatar et nom (→ fiche contact) · présence ou
  * « en train d'écrire… » · appel vocal (prioritaire) · appel vidéo (secondaire).
  */
-export function EnTeteConversation({ conversationId, titreDeRepli, fiche, presence, ecrit, onAppelVocal, appelOccupe, onArchiver }: Props) {
+export function EnTeteConversation({ conversationId, titreDeRepli, fiche, presence, ecrit, onAppelVocal, appelOccupe, appelDisponible, onArchiver }: Props) {
   const { locale } = useI18n();
   const fr = locale !== 'en';
   const insets = useSafeAreaInsets();
@@ -96,19 +98,23 @@ export function EnTeteConversation({ conversationId, titreDeRepli, fiche, presen
         </View>
       </Pressable>
 
-      <Pressable
-        onPress={onAppelVocal}
-        disabled={appelOccupe}
-        accessibilityRole="button"
-        accessibilityLabel={fr ? 'Appel vocal' : 'Voice call'}
-        hitSlop={8}
-        style={[styles.action, appelOccupe && styles.inactif]}
-      >
-        <Ionicons name="call" size={22} color={COLORS.pureWhite} />
-      </Pressable>
-      <Pressable onPress={appelVideo} accessibilityRole="button" accessibilityLabel={fr ? 'Appel vidéo (bientôt)' : 'Video call (soon)'} hitSlop={8} style={[styles.action, styles.inactif]}>
-        <Ionicons name="videocam-outline" size={23} color={COLORS.pureWhite} />
-      </Pressable>
+      {appelDisponible ? (
+        <>
+          <Pressable
+            onPress={onAppelVocal}
+            disabled={appelOccupe}
+            accessibilityRole="button"
+            accessibilityLabel={fr ? 'Appel vocal' : 'Voice call'}
+            hitSlop={8}
+            style={[styles.action, appelOccupe && styles.inactif]}
+          >
+            <Ionicons name="call" size={22} color={COLORS.pureWhite} />
+          </Pressable>
+          <Pressable onPress={appelVideo} accessibilityRole="button" accessibilityLabel={fr ? 'Appel vidéo (bientôt)' : 'Video call (soon)'} hitSlop={8} style={[styles.action, styles.inactif]}>
+            <Ionicons name="videocam-outline" size={23} color={COLORS.pureWhite} />
+          </Pressable>
+        </>
+      ) : null}
       {onArchiver ? (
         <Pressable onPress={onArchiver} accessibilityRole="button" accessibilityLabel={fr ? 'Archiver la discussion' : 'Archive conversation'} hitSlop={8} style={styles.action}>
           <Ionicons name="archive-outline" size={22} color={COLORS.pureWhite} />

@@ -12,6 +12,7 @@ import { lireInvitation } from './pushPlan';
 import { actionSonnerie, delaiExpiration } from './sonnerie';
 import { sonnerieAppel } from './sonnerieNative';
 import { ecouterReponsesSysteme, marquerAppelSystemeActif, retirerAppelSysteme } from './systemCall';
+import { DELAI_RELECTURE_CONFIG_MS, doitRelireConfig } from './configAppels';
 import type { CallsConfig, CallView, LiveKitAccess } from './types';
 
 /**
@@ -41,6 +42,8 @@ interface CallsStore extends CallUiState {
 
 let salle: Room | null = null;
 let sondage: ReturnType<typeof setInterval> | null = null;
+/** AG-03 — nouvelle lecture de la configuration après une erreur de transport. */
+let relecture: ReturnType<typeof setTimeout> | null = null;
 let fermetureAuto: ReturnType<typeof setTimeout> | null = null;
 let nettoyages: Array<() => void> = [];
 let expirationSonnerie: ReturnType<typeof setTimeout> | null = null;
@@ -170,8 +173,18 @@ export const useCalls = create<CallsStore>((set, get) => {
       let config: CallsConfig | null = null;
       try {
         config = (await callsApi.config()).data;
-      } catch {
+      } catch (erreur) {
         config = null;
+        if (doitRelireConfig(erreur)) {
+          // AG-03 : API injoignable (réseau, serveur en démarrage) → on relira,
+          // sans attendre une reconnexion ; une réponse du serveur, elle, fait foi.
+          set({ config: null, disponible: false, demarre: false });
+          relecture = setTimeout(() => {
+            relecture = null;
+            void get().demarrer();
+          }, DELAI_RELECTURE_CONFIG_MS);
+          return;
+        }
       }
       set({ config, disponible: Boolean(config?.enabled) });
       if (!config?.enabled) return;
@@ -214,6 +227,8 @@ export const useCalls = create<CallsStore>((set, get) => {
     },
 
     arreter() {
+      if (relecture) clearTimeout(relecture);
+      relecture = null;
       nettoyages.forEach((nettoyer) => nettoyer());
       nettoyages = [];
       if (sondage) clearInterval(sondage);
