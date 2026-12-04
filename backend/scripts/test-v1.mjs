@@ -75,6 +75,8 @@ export const TESTS_UNITAIRES_V1 = [
   'tests/messagingConfig.test.mjs',
   'tests/calls.test.mjs',
   'tests/push.test.mjs',
+  // Audit F-04 (Lot C) : notifications multiples par lots, requêtes en nombre constant.
+  'tests/notifyManyF04.test.mjs',
   // Audit F-09 (Lot C) : gabarits i18n — équivalence stricte et coût borné.
   'tests/i18nGabaritsF09.test.mjs',
   // Audit F-10 (Lot C) : pas de détournement d'un jeton push actif.
@@ -100,6 +102,8 @@ export const TESTS_E2E_V1 = [
   'tests/e2e/surfacePublique.e2e.test.mjs',
   // Audit F-10 (Lot C) : jeton push — deux chemins d'enregistrement, transaction réelle.
   'tests/e2e/pushTokenF10.e2e.test.mjs',
+  // Audit F-04 (Lot C) : déduplication réelle, équivalence avec `notify`, volume.
+  'tests/e2e/notifyManyF04.e2e.test.mjs',
 ];
 
 /** Base volontairement injoignable : port 1, jamais ouvert. */

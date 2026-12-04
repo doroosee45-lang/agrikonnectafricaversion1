@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+
 import { prisma } from '../config/prisma.js';
 import { logger } from './http/logger.js';
 import { sendEmail } from '../integrations/email.js';
@@ -113,12 +115,155 @@ export const notify = async ({
   return created;
 };
 
-/** Diffuse un événement métier à plusieurs utilisateurs. */
-export const notifyMany = async (userIds, event) => {
-  const results = [];
-  for (const userId of userIds.filter(Boolean)) {
+/** Audit F-04 — taille d'un lot d'insertion de notifications. */
+export const TAILLE_LOT_NOTIFICATIONS = 500;
+/** Audit F-04 — envois externes (push, e-mail, SMS) menés en parallèle, au plus. */
+export const CONCURRENCE_ENVOIS = 10;
+
+/**
+ * Identifiant de notification pour un lot : même préfixe que `notify`, mais
+ * 64 bits aléatoires (des milliers de lignes peuvent naître dans la même
+ * milliseconde ; une collision serait ignorée en silence par `skipDuplicates`).
+ */
+const idNotificationLot = () => `ntf_${Date.now().toString(36)}_${crypto.randomBytes(8).toString('hex')}`;
+
+/** Exécute `fn` sur chaque élément, `limite` à la fois ; une erreur est propagée. */
+const parPaquets = async (elements, limite, fn) => {
+  for (let i = 0; i < elements.length; i += limite) {
     // eslint-disable-next-line no-await-in-loop
-    results.push(...(await notify({ ...event, userId })));
+    await Promise.all(elements.slice(i, i + limite).map(fn));
   }
-  return results;
+};
+
+/**
+ * Diffuse un événement métier à plusieurs utilisateurs.
+ *
+ * Audit F-04 (Lot C, Phase 2 V1) — auparavant, `notify` était appelée en SÉRIE
+ * pour chaque destinataire : 1 lecture de langue + (1 lecture de préférence +
+ * 1 insertion) par canal, soit ~15 000 requêtes séquentielles pour une annonce
+ * à 5 000 profils, dans la requête HTTP. Désormais, à résultat fonctionnel égal :
+ *   - 1 lecture des langues et 1 lecture des préférences pour tout le lot ;
+ *   - traduction une fois par langue (et non par destinataire) ;
+ *   - insertion par lots de 500 (`createMany` + `skipDuplicates`), puis relecture
+ *     des lignes réellement créées (identifiants générés ici) : un doublon de
+ *     `dedupeKey` est ignoré comme avant (P2002), sans resonner en push ;
+ *   - temps réel, e-mail, push et SMS déclenchés comme dans `notify`, avec une
+ *     concurrence bornée.
+ * Un lot en échec retombe sur la création unitaire (comportement historique).
+ * Un seul destinataire : chemin `notify` inchangé.
+ */
+export const notifyMany = async (userIds, event) => {
+  const destinataires = userIds.filter(Boolean);
+  if (destinataires.length <= 1) {
+    return destinataires.length ? notify({ ...event, userId: destinataires[0] }) : [];
+  }
+
+  const {
+    type, title, body = null, channels = ['IN_APP'], payload = null, dedupeKey = null, email = null, push = null,
+  } = event;
+  const uniques = [...new Set(destinataires)];
+
+  // I18N-01 — langue de chaque destinataire (repli : français), en une requête.
+  const langues = new Map();
+  try {
+    const profils = await prisma.profile.findMany({ where: { id: { in: uniques } }, select: { id: true, locale: true } });
+    for (const profil of profils) langues.set(profil.id, normalizeLocale(profil.locale) ?? DEFAULT_LOCALE);
+  } catch {
+    /* repli français pour tous, comme `recipientLocale` */
+  }
+  const textes = new Map();
+  const texteEn = (userId) => {
+    const locale = langues.get(userId) ?? DEFAULT_LOCALE;
+    if (!textes.has(locale)) {
+      textes.set(locale, { title: translateMessage(title, locale), body: body ? translateMessage(body, locale) : body });
+    }
+    return textes.get(locale);
+  };
+
+  // Préférences explicitement désactivées (canal × type), en une requête.
+  const desactives = new Set();
+  try {
+    const preferences = await prisma.notificationPreference.findMany({
+      where: { userId: { in: uniques }, type, channel: { in: channels } },
+    });
+    for (const p of preferences) if (p.enabled === false) desactives.add(`${p.userId}|${p.channel}`);
+  } catch {
+    /* préférence illisible : canal considéré actif, comme `notify` */
+  }
+
+  const created = [];
+  for (const channel of channels) {
+    const cibles = destinataires.filter((userId) => !desactives.has(`${userId}|${channel}`));
+    const lignes = cibles.map((userId) => {
+      const t = texteEn(userId);
+      return {
+        id: idNotificationLot(),
+        userId,
+        type,
+        title: t.title,
+        body: t.body,
+        channel,
+        payload: payload ?? undefined,
+        dedupeKey: dedupeKey ? `${dedupeKey}:${userId}:${channel}` : null,
+      };
+    });
+
+    const creeesCanal = [];
+    for (let i = 0; i < lignes.length; i += TAILLE_LOT_NOTIFICATIONS) {
+      const lot = lignes.slice(i, i + TAILLE_LOT_NOTIFICATIONS);
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        await prisma.notification.createMany({ data: lot, skipDuplicates: true });
+        // eslint-disable-next-line no-await-in-loop
+        const inserees = await prisma.notification.findMany({ where: { id: { in: lot.map((l) => l.id) } } });
+        const rang = new Map(lot.map((l, k) => [l.id, k]));
+        creeesCanal.push(...inserees.sort((a, b) => rang.get(a.id) - rang.get(b.id)));
+      } catch (error) {
+        logger.warn('Notification (lot) — repli unitaire :', error.message);
+        for (const ligne of lot) {
+          try {
+            // eslint-disable-next-line no-await-in-loop
+            creeesCanal.push(await prisma.notification.create({ data: ligne }));
+          } catch (erreur) {
+            if (erreur.code !== 'P2002') logger.warn('Notification :', erreur.message);
+          }
+        }
+      }
+    }
+    created.push(...creeesCanal);
+
+    // Temps réel : la pastille se met à jour sans polling.
+    for (const n of creeesCanal) emitToUser(n.userId, 'notification:new', { id: n.id, type, channel });
+
+    if (channel === 'EMAIL' && email) {
+      await parPaquets(cibles, CONCURRENCE_ENVOIS, (userId) => {
+        const t = texteEn(userId);
+        return sendEmail({ to: email, subject: t.title, text: t.body ?? t.title });
+      });
+    }
+
+    // Push : seulement pour une notification NOUVELLE (un doublon dédupliqué ne resonne pas).
+    if (channel === 'PUSH') {
+      await parPaquets(creeesCanal, CONCURRENCE_ENVOIS, (n) =>
+        envoyerAuxAppareils(n.userId, {
+          genre: push?.genre ?? 'NOTIFICATION',
+          type,
+          titre: n.title,
+          corps: n.body ?? n.title,
+          donnees: payload ?? {},
+          ttlSecondes: push?.ttlSecondes,
+          collapseId: push?.collapseId,
+        }).catch((erreur) => logger.warn('Push :', erreur.message)));
+    }
+
+    if (channel === 'SMS') {
+      const { sendSms } = await import('../integrations/sms.js');
+      await parPaquets(cibles, CONCURRENCE_ENVOIS, (userId) => {
+        const t = texteEn(userId);
+        return sendSms(payload?.phone ?? null, t.body ?? t.title);
+      });
+    }
+  }
+
+  return created;
 };
