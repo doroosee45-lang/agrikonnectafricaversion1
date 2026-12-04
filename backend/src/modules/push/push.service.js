@@ -11,7 +11,9 @@
  *  - rotation : un nouveau jeton pour la même installation et le même
  *    fournisseur révoque l'ancien (les fournisseurs font tourner les jetons) ;
  *  - plafond d'appareils actifs par compte (les plus anciens sont révoqués) ;
- *  - le jeton n'est JAMAIS renvoyé en clair (seulement ses 6 derniers caractères).
+ *  - le jeton n'est JAMAIS renvoyé en clair (seulement ses 6 derniers caractères) ;
+ *  - AG-18 : verrous transactionnels (jeton, puis installation) — deux
+ *    enregistrements concurrents d'un même jeton sont traités l'un après l'autre.
  */
 import crypto from 'node:crypto';
 
@@ -64,6 +66,15 @@ export const enregistrer = async ({ provider, token, installationId, appVersion,
   let appareil;
   try {
     appareil = await prisma.$transaction(async (tx) => {
+      // AG-18 : sérialisation AVANT la lecture. Sans verrou, deux requêtes
+      // concurrentes pour un jeton encore inconnu lisent toutes deux « aucune
+      // ligne », et l'`upsert` de la seconde réattribue le jeton à son compte
+      // (contournement de F-10). Ordre fixe — jeton puis installation — pour
+      // exclure tout interblocage ; le verrou d'installation rend la rotation
+      // exacte (deux jetons d'une même installation ne restent pas actifs).
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`push:jeton:${provider}:${token}`}, 0))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`push:installation:${provider}:${installationId}`}, 0))`;
+
       // F-10 : jamais de détournement d'un jeton actif d'un autre compte (avant toute écriture).
       const existant = await tx.pushDevice.findUnique({ where: { provider_token: { provider, token } } });
       if (!repriseJetonAutorisee(existant, { userId: req.user.id, installationId, token })) {

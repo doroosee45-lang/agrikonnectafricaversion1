@@ -44,3 +44,14 @@ test('F-10 — identifiant d’installation DÉRIVÉ du jeton : jamais une preuv
 test('F-10 — jeton révoqué (déconnexion, rotation, retrait) : reprise permise', () => {
   assert.equal(repriseJetonAutorisee(ligne({ revokedAt: new Date() }), { userId: B, installationId: 'inst-b-0001', token: TOKEN }), true);
 });
+
+test('AG-18 — enregistrer() prend les verrous (jeton puis installation) AVANT toute lecture', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../src/modules/push/push.service.js', import.meta.url), 'utf8');
+  const corps = src.slice(src.indexOf('export const enregistrer ='), src.indexOf('export const retirer ='));
+  const iJeton = corps.indexOf('push:jeton:${provider}:${token}');
+  const iInstallation = corps.indexOf('push:installation:${provider}:${installationId}');
+  const iLecture = corps.indexOf('tx.pushDevice.findUnique');
+  assert.ok(iJeton > 0 && iInstallation > iJeton, 'ordre fixe des verrous : jeton puis installation');
+  assert.ok(iLecture > iInstallation, 'la lecture de contrôle F-10 suit les verrous');
+  assert.match(corps, /pg_advisory_xact_lock\(hashtextextended/);
+});

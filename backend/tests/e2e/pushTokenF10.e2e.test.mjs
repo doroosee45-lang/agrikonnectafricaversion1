@@ -130,3 +130,36 @@ test('Non-régression — réenregistrement du même jeton par son titulaire : 2
   assert.equal(r.body.data.tokenSuffix, T.slice(-6));
   assert.equal(JSON.stringify(r.body).includes(T), false);
 });
+
+/* ───────── AG-18 : enregistrements concurrents (verrou transactionnel) ───────── */
+
+test('AG-18 — même jeton inconnu présenté EN MÊME TEMPS par deux comptes : un seul titulaire, l’autre reçoit 409', async () => {
+  for (let i = 0; i < 8; i += 1) {
+    const T = jeton();
+    const [ra, rb] = await Promise.all([
+      enregistrer(A, { token: T, installationId: `inst-awa-course-${i}` }),
+      enregistrer(B, { token: T, installationId: `inst-ben-course-${i}` }),
+    ]);
+    const statuts = [ra.status, rb.status].sort();
+    assert.deepEqual(statuts, [201, 409], `tour ${i} : ${ra.status}/${rb.status} ${JSON.stringify([ra.body, rb.body]).slice(0, 300)}`);
+    const gagnant = ra.status === 201 ? A : B;
+    const ligne = await ligneDe(T);
+    assert.equal(ligne.userId, gagnant.id, `tour ${i} : le jeton appartient au compte qui a reçu 201`);
+    assert.equal(ligne.revokedAt, null);
+  }
+});
+
+test('AG-18 — rotation concurrente : deux jetons de la même installation, un seul reste actif', async () => {
+  for (let i = 0; i < 5; i += 1) {
+    const T1 = jeton();
+    const T2 = jeton();
+    const installationId = `inst-ben-rotation-${i}`;
+    const reponses = await Promise.all([
+      enregistrer(B, { token: T1, installationId }),
+      enregistrer(B, { token: T2, installationId }),
+    ]);
+    assert.deepEqual(reponses.map((r) => r.status), [201, 201]);
+    const actifs = await h.prisma.pushDevice.count({ where: { provider: 'FCM', installationId, revokedAt: null } });
+    assert.equal(actifs, 1, `tour ${i} : une installation n'a qu'un jeton actif`);
+  }
+});
