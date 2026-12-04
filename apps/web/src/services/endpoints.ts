@@ -435,8 +435,100 @@ export const messagingApi = {
   /** Modération : blocage d'une conversation abusive. */
   block: (conversationId: string, payload: { reason: string }) =>
     api.post<Conversation>(`/messaging/conversations/${conversationId}/block`, payload, { idempotent: true }),
-  reportMessage: (messageId: string, payload: { reason: string }) =>
-    api.post<{ reported: true }>(`/messaging/messages/${messageId}/report`, payload, { idempotent: true }),
+  /**
+   * P02-MOD-02 / W-01 — motif normalisé (R-3) et précision facultative.
+   * Un doublon renvoie le signalement existant (`replayed: true`) : c'est un succès (W-06).
+   */
+  reportMessage: (messageId: string, payload: { reason: string; details?: string }) =>
+    api.post<SignalementMessageResultat>(`/messaging/messages/${messageId}/report`, payload, { idempotent: true }),
+};
+
+// ─── P-02 : blocage individuel (DN-4.1, DN-4.2) ───────────────
+
+export interface BlocageItem {
+  userId: string;
+  firstName: string | null;
+  lastName: string | null;
+  blockedAt: string;
+}
+
+export interface SignalementMessageResultat {
+  reported: true;
+  reportId: string;
+  messageId: string;
+  conversationId: string;
+  replayed: boolean;
+}
+
+/**
+ * Client DÉDIÉ au blocage individuel (distinct de `messagingApi.block`, qui est
+ * le blocage global de modération d'une conversation, QC-17).
+ */
+export const blocksApi = {
+  /** Liste personnelle : jamais d'en-tête d'organisation (ARB-01). */
+  list: (params: { page?: number; limit?: number } = {}) =>
+    api.get<{ items: BlocageItem[] }>('/messaging/blocks', { params: cleanQuery(params), sansOrganisation: true }),
+  block: (userId: string) =>
+    api.post<{ userId: string; blocked: true; replayed: boolean }>('/messaging/blocks', { userId }, { idempotent: true }),
+  unblock: (userId: string) =>
+    api.delete<{ userId: string; blocked: false; replayed: boolean }>(`/messaging/blocks/${userId}`),
+};
+
+// ─── P-02 : signalements et modération (DN-4.7, DN-4.8) ───────
+
+export type StatutSignalement = 'OPEN' | 'REVIEWING' | 'ESCALATED' | 'RESOLVED' | 'REJECTED';
+
+export interface MonSignalement {
+  id: string;
+  subjectType: string;
+  subjectId: string;
+  reason: string;
+  status: StatutSignalement;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SignalementModeration extends MonSignalement {
+  reporterId: string;
+  details: string | null;
+  moderatorId: string | null;
+  decision: string | null;
+  decidedAt: string | null;
+  evidence?: {
+    messageId: string;
+    conversationId: string;
+    senderId: string;
+    senderOrgId: string;
+    body: string;
+    attachments: string[];
+    sentAt: string;
+    capturedAt: string;
+  } | null;
+  justifications?: Array<{ from: string | null; to: string | null; justification: string; actorId: string | null; at: string }>;
+}
+
+export interface ContexteSignalement {
+  reportId: string;
+  messageId: string;
+  conversationId: string | null;
+  messages: Array<{ id: string; senderId: string; senderOrgId: string; body: string; attachments: string[]; createdAt: string }>;
+}
+
+export const reportsApi = {
+  /** DN-4.8 — « Mes signalements » (authentification seule, DN-10). */
+  mine: (params: { page?: number; limit?: number } = {}) =>
+    api.get<MonSignalement[]>('/reports/me', { params: cleanQuery(params), sansOrganisation: true }),
+};
+
+export const moderationApi = {
+  queue: (params: { status?: StatutSignalement; subjectType?: string; page?: number; limit?: number } = {}) =>
+    api.get<SignalementModeration[]>('/admin/reports', { params: cleanQuery(params) }),
+  /** Détail avec preuve : consultation auditée `evidence.view`. */
+  detail: (id: string) => api.get<SignalementModeration>(`/admin/reports/${id}`),
+  /** Contexte À LA DEMANDE : audité `report.context.view` (jamais chargé automatiquement). */
+  context: (id: string) => api.get<ContexteSignalement>(`/admin/reports/${id}/context`),
+  review: (id: string, payload: { status: Exclude<StatutSignalement, 'OPEN'>; decision?: string; justification?: string }) =>
+    api.patch<SignalementModeration>(`/admin/reports/${id}`, payload),
 };
 
 // ─── Consentement SMS ──────────────────────────────────────────

@@ -36,7 +36,20 @@ export const DOMAIN_EVENTS = Object.freeze({
   HARVEST_UPDATED: 'harvest.updated',
   HARVEST_ARCHIVED: 'harvest.archived',
   MEMBERSHIP_ROLES_CHANGED: 'membership.roles_changed',
+  /**
+   * P-02 (Q-9, QC-8, DN-4.6) — cycle de vie des signalements. Aucune donnée
+   * personnelle ; `aggregateType = report`. Ces types sont INTERNES : exclus de
+   * `GET /integration/events` (voir `EVENEMENTS_HORS_INTEGRATION`).
+   */
+  REPORT_CREATED: 'report.created',
+  REPORT_STATUS_CHANGED: 'report.status_changed',
 });
+
+/** P-02 / QC-8 — types jamais servis par l'API d'intégration (P02-MOD-07). */
+export const EVENEMENTS_HORS_INTEGRATION = Object.freeze([
+  DOMAIN_EVENTS.REPORT_CREATED,
+  DOMAIN_EVENTS.REPORT_STATUS_CHANGED,
+]);
 
 export const publishDomainEvent = async ({
   type,

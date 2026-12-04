@@ -12,6 +12,7 @@ import { PERMISSIONS, can } from '../../shared/permissions.js';
 import { audit } from '../../shared/audit.js';
 import { publicUser } from '../auth/auth.service.js';
 import { MOTIFS_REVOCATION, revoquerSessionsUtilisateur } from '../../realtime/bus.js';
+import { supprimerRelationsDuCompte } from '../../shared/userBlocks.js';
 
 /**
  * PROF-03 — complétude du profil : liste explicite des critères manquants.
@@ -305,6 +306,8 @@ export const deleteMe = async (req) => {
       where: { userId: req.user.id },
       data: { status: 'REMOVED' },
     });
+    // P02-BLK-08 (QC-14) — relations de blocage supprimées ; audit conservé.
+    await supprimerRelationsDuCompte(tx, req.user.id);
     await audit({
       actorId: req.user.id,
       action: 'profile.delete',

@@ -147,6 +147,8 @@ enum ReportStatus {
   REVIEWING
   RESOLVED
   REJECTED
+  /// P02-MIG-01 (R-6, D-3) — transmis à un administrateur
+  ESCALATED
 }
 
 enum CountryStatus {
@@ -211,6 +213,10 @@ model Profile {
   callsCreated       CallSession[]     @relation("CallCreator")
   callParticipations CallParticipant[]
   pushDevices        PushDevice[]
+
+  // P-02 — blocage individuel (DN-4.3)
+  blocksGiven    UserBlock[] @relation("UserBlockBlocker")
+  blocksReceived UserBlock[] @relation("UserBlockBlocked")
 
   // ACADEMIA
   academicProfile      AcademicProfile?
@@ -745,9 +751,15 @@ model Report {
   moderatorId String?      @map("moderator_id")
   decision    String?
   decidedAt   DateTime?    @map("decided_at")
+  /// P02-MIG-02 (DC-B3, R-7, QC-18) — instantané du message signalé
+  evidence    Json?
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")
 
+  // P02-MIG-03 (DN-5) : index unique PARTIEL
+  // "reports_message_open_reporter_subject_key" (reporter_id, subject_id)
+  // WHERE subject_type = 'MESSAGE' AND status IN (OPEN, REVIEWING, ESCALATED),
+  // défini dans la migration SQL (non exprimable dans le schéma Prisma).
   @@index([status, createdAt])
   @@map("reports")
 }
@@ -1304,6 +1316,9 @@ model Conversation {
   subjectId         String?            @map("subject_id")
   participantOrgIds String[]           @map("participant_org_ids")
   status            ConversationStatus @default(OPEN)
+  /// P02-MIG-05 (DN-4.4, QC-3) — conversation directe identifiable ; vide pour l'existant
+  initiatorUserId   String?            @map("initiator_user_id") @db.Uuid
+  targetUserId      String?            @map("target_user_id") @db.Uuid
   createdAt         DateTime           @default(now()) @map("created_at")
   updatedAt         DateTime           @updatedAt @map("updated_at")
 
@@ -1312,6 +1327,22 @@ model Conversation {
 
   @@index([status, updatedAt])
   @@map("conversations")
+}
+
+/// P02-MIG-04 (DN-4.3, X-7, DC-A9) — blocage individuel. Ligne supprimée au
+/// déblocage ; l'historique reste dans AuditLog (DC-A10).
+model UserBlock {
+  id        String   @id @db.Uuid
+  blockerId String   @map("blocker_id") @db.Uuid
+  blockedId String   @map("blocked_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  blocker Profile @relation("UserBlockBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked Profile @relation("UserBlockBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("user_blocks")
 }
 
 model Message {

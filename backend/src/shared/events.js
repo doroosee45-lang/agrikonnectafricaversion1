@@ -18,6 +18,19 @@ const recipientLocale = async (userId) => {
 };
 
 /**
+ * P-02 / DN-2 (AC-5, RO-2, Q-14, QC-9) — correspondance explicite entre le type
+ * de préférence écrit par les clients (`message.new`) et le type émis par le
+ * serveur (`message.received`). Les deux noms désignent la même préférence,
+ * évaluée canal par canal : un canal est coupé dès que l'un des deux types y est
+ * explicitement désactivé. Aucune préférence ni catégorie nouvelle.
+ */
+export const ALIAS_PREFERENCES = Object.freeze({
+  'message.received': ['message.received', 'message.new'],
+  'message.new': ['message.new', 'message.received'],
+});
+export const typesDePreference = (type) => ALIAS_PREFERENCES[type] ?? [type];
+
+/**
  * Modèle d'événements central (NOTIF-02) : un événement → N canaux,
  * avec déduplication par `dedupeKey`.
  *
@@ -53,11 +66,11 @@ export const notify = async ({
 
   for (const channel of channels) {
     // Préférence explicite : si désactivée, on n'envoie pas sur ce canal.
-    const pref = await prisma.notificationPreference.findUnique({
-      where: { userId_type_channel: { userId, type, channel } },
-    }).catch(() => null);
+    const prefs = await prisma.notificationPreference.findMany({
+      where: { userId, type: { in: typesDePreference(type) }, channel },
+    }).catch(() => []);
 
-    if (pref && pref.enabled === false) continue;
+    if ((prefs ?? []).some((pref) => pref.enabled === false)) continue;
 
     let creee = false;
     try {
@@ -184,7 +197,7 @@ export const notifyMany = async (userIds, event) => {
   const desactives = new Set();
   try {
     const preferences = await prisma.notificationPreference.findMany({
-      where: { userId: { in: uniques }, type, channel: { in: channels } },
+      where: { userId: { in: uniques }, type: { in: typesDePreference(type) }, channel: { in: channels } },
     });
     for (const p of preferences) if (p.enabled === false) desactives.add(`${p.userId}|${p.channel}`);
   } catch {

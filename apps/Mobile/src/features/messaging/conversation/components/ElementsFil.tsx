@@ -51,7 +51,7 @@ interface BulleProps {
   onRenvoyer: (localTempId: string) => void;
   onImage: (uri: string) => void;
   /** AG-02 — appui long sur un message REÇU et connu du serveur : signalement. */
-  onSignaler?: (serverId: string, apercu: string) => void;
+  onSignaler?: (serverId: string, apercu: string, senderId: string) => void;
 }
 
 function BulleBrute({ message, mien, etat, heure, suiteDuPrecedent, onRenvoyer, onImage, onSignaler }: BulleProps) {
@@ -127,7 +127,7 @@ function BulleBrute({ message, mien, etat, heure, suiteDuPrecedent, onRenvoyer, 
 
   const serverId = message.server_id;
   const signalable = !mien && Boolean(serverId) && Boolean(onSignaler);
-  const signaler = () => serverId && onSignaler?.(serverId, message.content);
+  const signaler = () => serverId && onSignaler?.(serverId, message.content, message.sender_id);
 
   return (
     <View style={[styles.rangee, mien ? styles.droite : styles.gauche, suiteDuPrecedent ? styles.serre : null]}>

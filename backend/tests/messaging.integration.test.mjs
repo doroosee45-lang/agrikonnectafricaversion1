@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { prisma } from '../src/config/prisma.js';
 import { withFakePrisma } from './helpers/fakePrisma.mjs';
 import * as messaging from '../src/modules/messaging/messaging.service.js';
+import * as reports from '../src/modules/reports/reports.service.js';
 
 /**
  * Messagerie (MSG-01 → MSG-04) sur Prisma simulé.
@@ -53,6 +54,10 @@ const setup = async () =>
     ],
     listing: [],
     dispute: [],
+    // P-02 : blocages individuels, signalements de messages et outbox.
+    userBlock: [],
+    report: [],
+    domainEvent: [],
   });
 
 test('MSG-01 : une conversation doit être rattachée à un dossier dont on est partie', async () => {
@@ -216,9 +221,21 @@ test('MSG-03 : un message signalé est conservé (jamais supprimé)', async () =
     );
     const message = await messaging.postMessage(conversation.id, { body: 'Contenu litigieux' }, reqAs(SELLER, 'user_seller'));
 
-    const result = await messaging.reportMessage(message.id, { reason: 'Propos déplacés' }, reqAs(BUYER));
+    // P-02 (DC-B8, D-5) : le signalement passe par `Report` ; un ancien code
+    // AG-02 est normalisé, un texte libre non reconnu est refusé (422).
+    await assert.rejects(
+      () => reports.reportMessage(message.id, { reason: 'Propos déplacés' }, reqAs(BUYER)),
+      (error) => error.status === 422 && error.errors?.[0]?.code === 'UNKNOWN_REASON',
+    );
+    const result = await reports.reportMessage(
+      message.id,
+      { reason: '[CONTENU] Contenu inapproprié — Propos déplacés' },
+      reqAs(BUYER),
+    );
     assert.equal(result.reported, true);
     assert.match(result.retention, /conservé/i);
+    assert.equal(fake._store.report.length, 1);
+    assert.equal(fake._store.report[0].reason, 'INAPPROPRIATE_CONTENT');
     assert.equal(fake._store.message.filter((m) => m.id === message.id).length, 1, 'le message existe toujours');
   } finally {
     restore();

@@ -36,6 +36,11 @@ export type ExtraConfig = {
   anonymous?: boolean;
   /** Ne tente pas de refresh sur 401 (login, register). */
   skipAuthRefresh?: boolean;
+  /**
+   * P-02 / P02-W-02 (ARB-01) — n'ajoute PAS l'en-tête `X-Organization-Id` :
+   * la liste personnelle des blocages ne dépend d'aucune organisation active.
+   */
+  sansOrganisation?: boolean;
 };
 
 type ClientRequestConfig = AxiosRequestConfig & ExtraConfig;
@@ -64,7 +69,7 @@ http.interceptors.request.use((raw) => {
     // Audit C-03 — preuve de second facteur de la session (routes de gouvernance, data room).
     const preuveMfa = sessionStore.mfaProof;
     if (token && preuveMfa) config.headers.set('X-MFA-Proof', preuveMfa);
-    const activeOrgId = getActiveOrganizationId();
+    const activeOrgId = config.sansOrganisation ? null : getActiveOrganizationId();
     if (activeOrgId && !config.headers.get('X-Organization-Id')) {
       config.headers.set('X-Organization-Id', activeOrgId);
     }

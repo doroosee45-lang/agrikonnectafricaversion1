@@ -3,13 +3,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import {
-  composerMotif,
+  actionsPossibles,
+  construireSignalement,
   discussionOuverte,
   libelleDiscussionFermee,
-  MOTIF_MAX,
-  MOTIF_MIN,
+  libelleStatutDeclarant,
   MOTIFS_SIGNALEMENT,
+  nomBloque,
+  peutBloquer,
   peutSignaler,
+  PRECISION_MAX,
 } from '../src/features/messaging/moderation.ts';
 
 /**
@@ -19,14 +22,22 @@ import {
 const lire = (chemin: string) => readFileSync(new URL(chemin, import.meta.url), 'utf8');
 
 describe('AG-02 — règles partagées', () => {
-  it('motifs conformes à la validation serveur (5 à 500 caractères), code stable', () => {
-    for (const { code } of MOTIFS_SIGNALEMENT.filter((m) => m.code !== 'AUTRE')) {
-      const motif = composerMotif(code);
-      assert.ok(motif && motif.length >= MOTIF_MIN && motif.startsWith(`[${code}] `), code);
-    }
-    assert.equal(composerMotif('AUTRE'), null);
-    assert.equal(composerMotif('AUTRE', 'Usurpation'), '[AUTRE] Autre motif — Usurpation');
-    assert.equal(composerMotif('SPAM', 'x'.repeat(2000))?.length, MOTIF_MAX);
+  it('P-02 R-3 : six motifs normalisés, corps { reason, details? } ; « Autre motif » exige une précision', () => {
+    assert.deepEqual(MOTIFS_SIGNALEMENT.map((m) => m.code), ['SPAM', 'HARASSMENT', 'FRAUD', 'INAPPROPRIATE_CONTENT', 'FALSE_INFORMATION', 'OTHER']);
+    assert.deepEqual(construireSignalement('SPAM'), { reason: 'SPAM' });
+    assert.equal(construireSignalement('OTHER'), null);
+    assert.deepEqual(construireSignalement('OTHER', 'Usurpation'), { reason: 'OTHER', details: 'Usurpation' });
+    assert.equal(construireSignalement('SPAM', 'x'.repeat(2000))?.details?.length, PRECISION_MAX);
+    assert.equal(construireSignalement('FRAUDE' as never), null, 'aucun ancien code envoyé (D-5)');
+  });
+
+  it('P-02 : blocage d’un autre seulement ; DN-9 ; DN-8 ; actions § 4.6', () => {
+    assert.equal(peutBloquer('b', 'a'), true);
+    assert.equal(peutBloquer('a', 'a'), false);
+    assert.equal(nomBloque({ firstName: '', lastName: null }, 'Utilisateur'), 'Utilisateur');
+    assert.equal(libelleStatutDeclarant('ESCALATED', true), 'En cours d’examen');
+    assert.deepEqual(actionsPossibles('OPEN', ['MODERATOR']), ['REVIEWING']);
+    assert.deepEqual(actionsPossibles('ESCALATED', ['MODERATOR']), []);
   });
 
   it('signalement : seulement le message d’un autre, connu du serveur ; discussion fermée hors OPEN', () => {
@@ -55,7 +66,8 @@ describe('AG-02 — câblage de l’écran de discussion', () => {
   it('signalement par appui long sur une bulle reçue, route existante', () => {
     assert.match(bulle, /onLongPress=\{signalable \? signaler : undefined\}/);
     assert.match(bulle, /const signalable = !mien && Boolean\(serverId\)/);
-    assert.match(feuille, /messagingApi\.reportMessage\(/);
+    assert.match(feuille, /messagingApi\.reportMessage\(messageId as string, payload\)/);
+    assert.match(feuille, /construireSignalement\(code, precision\)/);
     assert.match(ecran, /onSignaler=\{canWrite \? signaler : undefined\}/);
   });
 
@@ -65,7 +77,17 @@ describe('AG-02 — câblage de l’écran de discussion', () => {
     assert.match(ecran, /bandeauFermee \?/);
   });
 
-  it('aucun blocage d’interlocuteur côté utilisateur (route réservée à la modération)', () => {
+  it('P-02 : blocage individuel par `POST /messaging/blocks`, jamais par la route de modération des conversations', () => {
     assert.doesNotMatch(ecran + feuille, /messagingApi\.block\(/);
+    assert.match(feuille, /blocksApi\.block\(senderId as string\)/);
+    assert.match(feuille, /style: 'destructive', onPress: \(\) => blocage\.mutate\(\)/, 'blocage confirmé');
+    assert.match(bulle, /onSignaler\?\.\(serverId, message\.content, message\.sender_id\)/);
+  });
+
+  it('P-02 : liste des bloqués et « Mes signalements » sans en-tête d’organisation (ARB-01)', () => {
+    const api = lire('../src/services/api/endpoints.ts');
+    assert.match(api, /'\/messaging\/blocks', \{ params: cleanQuery\(params\), sansOrganisation: true \}/);
+    assert.match(api, /'\/reports\/me', \{ params: cleanQuery\(params\), sansOrganisation: true \}/);
+    assert.match(lire('../src/services/api/http.ts'), /config\.sansOrganisation \? null : getActiveOrganizationId\(\)/);
   });
 });

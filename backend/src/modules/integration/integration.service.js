@@ -10,7 +10,7 @@
 import { prisma } from '../../config/prisma.js';
 import { ApiError } from '../../shared/errors/ApiError.js';
 import { audit } from '../../shared/audit.js';
-import { eventDto } from '../../shared/domainEvents.js';
+import { EVENEMENTS_HORS_INTEGRATION, eventDto } from '../../shared/domainEvents.js';
 import { approximate } from '../../shared/geo.js';
 
 export const CONTRACT_VERSION = 1;
@@ -28,10 +28,14 @@ const traceRead = (req, resource, resourceId) =>
 
 export const listEvents = async (query) => {
   const { after, limit, types, countryCode, organizationId } = query;
+  // P02-MOD-07 (QC-8) — les événements de signalement ne sortent jamais du Bloc 1.
   const items = await prisma.domainEvent.findMany({
     where: {
       sequence: { gt: BigInt(after) },
-      ...(types?.length ? { type: { in: types } } : {}),
+      type: {
+        notIn: [...EVENEMENTS_HORS_INTEGRATION],
+        ...(types?.length ? { in: types } : {}),
+      },
       ...(countryCode ? { countryCode } : {}),
       ...(organizationId ? { organizationId } : {}),
     },

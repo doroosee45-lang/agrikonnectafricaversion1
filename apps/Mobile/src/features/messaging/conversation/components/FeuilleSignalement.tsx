@@ -1,28 +1,45 @@
 import { useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { Button, Text } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import { messagingApi } from '@/services/api/endpoints';
+import { blocksApi, messagingApi } from '@/services/api/endpoints';
 import { COLORS } from '@/theme/colors';
 import { RADIUS, SPACING } from '@/theme/space';
 
-import { composerMotif, MOTIFS_SIGNALEMENT, MOTIF_MAX, type CodeMotif } from '../../moderation';
+import { construireSignalement, MOTIFS_SIGNALEMENT, peutBloquer, PRECISION_MAX, type CodeMotif } from '../../moderation';
 
 /**
- * AG-02 — signalement d'un message reçu (appui long sur la bulle).
- * Route serveur existante : `POST /messaging/messages/:id/report` (motif de 5 à
- * 500 caractères, participant de la conversation seulement). Parité Web :
- * pages/app/Messages.tsx, mêmes motifs (features/messaging/moderation.ts).
+ * AG-02 / P-02 — signalement d'un message reçu (appui long sur la bulle) et
+ * blocage de son expéditeur.
+ *  - `POST /messaging/messages/:id/report` : `{ reason, details? }`, l'un des
+ *    six motifs R-3 ; un doublon (`replayed`) est un succès ; 404 si le message
+ *    n'est plus visible ; 422 si le motif est refusé ;
+ *  - `POST /messaging/blocks` : blocage individuel de l'expéditeur, confirmé.
+ * Parité Web : pages/app/Messages.tsx (features/messaging/moderation.ts).
  */
-export function FeuilleSignalement({ messageId, apercu, onFermer }: { messageId: string | null; apercu: string; onFermer: () => void }) {
+export function FeuilleSignalement({
+  messageId,
+  senderId,
+  moi,
+  apercu,
+  onFermer,
+}: {
+  messageId: string | null;
+  senderId?: string | null;
+  moi?: string | null;
+  apercu: string;
+  onFermer: () => void;
+}) {
   const { locale } = useI18n();
   const fr = locale !== 'en';
+  const qc = useQueryClient();
   const [code, setCode] = useState<CodeMotif>('SPAM');
   const [precision, setPrecision] = useState('');
-  const motif = composerMotif(code, precision);
+  const corps = construireSignalement(code, precision);
+  const bloquable = peutBloquer(senderId, moi);
 
   const fermer = () => {
     setCode('SPAM');
@@ -31,7 +48,7 @@ export function FeuilleSignalement({ messageId, apercu, onFermer }: { messageId:
   };
 
   const envoi = useMutation({
-    mutationFn: (reason: string) => messagingApi.reportMessage(messageId as string, { reason }),
+    mutationFn: (payload: { reason: string; details?: string }) => messagingApi.reportMessage(messageId as string, payload),
     onSuccess: () => {
       fermer();
       Alert.alert(
@@ -39,9 +56,39 @@ export function FeuilleSignalement({ messageId, apercu, onFermer }: { messageId:
         fr ? 'Signalement transmis à la modération. Le message est conservé pour analyse.' : 'Report sent to moderation. The message is kept for review.',
       );
     },
-    onError: () =>
-      Alert.alert(fr ? 'Signalement non envoyé' : 'Report not sent', fr ? 'Vérifie ta connexion puis réessaie.' : 'Check your connection and try again.'),
+    onError: (err) => {
+      const status = (err as { status?: number }).status;
+      const detail =
+        status === 404
+          ? fr ? 'Ce message n’est plus disponible.' : 'This message is no longer available.'
+          : status === 422
+            ? fr ? 'Motif refusé. Choisis l’un des motifs proposés.' : 'Reason refused. Choose one of the listed reasons.'
+            : fr ? 'Vérifie ta connexion puis réessaie.' : 'Check your connection and try again.';
+      Alert.alert(fr ? 'Signalement non envoyé' : 'Report not sent', detail);
+    },
   });
+
+  // P-02 (DN-4.1) — blocage individuel de l'expéditeur, après confirmation.
+  const blocage = useMutation({
+    mutationFn: () => blocksApi.block(senderId as string),
+    onSuccess: () => {
+      fermer();
+      void qc.invalidateQueries({ queryKey: ['messaging'] });
+      Alert.alert(fr ? 'Utilisateur bloqué.' : 'User blocked.');
+    },
+    onError: () => Alert.alert(fr ? 'Blocage impossible' : 'Blocking failed', fr ? 'Vérifie ta connexion puis réessaie.' : 'Check your connection and try again.'),
+  });
+  const confirmerBlocage = () =>
+    Alert.alert(
+      fr ? 'Bloquer l’expéditeur' : 'Block sender',
+      fr
+        ? 'Bloquer cet utilisateur ? Vous ne verrez plus ses messages. Vous pourrez le débloquer à tout moment depuis la liste des utilisateurs bloqués.'
+        : 'Block this user? You will no longer see their messages. You can unblock them at any time from the blocked users list.',
+      [
+        { text: fr ? 'Annuler' : 'Cancel', style: 'cancel' },
+        { text: fr ? 'Confirmer le blocage' : 'Confirm blocking', style: 'destructive', onPress: () => blocage.mutate() },
+      ],
+    );
 
   return (
     <Modal visible={Boolean(messageId)} transparent animationType="slide" onRequestClose={fermer}>
@@ -74,7 +121,7 @@ export function FeuilleSignalement({ messageId, apercu, onFermer }: { messageId:
           <TextInput
             value={precision}
             onChangeText={setPrecision}
-            maxLength={MOTIF_MAX - 60}
+            maxLength={PRECISION_MAX}
             multiline
             placeholder={fr ? 'Précision (obligatoire pour « Autre motif »)' : 'Details (required for “Other reason”)'}
             accessibilityLabel={fr ? 'Précision du signalement' : 'Report details'}
@@ -82,10 +129,19 @@ export function FeuilleSignalement({ messageId, apercu, onFermer }: { messageId:
           />
           <Button
             label={fr ? 'Envoyer le signalement' : 'Send report'}
-            onPress={() => motif && messageId && envoi.mutate(motif)}
-            disabled={!motif || envoi.isPending}
+            onPress={() => corps && messageId && envoi.mutate(corps)}
+            disabled={!corps || envoi.isPending}
             loading={envoi.isPending}
           />
+          {bloquable ? (
+            <Button
+              label={fr ? 'Bloquer l’expéditeur' : 'Block sender'}
+              variant="outline"
+              onPress={confirmerBlocage}
+              disabled={blocage.isPending}
+              loading={blocage.isPending}
+            />
+          ) : null}
         </View>
       </View>
     </Modal>

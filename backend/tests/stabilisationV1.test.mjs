@@ -101,6 +101,8 @@ const storeMessagerie = () => ({
   notification: [],
   notificationPreference: [],
   auditLog: [],
+  // P-02 : la visibilité (PV) consulte les blocages individuels.
+  userBlock: [],
 });
 
 test('M1 — un tiers ne récupère jamais un message existant via `localTempId`', async () => {

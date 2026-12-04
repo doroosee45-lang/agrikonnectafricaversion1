@@ -16,20 +16,25 @@ vi.mock('@/services/endpoints', () => ({
     reportMessage: vi.fn(),
     archive: vi.fn(),
   },
+  blocksApi: { list: vi.fn(), block: vi.fn(), unblock: vi.fn() },
 }));
 
 import AppMessages from '@/pages/app/Messages';
 import {
-  composerMotif,
+  actionsPossibles,
+  construireSignalement,
   discussionOuverte,
+  exigence,
   libelleDiscussionFermee,
-  MOTIF_MAX,
-  MOTIF_MIN,
+  libelleStatutDeclarant,
   MOTIFS_SIGNALEMENT,
+  nomBloque,
+  peutBloquer,
   peutSignaler,
+  PRECISION_MAX,
 } from '@/features/messaging/moderation';
 import { uiFr } from '@/i18n/ui.fr';
-import { messagingApi } from '@/services/endpoints';
+import { blocksApi, messagingApi } from '@/services/endpoints';
 import { useAuthStore } from '@/store/auth';
 
 /**
@@ -40,21 +45,45 @@ import { useAuthStore } from '@/store/auth';
  */
 
 describe('AG-02 — règles de signalement (module partagé Web / Mobile)', () => {
-  it('le motif transmis respecte la validation serveur (5 à 500 caractères) et porte un code stable', () => {
-    for (const { code } of MOTIFS_SIGNALEMENT.filter((m) => m.code !== 'AUTRE')) {
-      const motif = composerMotif(code);
-      expect(motif).not.toBeNull();
-      expect(motif!.length).toBeGreaterThanOrEqual(MOTIF_MIN);
-      expect(motif!.startsWith(`[${code}] `)).toBe(true);
-    }
-    expect(composerMotif('SPAM', '  lien   douteux ')).toBe('[SPAM] Spam ou publicité — lien douteux');
-    expect(composerMotif('FRAUDE', 'x'.repeat(2000))!.length).toBe(MOTIF_MAX);
+  it('P-02 R-3 : exactement les six motifs normalisés (FAKE_PROFILE exclu) ; corps { reason, details? }', () => {
+    expect(MOTIFS_SIGNALEMENT.map((m) => m.code)).toEqual(['SPAM', 'HARASSMENT', 'FRAUD', 'INAPPROPRIATE_CONTENT', 'FALSE_INFORMATION', 'OTHER']);
+    expect(construireSignalement('SPAM')).toEqual({ reason: 'SPAM' });
+    expect(construireSignalement('SPAM', '  lien   douteux ')).toEqual({ reason: 'SPAM', details: 'lien douteux' });
+    expect(construireSignalement('FRAUD', 'x'.repeat(2000))!.details!.length).toBe(PRECISION_MAX);
+    // Aucun ancien code ni texte libre ne peut être envoyé (D-5 / D-6).
+    expect(construireSignalement('FRAUDE' as never)).toBeNull();
   });
 
   it('« Autre motif » exige une précision d’au moins 5 caractères', () => {
-    expect(composerMotif('AUTRE')).toBeNull();
-    expect(composerMotif('AUTRE', ' abc ')).toBeNull();
-    expect(composerMotif('AUTRE', 'Usurpation')).toBe('[AUTRE] Autre motif — Usurpation');
+    expect(construireSignalement('OTHER')).toBeNull();
+    expect(construireSignalement('OTHER', ' abc ')).toBeNull();
+    expect(construireSignalement('OTHER', 'Usurpation')).toEqual({ reason: 'OTHER', details: 'Usurpation' });
+  });
+
+  it('P-02 blocage : jamais soi-même ; liste réduite au prénom et au nom (DN-9)', () => {
+    expect(peutBloquer('u_autre', 'u_moi')).toBe(true);
+    expect(peutBloquer('u_moi', 'u_moi')).toBe(false);
+    expect(peutBloquer(null, 'u_moi')).toBe(false);
+    expect(nomBloque({ firstName: ' Awa ', lastName: 'Diallo' }, 'Utilisateur')).toBe('Awa Diallo');
+    expect(nomBloque({ firstName: null, lastName: '' }, 'Utilisateur')).toBe('Utilisateur');
+  });
+
+  it('DN-8 : quatre libellés déclarant ; une escalade reste « En cours d’examen »', () => {
+    expect(['OPEN', 'REVIEWING', 'ESCALATED', 'RESOLVED', 'REJECTED'].map((s) => libelleStatutDeclarant(s, true))).toEqual([
+      'Reçu', 'En cours d’examen', 'En cours d’examen', 'Signalement traité', 'Signalement rejeté',
+    ]);
+  });
+
+  it('§ 4.6 : actions proposées par statut et rôle (QC-5, D-3) et saisies exigées', () => {
+    expect(actionsPossibles('OPEN', ['MODERATOR'])).toEqual(['REVIEWING']);
+    expect(actionsPossibles('REVIEWING', ['MODERATOR'])).toEqual(['REVIEWING', 'RESOLVED', 'REJECTED', 'ESCALATED']);
+    expect(actionsPossibles('ESCALATED', ['MODERATOR'])).toEqual([]);
+    expect(actionsPossibles('ESCALATED', ['ADMIN'])).toEqual(['REVIEWING', 'RESOLVED', 'REJECTED']);
+    expect(actionsPossibles('RESOLVED', ['SUPER_ADMIN'])).toEqual([]);
+    expect(exigence('REVIEWING', 'RESOLVED')).toBe('decision');
+    expect(exigence('REVIEWING', 'ESCALATED')).toBe('justification');
+    expect(exigence('ESCALATED', 'REVIEWING')).toBe('justification');
+    expect(exigence('OPEN', 'REVIEWING')).toBeNull();
   });
 
   it('on ne signale que le message d’un autre, connu du serveur', () => {
@@ -107,8 +136,9 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-describe('AG-02 — interface Web', () => {
-  it('« Signaler » n’apparaît que sur le message de l’interlocuteur ; envoi du motif composé, une fois', async () => {
+// Premier rendu de la page Messages : coûteux à froid quand toute la suite tourne en parallèle.
+describe('AG-02 — interface Web', { timeout: 15_000 }, () => {
+  it('« Signaler » n’apparaît que sur le message de l’interlocuteur ; envoi du code normalisé, une fois', async () => {
     conversations.mockResolvedValue({ data: { items: [conv()] } } as never);
     signaler.mockResolvedValue({ data: { reported: true } } as never);
     rendre();
@@ -118,12 +148,51 @@ describe('AG-02 — interface Web', () => {
     expect(boutons).toHaveLength(1);
 
     fireEvent.click(boutons[0]);
-    fireEvent.change(screen.getByLabelText(uiFr.messagerieMotif), { target: { value: 'FRAUDE' } });
+    fireEvent.change(screen.getByLabelText(uiFr.messagerieMotif), { target: { value: 'FRAUD' } });
     fireEvent.click(screen.getByRole('button', { name: uiFr.messagerieEnvoyerSignalement }));
 
     await waitFor(() => expect(signaler).toHaveBeenCalledTimes(1));
-    expect(signaler).toHaveBeenCalledWith('msg_autre', { reason: '[FRAUDE] Fraude ou arnaque' });
+    expect(signaler).toHaveBeenCalledWith('msg_autre', { reason: 'FRAUD' });
     expect(await screen.findByText(uiFr.messagerieSignalementEnvoye)).toBeInTheDocument();
+  });
+
+  it('DN-5 : un signalement déjà présent (`replayed`) est confirmé comme un succès', async () => {
+    conversations.mockResolvedValue({ data: { items: [conv()] } } as never);
+    signaler.mockResolvedValue({ data: { reported: true, replayed: true } } as never);
+    rendre();
+    fireEvent.click(await screen.findByRole('button', { name: uiFr.messagerieSignaler }));
+    fireEvent.click(screen.getByRole('button', { name: uiFr.messagerieEnvoyerSignalement }));
+    expect(await screen.findByText(uiFr.messagerieSignalementEnvoye)).toBeInTheDocument();
+    expect(signaler).toHaveBeenCalledWith('msg_autre', { reason: 'SPAM' });
+  });
+
+  it('P-02 blocage : action sur le message d’un autre uniquement, confirmation, puis POST /messaging/blocks', async () => {
+    conversations.mockResolvedValue({ data: { items: [conv()] } } as never);
+    vi.mocked(blocksApi.block).mockResolvedValue({ data: { userId: 'u_autre', blocked: true, replayed: false } } as never);
+    rendre();
+    await screen.findByText('Offre douteuse, payez d’avance');
+    const boutons = screen.getAllByRole('button', { name: uiFr.messagerieBloquer });
+    expect(boutons).toHaveLength(1);
+    fireEvent.click(boutons[0]);
+    expect(blocksApi.block).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: uiFr.messagerieConfirmerBlocage }));
+    await waitFor(() => expect(blocksApi.block).toHaveBeenCalledWith('u_autre'));
+    expect(await screen.findByText(uiFr.messagerieBlocageEffectue)).toBeInTheDocument();
+  });
+
+  it('P-02 liste des bloqués : prénom et nom ou libellé neutre, puis déblocage', async () => {
+    conversations.mockResolvedValue({ data: { items: [conv()] } } as never);
+    vi.mocked(blocksApi.list).mockResolvedValue({ data: { items: [
+      { userId: 'u_b1', firstName: 'Awa', lastName: 'Diallo', blockedAt: '2026-12-01T00:00:00.000Z' },
+      { userId: 'u_b2', firstName: null, lastName: null, blockedAt: '2026-12-01T00:00:00.000Z' },
+    ] } } as never);
+    vi.mocked(blocksApi.unblock).mockResolvedValue({ data: { userId: 'u_b1', blocked: false, replayed: false } } as never);
+    rendre();
+    fireEvent.click(await screen.findByRole('button', { name: uiFr.messagerieBloques }));
+    expect(await screen.findByText('Awa Diallo')).toBeInTheDocument();
+    expect(screen.getByText(uiFr.messagerieUtilisateurBloque)).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: uiFr.messagerieDebloquer })[0]);
+    await waitFor(() => expect(blocksApi.unblock).toHaveBeenCalledWith('u_b1'));
   });
 
   it('« Autre motif » sans précision : envoi impossible', async () => {
@@ -131,7 +200,7 @@ describe('AG-02 — interface Web', () => {
     rendre();
     await screen.findByText('Offre douteuse, payez d’avance');
     fireEvent.click(screen.getByRole('button', { name: uiFr.messagerieSignaler }));
-    fireEvent.change(screen.getByLabelText(uiFr.messagerieMotif), { target: { value: 'AUTRE' } });
+    fireEvent.change(screen.getByLabelText(uiFr.messagerieMotif), { target: { value: 'OTHER' } });
     expect(screen.getByRole('button', { name: uiFr.messagerieEnvoyerSignalement })).toBeDisabled();
   });
 
@@ -155,12 +224,13 @@ describe('AG-02 — interface Web', () => {
     expect(screen.queryByRole('button', { name: uiFr.messagerieArchiver })).toBeNull();
   });
 
-  it('sans `messages.write` : ni signalement ni archivage', async () => {
+  it('sans `messages.write` : ni signalement, ni blocage, ni archivage', async () => {
     useAuthStore.setState({ permissions: ['messages.read'] });
     conversations.mockResolvedValue({ data: { items: [conv()] } } as never);
     rendre();
     await screen.findByText('Offre douteuse, payez d’avance');
     expect(screen.queryByRole('button', { name: uiFr.messagerieSignaler })).toBeNull();
+    expect(screen.queryByRole('button', { name: uiFr.messagerieBloquer })).toBeNull();
     expect(screen.queryByRole('button', { name: uiFr.messagerieArchiver })).toBeNull();
   });
 });

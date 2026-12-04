@@ -88,6 +88,8 @@ export const TESTS_UNITAIRES_V1 = [
   // Remédiation pré-production (audit docs/AUDIT_PREPROD_BACKEND_DB_V1.md)
   'tests/remediationPreprodV1.test.mjs',
   'tests/rateLimitFailSafe.test.mjs',
+  // P-02 : motifs, cycle MESSAGE, PV/PR, préférences DN-2, TSEC-06 et TSEC-09.
+  'tests/p02Unitaires.test.mjs',
 ];
 
 export const TESTS_E2E_V1 = [
@@ -106,6 +108,10 @@ export const TESTS_E2E_V1 = [
   'tests/e2e/push.e2e.test.mjs',
   // Audit F-04 (Lot C) : déduplication réelle, équivalence avec `notify`, volume.
   'tests/e2e/notifyManyF04.e2e.test.mjs',
+  // P-02 : blocage individuel, visibilité, signaux, appels, signalements, modération.
+  'tests/e2e/p02BlocageModeration.e2e.test.mjs',
+  // P-02 / P02-BF-01 : reprise locale des anciens signalements (simulation, anomalies, idempotence).
+  'tests/e2e/p02RepriseSignalements.e2e.test.mjs',
 ];
 
 /** Base volontairement injoignable : port 1, jamais ouvert. */

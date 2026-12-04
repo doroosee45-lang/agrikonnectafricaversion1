@@ -10,6 +10,7 @@ import { AvatarContact, BarreRecherche, Onglets, PastilleNonLus, apercuMessage, 
 import { useI18n } from '@/i18n';
 import { messagingApi } from '@/services/api/endpoints';
 import { discussionOuverte } from '@/features/messaging/moderation';
+import { FeuilleBloques } from '@/features/messaging/FeuilleBloques';
 import { queryKeys } from '@/services/query';
 import { useAuthStore } from '@/store/auth';
 import { COLORS } from '@/theme/colors';
@@ -38,6 +39,8 @@ export function MessagesScreen({ initialTab = 'DIRECT' }: { initialTab?: TabKey 
   const [tab, setTab] = useState<TabKey>(initialTab);
   useEffect(() => setTab(initialTab), [initialTab]);
   const [modalOpen, setModalOpen] = useState(false);
+  // P-02 — liste personnelle des utilisateurs bloqués (DN-4.2).
+  const [voirBloques, setVoirBloques] = useState(false);
   const [modalMode, setModalMode] = useState<'DIRECT' | 'GROUP'>('DIRECT');
   const [search, setSearch] = useState('');
   // Filtre d'affichage local (aucun appel serveur).
@@ -138,6 +141,13 @@ export function MessagesScreen({ initialTab = 'DIRECT' }: { initialTab?: TabKey 
               </PressableScale>
             ) : null}
           </View>
+
+          {tab !== 'CALLS' ? (
+            <View style={styles.liensP02}>
+              <Button label={fr ? 'Utilisateurs bloqués' : 'Blocked users'} variant="outline" size="sm" onPress={() => setVoirBloques(true)} />
+              <Button label={fr ? 'Mes signalements' : 'My reports'} variant="outline" size="sm" onPress={() => router.push('/my-reports' as never)} />
+            </View>
+          ) : null}
 
           <Onglets
             valeur={tab}
@@ -312,6 +322,7 @@ export function MessagesScreen({ initialTab = 'DIRECT' }: { initialTab?: TabKey 
           </View>
         </View>
       </Modal>
+      <FeuilleBloques visible={voirBloques} onFermer={() => setVoirBloques(false)} />
     </Screen>
   );
 }
@@ -325,6 +336,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   bold: { fontWeight: '700' },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  liensP02: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
   plusBtn: { width: 46, height: 46, borderRadius: 23, backgroundColor: COLORS.forestGreen, alignItems: 'center', justifyContent: 'center' },
   listCard: { overflow: 'hidden' },
   rowItem: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md },

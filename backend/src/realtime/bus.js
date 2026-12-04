@@ -42,6 +42,21 @@ export const emitToConversation = (conversationId, event, payload) => {
   return true;
 };
 
+/**
+ * P-02 (V3.11 § 4.5.1, P02-BLK-05) — diffusion dans le salon d'un fil SAUF
+ * aux sessions des utilisateurs listés. Chaque socket authentifié rejoint son
+ * salon `user:<id>` à la connexion : `except` écarte donc toutes les sessions
+ * de ces utilisateurs, même s'ils ont rejoint le salon du fil. Le salon partagé
+ * ne contourne pas le filtre individuel (PV pour le contenu, PR pour les signaux).
+ */
+export const emitToConversationExcept = (conversationId, event, payload, exclusUserIds = []) => {
+  if (!io || !conversationId) return false;
+  const exclus = [...new Set((exclusUserIds ?? []).filter(Boolean))].map(roomForUser);
+  const cible = io.to(roomForConversation(conversationId));
+  (exclus.length > 0 ? cible.except(exclus) : cible).emit(event, { ...payload, at: new Date().toISOString() });
+  return true;
+};
+
 export const emitToUser = (userId, event, payload) => {
   if (!io || !userId) return false;
   io.to(roomForUser(userId)).emit(event, { ...payload, at: new Date().toISOString() });

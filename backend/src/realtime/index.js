@@ -6,6 +6,7 @@ import { env } from '../config/env.js';
 import { isOriginAllowed } from '../config/cors.js';
 import { logger } from '../shared/http/logger.js';
 import { contexteEnvoi, sendMessageSchema } from './sendGuard.js';
+import { toutesRelationsBloquees } from '../shared/userBlocks.js';
 import {
   organisationsLisibles,
   empreinteJeton,
@@ -191,15 +192,28 @@ export const attachRealtime = (httpServer, { intervalleFiletMs = env.REALTIME_RE
      */
     socket.data.conversationIds = new Set();
 
+    /*
+     * P02-BLK-06 (QC-13, AC-13, V3.11 § 4.5.1 point 5) — les SIGNAUX (saisie,
+     * présence, réception) suivent PR : jamais transmis aux sessions d'une
+     * personne en relation bloquée avec l'émetteur, dans les deux sens. PR est
+     * relu à chaque émission (aucun cache : un blocage s'applique aussitôt).
+     */
+    const relationsBloqueesCourantes = () => toutesRelationsBloquees(userId).catch(() => []);
+    const versFilSaufRelations = async (conversationId) => {
+      const exclus = (await relationsBloqueesCourantes()).map(roomForUser);
+      const cible = socket.to(roomForConversation(conversationId));
+      return exclus.length > 0 ? cible.except(exclus) : cible;
+    };
+
     /**
      * Indicateur de saisie. On vérifie l'appartenance avant diffusion :
      * un socket ne peut pas « typer » dans une conversation qui n'est pas la sienne.
      */
-    socket.on('typing', ecouteurProtege('typing', (payload) => {
+    socket.on('typing', ecouteurProtege('typing', async (payload) => {
       const { conversationId, isTyping = true } = payload;
       if (typeof conversationId !== 'string' || !socket.data.conversationIds.has(conversationId)) return;
 
-      socket.to(roomForConversation(conversationId)).emit('typing', {
+      (await versFilSaufRelations(conversationId)).emit('typing', {
         conversationId,
         userId,
         isTyping: Boolean(isTyping),
@@ -309,12 +323,24 @@ export const attachRealtime = (httpServer, { intervalleFiletMs = env.REALTIME_RE
         .catch(() => null);
       if (!conversation) return ack({ ok: false, error: 'NOT_FOUND' });
       const pairs = conversation.participantOrgIds.filter((id) => !socket.data.organizationIds.includes(id));
+      // P02-BLK-06 (QC-13) — présence et `lastSeenAt` d'une personne en relation
+      // bloquée masqués : ses sessions ne comptent pas, et la dernière vue d'une
+      // organisation dont tous les membres actifs sont dans ce cas n'est pas donnée.
+      const relations = new Set(await relationsBloqueesCourantes());
       const presence = [];
       for (const organizationId of pairs) {
         // eslint-disable-next-line no-await-in-loop
         const sockets = await io.in(roomForOrganization(organizationId)).fetchSockets();
-        const online = sockets.some((s) => s.data?.userId && s.data.userId !== userId);
-        presence.push({ organizationId, online, lastSeenAt: online ? null : presenceDerniereVue(organizationId) });
+        const online = sockets.some((s) => s.data?.userId && s.data.userId !== userId && !relations.has(s.data.userId));
+        let lastSeenAt = online ? null : presenceDerniereVue(organizationId);
+        if (!online && lastSeenAt && relations.size > 0) {
+          // eslint-disable-next-line no-await-in-loop
+          const membres = await prisma.membership
+            .findMany({ where: { organizationId, status: 'ACTIVE' }, select: { userId: true } })
+            .catch(() => []);
+          if (membres.length > 0 && membres.every((m) => relations.has(m.userId))) lastSeenAt = null;
+        }
+        presence.push({ organizationId, online, lastSeenAt });
       }
       return ack({ ok: true, presence });
     }));
@@ -324,12 +350,12 @@ export const attachRealtime = (httpServer, { intervalleFiletMs = env.REALTIME_RE
      * signale les messages arrivés sur l'appareil. Relayé aux membres du fil,
      * non persisté (aucune migration) ; la lecture reste portée par `readBy`.
      */
-    socket.on('message:delivered', ecouteurProtege('message:delivered', ({ conversationId, messageIds }) => {
+    socket.on('message:delivered', ecouteurProtege('message:delivered', async ({ conversationId, messageIds }) => {
       if (typeof conversationId !== 'string' || !socket.data.conversationIds.has(conversationId)) return;
       if (!Array.isArray(messageIds)) return;
       const ids = messageIds.filter((id) => typeof id === 'string' && id.length >= 10 && id.length <= 60).slice(0, 100);
       if (ids.length === 0) return;
-      socket.to(roomForConversation(conversationId)).emit('message:delivered', {
+      (await versFilSaufRelations(conversationId)).emit('message:delivered', {
         conversationId,
         messageIds: ids,
         userId,
@@ -341,11 +367,14 @@ export const attachRealtime = (httpServer, { intervalleFiletMs = env.REALTIME_RE
     socket.on('ping:app', ecouteurProtege('ping:app', (_payload, ack) => ack({ at: new Date().toISOString() })));
 
     // Présence : prévenir les fils encore joints AVANT que le socket ne les quitte.
-    socket.on('disconnecting', () => {
+    socket.on('disconnecting', async () => {
       const maintenant = new Date().toISOString();
       socket.data.organizationIds.forEach((id) => derniereVueOrganisation.set(id, maintenant));
-      for (const id of socket.data.conversationIds) {
-        socket.to(roomForConversation(id)).emit('presence:update', { conversationId: id, organizationIds: socket.data.organizationIds });
+      // Copie : le socket quitte ses salons pendant l'attente de PR.
+      const fils = [...socket.data.conversationIds];
+      for (const id of fils) {
+        // eslint-disable-next-line no-await-in-loop
+        (await versFilSaufRelations(id)).emit('presence:update', { conversationId: id, organizationIds: socket.data.organizationIds });
       }
     });
 
@@ -359,10 +388,11 @@ export const attachRealtime = (httpServer, { intervalleFiletMs = env.REALTIME_RE
       socket.data.conversationIds.add(id);
     });
 
-    // Présence : les interlocuteurs déjà connectés voient « En ligne ».
-    conversationIds.forEach((id) => {
-      socket.to(roomForConversation(id)).emit('presence:update', { conversationId: id, organizationIds });
-    });
+    // Présence : les interlocuteurs déjà connectés voient « En ligne » (sauf PR).
+    for (const id of conversationIds) {
+      // eslint-disable-next-line no-await-in-loop
+      (await versFilSaufRelations(id)).emit('presence:update', { conversationId: id, organizationIds });
+    }
 
     socket.emit('ready', {
       userId,

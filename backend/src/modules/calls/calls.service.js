@@ -26,6 +26,7 @@ import { resolveId } from '../../shared/ids.js';
 import { audit } from '../../shared/audit.js';
 import { notifyMany } from '../../shared/events.js';
 import { emitToUser } from '../../realtime/bus.js';
+import { relationsBloquees } from '../../shared/userBlocks.js';
 import { logger } from '../../shared/http/logger.js';
 import { creerJetonAudio, creerSalle, fermerSalle, urlLiveKit } from '../../integrations/livekit.js';
 import { apnsConfigure, envoyerAuxAppareils, fcmConfigure } from '../../integrations/push.js';
@@ -333,10 +334,16 @@ export const invitables = async (conversationId, req) => {
     },
     take: 200,
   });
+  /*
+   * P02-BLK-07 (DC-A5, QC-4, P02-I-7) — PR seulement : une personne en relation
+   * bloquée avec l'appelant n'est pas proposée. Aucune période n'est consultée :
+   * après le déblocage, l'appel redevient possible.
+   */
+  const bloques = await relationsBloquees(req.user.id, adhesions.map((a) => a.userId));
   const vus = new Set();
   const personnes = [];
   for (const a of adhesions) {
-    if (vus.has(a.userId)) continue;
+    if (vus.has(a.userId) || bloques.has(a.userId)) continue;
     vus.add(a.userId);
     personnes.push({
       userId: a.userId,
@@ -385,6 +392,18 @@ export const creerAppel = async ({ conversationId, inviteeUserIds }, req) => {
       });
     }
     adhesionsInvites.push({ userId, organizationId: adhesion.organizationId });
+  }
+
+  /*
+   * P02-BLK-07 (QC-4, DN-3, P02-I-7) — l'appel entier est refusé si au moins un
+   * invité est en relation bloquée avec l'appelant (PR, dans les deux sens).
+   * Réponse identique à celle d'un invité non admissible : rien n'est révélé
+   * lors de la tentative (D-1 : l'avis neutre est donné au blocage seulement).
+   */
+  if ((await relationsBloquees(req.user.id, invites)).size > 0) {
+    throw ApiError.forbidden('Un invité n’est pas membre actif d’une organisation de cette conversation', {
+      code: 'INVITEE_NOT_ELIGIBLE',
+    });
   }
 
   const maintenant = new Date();
@@ -591,6 +610,75 @@ export const refuser = async (id, req) => {
   diffuser(apres);
   await arreterSonnerie([req.user.id], apres, 'declined');
   return vueAppel(apres, req.user.id);
+};
+
+/**
+ * P-02 / DN-3 — au blocage, annulation RÉCIPROQUE des invitations encore en
+ * sonnerie entre les deux personnes : l'une est l'hôte, l'autre un invité qui
+ * n'a pas répondu. Un appel déjà décroché n'est pas coupé (RES-07) et une
+ * conférence n'est pas annulée entière : seule l'invitation concernée passe à
+ * CANCELLED. Un appel qui sonne encore et ne compte plus aucun invité en
+ * attente ni personne ayant décroché est annulé (plus personne à appeler).
+ * Au mieux : un échec est journalisé, il n'annule jamais le blocage.
+ */
+export const annulerSonneriesEntre = async (a, b) => {
+  if (!a || !b || a === b) return { invitationsAnnulees: 0 };
+  const appels = await prisma.callSession.findMany({
+    where: {
+      status: { in: ETATS_EN_COURS_APPEL },
+      AND: [
+        { participants: { some: { userId: a } } },
+        { participants: { some: { userId: b } } },
+      ],
+    },
+    include: avecParticipants,
+    take: 50,
+  });
+  let invitationsAnnulees = 0;
+  for (const appel of appels) {
+    const hote = appel.participants.find((p) => p.isHost);
+    if (!hote || ![a, b].includes(hote.userId)) continue;
+    const autre = hote.userId === a ? b : a;
+    const invitation = appel.participants.find((p) => p.userId === autre && p.status === 'INVITED');
+    if (!invitation) continue;
+    const maintenant = new Date();
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      const { annulee, appelAnnule } = await prisma.$transaction(async (tx) => {
+        const ok = await transitionParticipant(tx, appel.id, autre, 'CANCELLED', { respondedAt: maintenant });
+        if (!ok) return { annulee: false, appelAnnule: false };
+        await journaliser(tx, {
+          callId: appel.id, source: 'system', type: 'participant.cancelled', fromStatus: 'INVITED', toStatus: 'CANCELLED',
+        });
+        const restants = await tx.callParticipant.findMany({ where: { callId: appel.id } });
+        const attenteOuPresent = restants.some((p) => !p.isHost && ['INVITED', 'ACCEPTED', 'JOINED'].includes(p.status));
+        let fini = false;
+        if (appel.status === 'RINGING' && !attenteOuPresent) {
+          fini = await transitionAppel(tx, appel, 'CANCELLED', { endedAt: maintenant, endReason: 'cancelled' });
+          if (fini) {
+            await tx.callParticipant.updateMany({
+              where: { callId: appel.id, isHost: true, status: { in: ['ACCEPTED', 'JOINED'] } },
+              data: { status: 'LEFT', leftAt: maintenant },
+            });
+            await journaliser(tx, { callId: appel.id, source: 'system', type: 'call.cancelled', fromStatus: 'RINGING', toStatus: 'CANCELLED' });
+          }
+        }
+        return { annulee: true, appelAnnule: fini };
+      });
+      if (!annulee) continue;
+      invitationsAnnulees += 1;
+      // eslint-disable-next-line no-await-in-loop
+      if (appelAnnule) await fermerSalle(appel.roomName);
+      // eslint-disable-next-line no-await-in-loop
+      const apres = await chargerAppel(appel.id);
+      diffuser(apres);
+      // eslint-disable-next-line no-await-in-loop
+      await arreterSonnerie([autre], apres, 'cancelled');
+    } catch (erreur) {
+      logger.warn(`[appels] annulation de sonnerie après blocage : ${erreur.message}`);
+    }
+  }
+  return { invitationsAnnulees };
 };
 
 /** Annulation par l'hôte d'un appel qui sonne encore. */

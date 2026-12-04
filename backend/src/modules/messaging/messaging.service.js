@@ -18,9 +18,27 @@ import { ensureBusinessConversationDetaille, cleVerrouSujet, SUBJECT_TYPES } fro
 import { borneAttenteVerrou } from '../../shared/verrous.js';
 import {
   emitToConversation,
+  emitToConversationExcept,
   emitToOrganizations,
   retirerOrganisationDuFil,
 } from '../../realtime/bus.js';
+import {
+  bloqueursDe,
+  filtreMessagesVisibles,
+  relationBloquee,
+  toutesRelationsBloquees,
+  utilisateursBloquesPar,
+} from '../../shared/userBlocks.js';
+
+/**
+ * P-02 / AC-13 (P02-I-5) — accusés masqués dans les deux sens : `readBy` ne
+ * révèle pas, à un lecteur, la lecture d'une personne avec qui il est en
+ * relation bloquée (PR). Simple masquage de la réponse : rien n'est modifié en base.
+ */
+const masquerAccuses = (messages, relations) => {
+  if (!relations || relations.size === 0) return messages;
+  return messages.map((m) => ({ ...m, readBy: (m.readBy ?? []).filter((id) => !relations.has(id)) }));
+};
 
 /**
  * MSG-01 → MSG-04 — Messagerie rattachée à un objet métier.
@@ -276,10 +294,11 @@ export const startConversation = async ({ subjectType, subjectId, participantOrg
   if (!created) return { conversation, replayed: true };
 
   if (firstMessage) {
-    emitToConversation(conversation.id, 'message:new', {
+    // P02-BLK-05 — l'aperçu porte du contenu : PV par destinataire avant diffusion.
+    emitToConversationExcept(conversation.id, 'message:new', {
       conversationId: conversation.id,
       preview: String(firstMessage).slice(0, 120),
-    });
+    }, await bloqueursDe(req.user.id));
     emitToOrganizations(participants.filter((p) => p !== req.tenant.organizationId), 'conversation:new', {
       conversationId: conversation.id,
       subjectType,
@@ -508,6 +527,8 @@ export const removeGroupMember = async (conversationId, orgId, req) => {
 export const listConversations = async (query, req) => {
   const { page, limit } = query;
   const where = { participantOrgIds: { has: req.tenant.organizationId } };
+  // P02-BLK-04 — PV (i) : dernier message et non-lus calculés sur les seuls messages visibles.
+  const visibles = filtreMessagesVisibles(await utilisateursBloquesPar(req.user.id));
 
   const [items, total] = await Promise.all([
     prisma.conversation.findMany({
@@ -515,7 +536,7 @@ export const listConversations = async (query, req) => {
       skip: (page - 1) * limit,
       take: limit,
       orderBy: { updatedAt: 'desc' },
-      include: { messages: { orderBy: { createdAt: 'desc' }, take: 1 } },
+      include: { messages: { where: visibles, orderBy: { createdAt: 'desc' }, take: 1 } },
     }),
     prisma.conversation.count({ where }),
   ]);
@@ -527,6 +548,7 @@ export const listConversations = async (query, req) => {
       conversationId: { in: items.map((c) => c.id) },
       senderOrgId: { not: req.tenant.organizationId },
       NOT: { readBy: { has: req.user.id } },
+      ...visibles,
     },
     _count: { _all: true },
   });
@@ -537,6 +559,7 @@ export const listConversations = async (query, req) => {
     ? await prisma.$queryRaw`SELECT id, name, type::text AS type, country_code AS "countryCode", NULL AS "avatarUrl" FROM organizations WHERE id = ANY(${allOrgIds}::text[])`
     : [];
   const orgMap = new Map(orgRows.map((o) => [o.id, o]));
+  const relations = new Set(await toutesRelationsBloquees(req.user.id));
   return {
     items: items.map((conversation) => {
       const unread = unreadByConversation.get(conversation.id) ?? 0;
@@ -545,8 +568,10 @@ export const listConversations = async (query, req) => {
       const primaryPeer = orgMap.get(otherIds[0]) ?? participants[0];
       const isGroup = conversation.subjectType === "GROUP";
       const title = isGroup && conversation.subjectId?.startsWith("GRP:") ? conversation.subjectId.slice(4) : isGroup ? (conversation.subjectId || "Groupe") : (primaryPeer?.name ?? "Discussion");
+      const { messages: _messagesVisibles, ...sansMessages } = conversation;
       return {
-        ...conversation,
+        ...sansMessages,
+        messages: _messagesVisibles.map((m) => masquerAccuses([m], relations)[0]),
         title,
         subtitle: isGroup ? `${participants.length} participants` : `${primaryPeer?.type ?? "ACTIF"} · ${primaryPeer?.countryCode ?? ""}`,
         avatarUrl: isGroup ? null : (primaryPeer?.avatarUrl ?? null),
@@ -554,7 +579,9 @@ export const listConversations = async (query, req) => {
         participants,
         unread,
         unreadCount: unread,
-        lastMessage: conversation.messages[0] ?? null,
+        lastMessage: conversation.messages[0]
+          ? masquerAccuses([conversation.messages[0]], relations)[0]
+          : null,
         otherParticipants: otherIds,
       };
     }),
@@ -577,9 +604,15 @@ export const listMessages = async (conversationId, query, req) => {
 
   const limit = Math.min(Number(query.limit ?? 30), 100);
   const before = query.before ? new Date(query.before) : null;
+  // P02-BLK-04 — PV (i), calculé à chaque requête (INV-15).
+  const visibles = filtreMessagesVisibles(await utilisateursBloquesPar(req.user.id));
 
   const rows = await prisma.message.findMany({
-    where: { conversationId, ...(before && !Number.isNaN(before.getTime()) ? { createdAt: { lt: before } } : {}) },
+    where: {
+      conversationId,
+      ...(before && !Number.isNaN(before.getTime()) ? { createdAt: { lt: before } } : {}),
+      ...visibles,
+    },
     orderBy: { createdAt: 'desc' },
     take: limit + 1,
   });
@@ -588,26 +621,30 @@ export const listMessages = async (conversationId, query, req) => {
   const items = rows.slice(0, limit).reverse();
 
   // Accusé de lecture : une seule écriture pour tous les messages non lus
+  // (P-02 : seulement les messages VISIBLES pour ce lecteur).
   await prisma.message.updateMany({
     where: {
       conversationId,
       senderOrgId: { not: req.tenant.organizationId },
       NOT: { readBy: { has: req.user.id } },
+      ...visibles,
     },
     data: { readBy: { push: req.user.id } },
   });
 
+  // P02-BLK-06 (AC-13) — l'accusé est un signal : PR, dans les deux sens.
+  const relations = new Set(await toutesRelationsBloquees(req.user.id));
   if (items.length > 0) {
-    emitToConversation(conversationId, 'message:read', {
+    emitToConversationExcept(conversationId, 'message:read', {
       conversationId,
       userId: req.user.id,
       organizationId: req.tenant.organizationId,
-    });
+    }, [...relations]);
   }
 
   // Les messages renvoyés reflètent l'accusé de lecture que l'on vient d'écrire
   const withReadReceipt = await signerPiecesJointes(
-    items.map((message) =>
+    masquerAccuses(items, relations).map((message) =>
       message.readBy?.includes(req.user.id) || message.senderOrgId === req.tenant.organizationId
         ? message
         : { ...message, readBy: [...(message.readBy ?? []), req.user.id] },
@@ -659,6 +696,22 @@ export const postMessage = async (conversationId, { body, attachments, localTemp
 
   if (conversation.status !== 'OPEN') throw ApiError.conflict(`Conversation ${conversation.status.toLowerCase()}`);
 
+  /*
+   * P02-BLK-03 (QC-2, DC-A5) — conversation directe IDENTIFIABLE (initiateur et
+   * cible renseignés, DN-4.4) : envoi refusé dans les deux sens tant que la
+   * relation est bloquée ; l'historique est conservé. Une conversation sans
+   * cible individuelle (QC-3) n'est pas concernée. Refus neutre (D-1).
+   */
+  if (
+    conversation.subjectType === 'DIRECT'
+    && conversation.initiatorUserId
+    && conversation.targetUserId
+    && [conversation.initiatorUserId, conversation.targetUserId].includes(req.user.id)
+    && (await relationBloquee(conversation.initiatorUserId, conversation.targetUserId))
+  ) {
+    throw ApiError.forbidden('Envoi impossible dans cette conversation');
+  }
+
   const safeAttachments = assertAttachments(attachments ?? [], req.tenant.organizationId);
 
   let message;
@@ -697,7 +750,15 @@ export const postMessage = async (conversationId, { body, attachments, localTemp
     select: { userId: true },
   });
 
-  await notifyMany(recipients.map((r) => r.userId), {
+  /*
+   * P02-BLK-05 / P02-NOT-01 (V3.11 § 4.5.2) — PV par destinataire AVANT R1 :
+   * la notification porte un extrait du message ; elle n'est pas créée pour un
+   * destinataire qui bloque l'expéditeur. Les autres la reçoivent normalement.
+   */
+  const destinataires = [...new Set(recipients.map((r) => r.userId))];
+  const bloqueurs = await bloqueursDe(req.user.id);
+  const exclus = new Set(bloqueurs);
+  await notifyMany(destinataires.filter((id) => !exclus.has(id)), {
     type: 'message.received',
     title: 'Nouveau message',
     body: body.slice(0, 120),
@@ -709,8 +770,9 @@ export const postMessage = async (conversationId, { body, attachments, localTemp
     push: { genre: 'NOTIFICATION', collapseId: conversationId },
   });
 
-  // Temps réel : le contenu part uniquement vers les membres du fil
-  emitToConversation(conversationId, 'message:new', {
+  // Temps réel : le contenu part uniquement vers les membres du fil,
+  // jamais vers une session d'un lecteur pour qui il est invisible (PV i).
+  emitToConversationExcept(conversationId, 'message:new', {
     conversationId,
     message: {
       id: message.id,
@@ -721,41 +783,16 @@ export const postMessage = async (conversationId, { body, attachments, localTemp
       senderOrgId: message.senderOrgId,
       createdAt: message.createdAt,
     },
-  });
+  }, bloqueurs);
 
   return signe;
 };
 
-/** MSG-03 — signalement d'un message (conservé pour la modération). */
-export const reportMessage = async (messageId, { reason }, req) => {
-  const message = await prisma.message.findUnique({ where: { id: messageId } });
-  if (!message) throw ApiError.notFound('Message introuvable');
-
-  // Le contrôle d'accès passe par la conversation, jamais par le message seul.
-  const conversation = await prisma.conversation.findUnique({ where: { id: message.conversationId } });
-  if (!conversation || !conversation.participantOrgIds.includes(req.tenant.organizationId)) {
-    throw ApiError.notFound('Message introuvable');
-  }
-
-  // Audit M-01 : le signalement EST la trace d'audit ; en transaction, un échec
-  // d'écriture remonte au client au lieu d'être avalé (signalement perdu).
-  await prisma.$transaction((tx) => audit({
-    actorId: req.user.id,
-    action: 'message.report',
-    resource: 'messages',
-    resourceId: messageId,
-    req,
-    newValue: { reason, conversationId: conversation.id },
-    db: tx,
-  }));
-
-  return {
-    reported: true,
-    messageId,
-    conversationId: message.conversationId,
-    retention: 'Message conservé pour analyse de la modération.',
-  };
-};
+/*
+ * MSG-03 — le signalement d'un message est traité par le module de modération
+ * (P02-MOD-02, `reports.service.js#reportMessage`) : il est enregistré dans
+ * `Report` avec un instantané, et non plus seulement dans le journal d'audit.
+ */
 
 export const archiveConversation = async (conversationId, req) => {
   const conversation = await prisma.conversation.findUnique({ where: { id: conversationId } });
@@ -816,10 +853,15 @@ export const deltaSync = async ({ lastPulledAt = 0, roomIds = [] }, req) => {
     return { created: [], updated: [], deleted: [], serverTimestamp: now, hasMore: false };
   }
 
+  // P02-BLK-04 — PV (i) : aucun contenu invisible n'est envoyé à l'appareil (DN-1).
+  const visibles = filtreMessagesVisibles(await utilisateursBloquesPar(req.user.id));
+  const relations = new Set(await toutesRelationsBloquees(req.user.id));
+
   const fetched = await prisma.message.findMany({
     where: {
       conversationId: { in: allowedIds },
       createdAt: { gt: since },
+      ...visibles,
     },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     take: DELTA_SYNC_PAGE + 1,
@@ -846,7 +888,7 @@ export const deltaSync = async ({ lastPulledAt = 0, roomIds = [] }, req) => {
       // Cas extrême : toute la page partage la même milliseconde.
       if (rows.length === 0) {
         rows = await prisma.message.findMany({
-          where: { conversationId: { in: allowedIds }, createdAt: new Date(borne) },
+          where: { conversationId: { in: allowedIds }, createdAt: new Date(borne), ...visibles },
           orderBy: { id: 'asc' },
         });
       }
@@ -876,7 +918,7 @@ export const deltaSync = async ({ lastPulledAt = 0, roomIds = [] }, req) => {
     // URL signées de courte durée, pour l'affichage uniquement : ne pas les
     // stocker comme identité du média (`remote_media_url` reste la clé stable).
     attachment_urls: urlsParMessage.get(m.id) ?? [],
-    read_by: m.readBy ?? [],
+    read_by: (m.readBy ?? []).filter((id) => !relations.has(id)),
     created_at: new Date(m.createdAt).getTime(),
     updated_at: new Date(m.createdAt).getTime(),
     deleted_at: null,

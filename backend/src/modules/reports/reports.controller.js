@@ -11,5 +11,16 @@ export const listForModeration = async (req, res) => {
   return paginated(res, items, { page, limit, total });
 };
 
+export const getForModeration = async (req, res) =>
+  success(res, await service.getForModeration(req.params.id, req));
+
+export const getContext = async (req, res) =>
+  success(res, await service.getContext(req.params.id, req));
+
+export const listMine = async (req, res) => {
+  const { items, total, page, limit } = await service.listMine(req.query, req);
+  return paginated(res, items, { page, limit, total });
+};
+
 export const review = async (req, res) =>
   success(res, await service.review(req.params.id, req.body, req), { message: 'Signalement traité' });

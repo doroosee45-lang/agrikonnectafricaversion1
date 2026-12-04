@@ -39,7 +39,7 @@ export function EcranConversation({ conversationId, titreDeRepli }: { conversati
   const envoi = useEnvoi(conversationId);
   const appel = useAppelRapide(conversationId);
   const [image, setImage] = useState<string | null>(null);
-  const [aSignaler, setASignaler] = useState<{ id: string; apercu: string } | null>(null);
+  const [aSignaler, setASignaler] = useState<{ id: string; apercu: string; senderId: string } | null>(null);
 
   /*
    * AG-02 — état de la discussion (même requête et même cache que la liste) :
@@ -48,6 +48,7 @@ export function EcranConversation({ conversationId, titreDeRepli }: { conversati
   const qc = useQueryClient();
   const isAuthenticated = useAuthStore((s) => s.status === 'authenticated');
   const permissions = useAuthStore((s) => s.permissions);
+  const moi = useAuthStore((s) => s.user?.id ?? null);
   const canWrite = permissions.includes('messages.write') || permissions.includes('*');
   const conversations = useQuery({
     queryKey: queryKeys.messaging.conversations,
@@ -78,7 +79,7 @@ export function EcranConversation({ conversationId, titreDeRepli }: { conversati
         { text: fr ? 'Archiver' : 'Archive', style: 'destructive', onPress: () => archivage.mutate() },
       ],
     );
-  const signaler = useCallback((id: string, apercu: string) => setASignaler({ id, apercu }), []);
+  const signaler = useCallback((id: string, apercu: string, senderId: string) => setASignaler({ id, apercu, senderId }), []);
 
   const rendu = useCallback(
     ({ item }: { item: ElementFil }) => {
@@ -176,7 +177,13 @@ export function EcranConversation({ conversationId, titreDeRepli }: { conversati
         )}
       </KeyboardAvoidingView>
 
-      <FeuilleSignalement messageId={aSignaler?.id ?? null} apercu={aSignaler?.apercu ?? ''} onFermer={() => setASignaler(null)} />
+      <FeuilleSignalement
+        messageId={aSignaler?.id ?? null}
+        senderId={aSignaler?.senderId ?? null}
+        moi={moi}
+        apercu={aSignaler?.apercu ?? ''}
+        onFermer={() => setASignaler(null)}
+      />
 
       <Modal visible={Boolean(image)} transparent animationType="fade" onRequestClose={() => setImage(null)}>
         <Pressable style={styles.visionneuse} onPress={() => setImage(null)} accessibilityRole="button" accessibilityLabel={fr ? 'Fermer la photo' : 'Close photo'}>

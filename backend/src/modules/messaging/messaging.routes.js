@@ -6,8 +6,13 @@ import { authenticate } from '../../middleware/auth.js';
 import { resolveTenant } from '../../middleware/tenant.js';
 import { authorize } from '../../middleware/authorize.js';
 import { validate } from '../../middleware/validate.js';
+import { writeLimiter } from '../../middleware/rateLimit.js';
+import { ApiError } from '../../shared/errors/ApiError.js';
 import { paginationSchema } from '../../shared/pagination.js';
 import * as service from './messaging.service.js';
+import * as blocks from './blocks.service.js';
+import { reportMessage } from '../reports/reports.service.js';
+import { messageReportSchema } from '../reports/reports.schema.js';
 
 const startSchema = z.object({
   subjectType: z.enum(['LISTING', 'ORDER', 'TRANSPORT', 'DISPUTE', 'PROJECT', 'DIRECT', 'GROUP', 'ORGANIZATION', 'COOPERATIVE', 'FARM']),
@@ -40,7 +45,56 @@ const threadSchema = z.object({
 const idParam = z.object({ id: z.string().min(10).max(60) });
 
 const router = Router();
+
+/*
+ * P-02 / P02-ARB-01 (X-4, DN-4.2) — liste PERSONNELLE des blocages.
+ * EXCEPTION UNIQUE du module : déclarée AVANT `router.use(authenticate,
+ * resolveTenant)`, donc sans `resolveTenant` : `authorize` lit
+ * `req.user.roles` (adhésions ACTIVES d'organisations non supprimées, calculées
+ * par `authenticate`). `X-Organization-Id` est sans effet. Validation stricte :
+ * seuls `page` et `limit` sont admis ; tout autre paramètre (notamment une
+ * identité) est refusé en 400. Preuve structurelle : P02-TSEC-06.
+ */
+const blocksListSchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+}).strict();
+
+const validerListeBlocages = (req, _res, next) => {
+  const resultat = blocksListSchema.safeParse(req.query ?? {});
+  if (!resultat.success) {
+    return next(new ApiError(400, 'Paramètre non admis', { code: 'VALIDATION_ERROR' }));
+  }
+  req.query = resultat.data;
+  return next();
+};
+
+router.get('/blocks', authenticate, authorize('messages.read'), validerListeBlocages, asyncHandler(async (req, res) => {
+  const { items, total, page, limit } = await blocks.listerBlocages(req.query, req);
+  return success(res, { items }, {
+    meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+  });
+}));
+
 router.use(authenticate, resolveTenant);
+
+/*
+ * P-02 / DN-4.1 (DC-A6, X-12) — blocage et déblocage : organisation active
+ * (H-03, `resolveTenant`), `messages.write`, `writeLimiter`, compte vérifié
+ * (H-07, `gardeCommunication` dans routes/index.js).
+ */
+const blockBodySchema = z.object({ userId: z.string().uuid() }).strict();
+const blockParam = z.object({ userId: z.string().min(1).max(60) });
+
+router.post('/blocks', writeLimiter, authorize('messages.write'), validate(blockBodySchema), asyncHandler(async (req, res) => {
+  const resultat = await blocks.bloquer(req.body.userId, req);
+  return resultat.replayed
+    ? success(res, resultat, { message: 'Utilisateur déjà bloqué' })
+    : created(res, resultat, { message: 'Utilisateur bloqué' });
+}));
+
+router.delete('/blocks/:userId', writeLimiter, authorize('messages.write'), validate(blockParam, 'params'), asyncHandler(async (req, res) =>
+  success(res, await blocks.debloquer(req.params.userId, req), { message: 'Utilisateur débloqué' })));
 
 // MSG-01 — une conversation est toujours rattachée à un objet métier
 router.post('/conversations', authorize('messages.write'), validate(startSchema), asyncHandler(async (req, res) => {
@@ -122,9 +176,13 @@ router.post('/conversations/:id/block', authorize('messages.moderate'), validate
   validate(z.object({ reason: z.string().trim().min(5, 'Motif requis').max(500) })), asyncHandler(async (req, res) =>
     success(res, await service.blockConversation(req.params.id, req.body, req), { message: 'Conversation bloquée' })));
 
-// MSG-03 — signalement
+// MSG-03 / P02-MOD-02 — signalement enregistré dans `Report` (DC-B8) ; doublon : 200 `replayed`.
 router.post('/messages/:id/report', authorize('messages.write'), validate(idParam, 'params'),
-  validate(z.object({ reason: z.string().trim().min(5, 'Motif requis').max(500) })), asyncHandler(async (req, res) =>
-    created(res, await service.reportMessage(req.params.id, req.body, req), { message: 'Signalement transmis à la modération' })));
+  validate(messageReportSchema), asyncHandler(async (req, res) => {
+    const resultat = await reportMessage(req.params.id, req.body, req);
+    return resultat.replayed
+      ? success(res, resultat, { message: 'Signalement déjà transmis à la modération' })
+      : created(res, resultat, { message: 'Signalement transmis à la modération' });
+  }));
 
 export default router;

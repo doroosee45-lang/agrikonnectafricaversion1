@@ -9,6 +9,7 @@ import { PERMISSIONS, GOVERNANCE_ROLES } from '../../shared/permissions.js';
 import { auditSeverity, severityWhere } from './admin.security.schema.js';
 import { assertMfa } from '../auth/mfa.service.js';
 import { MOTIFS_REVOCATION, reajusterDroitsUtilisateur, revoquerSessionsUtilisateur } from '../../realtime/bus.js';
+import { supprimerRelationsDuCompte } from '../../shared/userBlocks.js';
 
 /**
  * Administration V1 (CDC §5.12).
@@ -914,6 +915,8 @@ export const deleteUser = async (id, { reason }, req) => {
       data: { status: 'DELETED', deletedAt: new Date() },
       select: { id: true, email: true, status: true, deletedAt: true },
     });
+    // P02-BLK-08 (QC-14) — relations de blocage supprimées ; audit conservé.
+    await supprimerRelationsDuCompte(tx, id);
 
     await audit({
       db: tx,

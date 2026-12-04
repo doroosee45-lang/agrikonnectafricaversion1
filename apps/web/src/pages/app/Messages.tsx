@@ -4,14 +4,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { AuthGate, Button, Card, Chip, EmptyState, ErrorState, Input, LoadingState, Section, Text } from '@/components/ui';
 import { api } from '@/services/http';
-import { messagingApi } from '@/services/endpoints';
+import { blocksApi, messagingApi } from '@/services/endpoints';
 import { queryKeys } from '@/services/query';
 import { useAuthStore } from '@/store/auth';
 import { formatRelative } from '@/lib/format';
 import { useI18n } from '@/i18n';
 import { COLORS } from '@/theme';
 import { CallButton } from '@/features/calls/CallButton';
-import { composerMotif, discussionOuverte, libelleDiscussionFermee, MOTIFS_SIGNALEMENT, MOTIF_MAX, peutSignaler, type CodeMotif } from '@/features/messaging/moderation';
+import { construireSignalement, discussionOuverte, libelleDiscussionFermee, MOTIFS_SIGNALEMENT, nomBloque, peutBloquer, peutSignaler, PRECISION_MAX, type CodeMotif } from '@/features/messaging/moderation';
 
 type TabKey = 'DIRECT' | 'GROUP' | 'CALLS';
 
@@ -63,6 +63,9 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
   const [precision, setPrecision] = useState('');
   const [avis, setAvis] = useState<string | null>(null);
   const [confirmerArchivage, setConfirmerArchivage] = useState(false);
+  // P-02 — blocage individuel (DN-4.1) : confirmation puis liste personnelle (DN-9).
+  const [aBloquer, setABloquer] = useState<string | null>(null);
+  const [voirBloques, setVoirBloques] = useState(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -150,12 +153,45 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
     setPrecision('');
   };
 
+  // P-02 (R-3, DN-5) : un doublon (`replayed`) est un succès — même confirmation.
   const signaler = useMutation({
-    mutationFn: ({ messageId, reason }: { messageId: string; reason: string }) => messagingApi.reportMessage(messageId, { reason }),
+    mutationFn: ({ messageId, corps }: { messageId: string; corps: { reason: string; details?: string } }) => messagingApi.reportMessage(messageId, corps),
     onSuccess: () => {
       setError(null);
       fermerSignalement();
       setAvis(t('ui.messagerieSignalementEnvoye'));
+    },
+    onError: (err) => setError(err),
+  });
+
+  const blocagesQuery = useQuery({
+    queryKey: ['messaging', 'blocks'],
+    queryFn: () => blocksApi.list({ limit: 100 }).then((r) => r.data),
+    enabled: isAuthenticated && voirBloques,
+  });
+
+  // Après blocage ou déblocage, les fils sont relus : le serveur applique la visibilité (PV).
+  const rafraichirApresBlocage = () => {
+    void qc.invalidateQueries({ queryKey: ['messaging'] });
+  };
+
+  const bloquer = useMutation({
+    mutationFn: (cible: string) => blocksApi.block(cible),
+    onSuccess: () => {
+      setError(null);
+      setABloquer(null);
+      setAvis(t('ui.messagerieBlocageEffectue'));
+      rafraichirApresBlocage();
+    },
+    onError: (err) => setError(err),
+  });
+
+  const debloquer = useMutation({
+    mutationFn: (cible: string) => blocksApi.unblock(cible),
+    onSuccess: () => {
+      setError(null);
+      setAvis(t('ui.messagerieDeblocageEffectue'));
+      rafraichirApresBlocage();
     },
     onError: (err) => setError(err),
   });
@@ -174,6 +210,7 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
   useEffect(() => {
     fermerSignalement();
     setConfirmerArchivage(false);
+    setABloquer(null);
     setAvis(null);
   }, [activeId]);
 
@@ -251,7 +288,7 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
   const activeConv = allConvs.find((c) => c.id === activeId);
   const ouverte = discussionOuverte(activeConv?.status);
   const bandeauFermee = libelleDiscussionFermee(activeConv?.status, locale !== 'en');
-  const motifSignalement = composerMotif(codeMotif, precision);
+  const corpsSignalement = construireSignalement(codeMotif, precision);
   const contacts = (contactsQuery.data ?? []).filter((c) => `${c.name} ${c.type} ${c.countryCode}`.toLowerCase().includes(search.toLowerCase()));
   const calls = callsQuery.data ?? [];
   const messages = (threadQuery.data as { items?: Array<{ id: string; senderId: string; body: string; attachments: string[]; createdAt: string }> } | undefined)?.items ?? [];
@@ -413,6 +450,8 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                     {canWrite && ouverte && activeConv ? (
                       <Button type="button" variant="outline" label={t("ui.messagerieArchiver")} onClick={() => setConfirmerArchivage(true)} />
                     ) : null}
+                    <Button type="button" variant="outline" label={t("ui.messagerieBloques")} onClick={() => setVoirBloques((v) => !v)} />
+                    <Button type="button" variant="outline" label={t("ui.mesSignalements")} onClick={() => navigate("/app/my-reports")} />
                     <CallButton conversationId={activeId} />
                   </div>
                 </div>
@@ -424,6 +463,33 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                       <Button type="button" label={t("ui.messagerieConfirmerArchivage")} loading={archiver.isPending} onClick={() => archiver.mutate()} />
                       <Button type="button" variant="outline" label={t("ui.messagerieAnnuler")} onClick={() => setConfirmerArchivage(false)} />
                     </div>
+                  </div>
+                ) : null}
+
+                {aBloquer ? (
+                  <div role="alertdialog" aria-label={t("ui.messagerieBloquer")} style={{ marginTop: 8, padding: "10px 12px", borderRadius: 8, background: "#fef2f2", border: "1px solid #fecaca", display: "flex", flexDirection: "column", gap: 8 }}>
+                    <Text preset="bodySm" color={COLORS.textPrimary}>{t("ui.messagerieBloquerConfirmation")}</Text>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <Button type="button" label={t("ui.messagerieConfirmerBlocage")} loading={bloquer.isPending} onClick={() => bloquer.mutate(aBloquer)} />
+                      <Button type="button" variant="outline" label={t("ui.messagerieAnnuler")} onClick={() => setABloquer(null)} />
+                    </div>
+                  </div>
+                ) : null}
+
+                {voirBloques ? (
+                  <div aria-label={t("ui.messagerieBloques")} style={{ marginTop: 8, padding: "10px 12px", borderRadius: 8, background: "#f8fafc", border: "1px solid #e2e8f0", display: "flex", flexDirection: "column", gap: 6 }}>
+                    <Text preset="bodySm" color={COLORS.textPrimary} style={{ fontWeight: 600 }}>{t("ui.messagerieBloques")}</Text>
+                    {blocagesQuery.isLoading ? <LoadingState count={1} height={30} /> : null}
+                    {blocagesQuery.error ? <ErrorState error={blocagesQuery.error} /> : null}
+                    {blocagesQuery.data && (blocagesQuery.data.items ?? []).length === 0 ? (
+                      <Text preset="caption" color={COLORS.slateGray}>{t("ui.messagerieAucunBloque")}</Text>
+                    ) : null}
+                    {(blocagesQuery.data?.items ?? []).map((b) => (
+                      <div key={b.userId} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                        <Text preset="caption" color={COLORS.textPrimary}>{nomBloque(b, t("ui.messagerieUtilisateurBloque"))}</Text>
+                        <Button type="button" variant="outline" label={t("ui.messagerieDebloquer")} loading={debloquer.isPending && debloquer.variables === b.userId} onClick={() => debloquer.mutate(b.userId)} />
+                      </div>
+                    ))}
                   </div>
                 ) : null}
 
@@ -472,6 +538,9 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                             {canWrite && peutSignaler({ senderId: m.senderId, serverId: m.id }, userId) ? (
                               <button type="button" onClick={() => { setAvis(null); setASignaler({ id: m.id, body: m.body }); }} style={{ border: "none", background: "transparent", color: "#b91c1c", fontSize: 11, cursor: "pointer" }}>{t("ui.messagerieSignaler")}</button>
                             ) : null}
+                            {canWrite && peutBloquer(m.senderId, userId) ? (
+                              <button type="button" onClick={() => { setAvis(null); setABloquer(m.senderId); }} style={{ border: "none", background: "transparent", color: "#b91c1c", fontSize: 11, cursor: "pointer" }}>{t("ui.messagerieBloquer")}</button>
+                            ) : null}
                           </div>
                         </div>
                       </div>
@@ -489,7 +558,7 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                 {aSignaler ? (
                   <form
                     aria-label={t("ui.messagerieSignalerTitre")}
-                    onSubmit={(e) => { e.preventDefault(); if (motifSignalement) signaler.mutate({ messageId: aSignaler.id, reason: motifSignalement }); }}
+                    onSubmit={(e) => { e.preventDefault(); if (corpsSignalement) signaler.mutate({ messageId: aSignaler.id, corps: corpsSignalement }); }}
                     style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 12px", borderRadius: 8, background: "#fef2f2", border: "1px solid #fecaca", marginBottom: 8 }}
                   >
                     <Text preset="bodySm" color={COLORS.textPrimary} style={{ fontWeight: 600 }}>{t("ui.messagerieSignalerTitre")}</Text>
@@ -502,9 +571,9 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                         ))}
                       </select>
                     </label>
-                    <Input label={t("ui.messageriePrecision")} value={precision} onChange={(e) => setPrecision(e.target.value)} maxLength={MOTIF_MAX - 60} />
+                    <Input label={t("ui.messageriePrecision")} value={precision} onChange={(e) => setPrecision(e.target.value)} maxLength={PRECISION_MAX} />
                     <div style={{ display: "flex", gap: 8 }}>
-                      <Button type="submit" label={t("ui.messagerieEnvoyerSignalement")} loading={signaler.isPending} disabled={!motifSignalement} />
+                      <Button type="submit" label={t("ui.messagerieEnvoyerSignalement")} loading={signaler.isPending} disabled={!corpsSignalement} />
                       <Button type="button" variant="outline" label={t("ui.messagerieAnnuler")} onClick={fermerSignalement} />
                     </div>
                   </form>

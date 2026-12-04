@@ -25,6 +25,7 @@ const AdminCrops = lazy(() => import('@/pages/admin/Crops'));
 const AdminCooperatives = lazy(() => import('@/pages/admin/Cooperatives'));
 const AdminVerifications = lazy(() => import('@/pages/admin/Verifications'));
 const AdminReports = lazy(() => import('@/pages/admin/Reports'));
+const AdminReportQueue = lazy(() => import('@/pages/admin/ReportQueue'));
 const AdminAuditLog = lazy(() => import('@/pages/admin/AuditLog'));
 const AdminSettings = lazy(() => import('@/pages/admin/Settings'));
 const AdminMonitoring = lazy(() => import('@/pages/admin/Monitoring'));
@@ -43,6 +44,7 @@ const AppPlots = lazy(() => import('@/pages/app/Plots'));
 const AppPlotDetail = lazy(() => import('@/pages/app/PlotDetail'));
 const AppProductions = lazy(() => import('@/pages/app/Productions'));
 const AppSoil = lazy(() => import('@/pages/app/Soil'));
+const AppMyReports = lazy(() => import('@/pages/app/MyReports'));
 const AppMessages = lazy(() => import("@/pages/app/Messages"));
 const AppConversation = lazy(() => import("@/pages/app/Conversation"));
 const AppNotifications = lazy(() => import("@/pages/app/Notifications"));
@@ -190,6 +192,7 @@ function App() {
             <Route path="/admin/cooperatives" element={<AdminCooperatives />} />
             <Route path="/admin/verifications" element={<AdminVerifications />} />
             <Route path="/admin/reports" element={<AdminReports />} />
+            <Route path="/admin/report-queue" element={<AdminReportQueue />} />
             <Route path="/admin/audit" element={<AdminAuditLog />} />
             <Route path="/admin/settings" element={<AdminSettings />} />
             <Route path="/admin/monitoring" element={<AdminMonitoring />} />
@@ -211,6 +214,7 @@ function App() {
             <Route path="/app/soil" element={<AppSoil />} />
             <Route path="/app/messages" element={<AppMessages />} />
             <Route path="/app/calls" element={<AppMessages initialTab="CALLS" />} />
+            <Route path="/app/my-reports" element={<AppMyReports />} />
               <Route path="/app/messages/:id" element={<AppConversation />} />
               <Route path="/app/notifications" element={<AppNotifications />} />
             {/* Consentement SMS : alertes SMS reportées en V3 — anciennes URL redirigées. */}

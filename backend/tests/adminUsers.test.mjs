@@ -90,6 +90,8 @@ const FAKE_BASE = {
   auditLog: [],
   mfaSecret: [],
   verification: [],
+  // P02-BLK-08 : relations de blocage supprimées avec le compte.
+  userBlock: [],
 };
 
 /** Monte un double + base de test, exécute la fonction, restaure toujours. */
