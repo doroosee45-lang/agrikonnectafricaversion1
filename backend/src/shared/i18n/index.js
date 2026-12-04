@@ -90,17 +90,36 @@ for (const [fr, en, params = []] of MESSAGES_EN) {
   const names = [];
   let source = '';
   let rest = fr;
+  let prefixe = null;
   const re = new RegExp(`\\{(${params.map(escapeRegex).join('|')})\\}`);
   for (let m = rest.match(re); m; m = rest.match(re)) {
+    if (prefixe === null) prefixe = rest.slice(0, m.index);
     source += escapeRegex(rest.slice(0, m.index)) + '([\\s\\S]*?)';
     names.push(m[1]);
     rest = rest.slice(m.index + m[0].length);
   }
   source += escapeRegex(rest);
-  catalog.patterns.push({ regex: new RegExp(`^${source}$`), names, en, literal: fr });
+  /*
+   * Audit F-09 (Lot C, Phase 2 V1) — `prefixe` et `suffixe` sont les parties
+   * LITTÉRALES de la regex ancrée `^prefixe(…)…suffixe$` : un message qui ne
+   * commence pas par l'un ou ne finit pas par l'autre ne peut pas correspondre.
+   * Le préfiltre est donc exactement équivalent, et évite le moteur de regex
+   * (et ses retours arrière) pour presque tous les gabarits.
+   */
+  catalog.patterns.push({
+    regex: new RegExp(`^${source}$`), names, en, literal: fr, prefixe: prefixe ?? '', suffixe: rest,
+  });
   // Le gabarit lui-même (cas d'un message non interpolé) reste traduisible.
   catalog.exact.set(fr, en);
 }
+
+/**
+ * Audit F-09 — au-delà de cette longueur, aucun gabarit n'est essayé : le
+ * message est rendu tel quel (le plus long gabarit du catalogue fait moins de
+ * 200 caractères ; les corps de notification sont bornés à 120). Borne le coût
+ * des groupes paresseux `([\s\S]*?)` sur une entrée arbitrairement longue.
+ */
+export const LONGUEUR_MAX_GABARIT = 1000;
 
 /**
  * Traduit un message français. `locale` vaut par défaut la langue de la
@@ -115,7 +134,10 @@ export const translateMessage = (message, locale = currentLocale()) => {
   if (!catalog) return message;
   const exact = catalog.exact.get(message);
   if (exact !== undefined) return exact;
-  for (const { regex, names, en } of catalog.patterns) {
+  if (message.length > LONGUEUR_MAX_GABARIT) return message;
+  for (const { regex, names, en, prefixe, suffixe } of catalog.patterns) {
+    // F-09 : préfiltre littéral exact (voir la construction du catalogue).
+    if (!message.startsWith(prefixe) || !message.endsWith(suffixe)) continue;
     const m = message.match(regex);
     if (!m) continue;
     const values = Object.fromEntries(names.map((name, i) => [name, m[i + 1]]));

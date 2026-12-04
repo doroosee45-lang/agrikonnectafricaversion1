@@ -75,6 +75,8 @@ export const TESTS_UNITAIRES_V1 = [
   'tests/messagingConfig.test.mjs',
   'tests/calls.test.mjs',
   'tests/push.test.mjs',
+  // Audit F-09 (Lot C) : gabarits i18n — équivalence stricte et coût borné.
+  'tests/i18nGabaritsF09.test.mjs',
   // Audit F-10 (Lot C) : pas de détournement d'un jeton push actif.
   'tests/pushTokenF10.test.mjs',
   'tests/quietHours.test.mjs',
