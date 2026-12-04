@@ -9,6 +9,7 @@ import { AuthGate, Button, Card, EmptyState, ErrorState, Input, LoadingState, Pr
 import { AvatarContact, BarreRecherche, Onglets, PastilleNonLus, apercuMessage, drapeau, heureListe, libelleTypeOrg } from '@/features/messaging/ui/ListeUi';
 import { useI18n } from '@/i18n';
 import { messagingApi } from '@/services/api/endpoints';
+import { discussionOuverte } from '@/features/messaging/moderation';
 import { queryKeys } from '@/services/query';
 import { useAuthStore } from '@/store/auth';
 import { COLORS } from '@/theme/colors';
@@ -243,6 +244,11 @@ export function MessagesScreen({ initialTab = 'DIRECT' }: { initialTab?: TabKey 
                         </Text>
                       </View>
                       {meta ? <Text preset="caption" color={COLORS.slateGray} numberOfLines={1}>{meta}</Text> : null}
+                      {!discussionOuverte(item.status) ? (
+                        <Text preset="caption" color={COLORS.warning}>
+                          {item.status === 'BLOCKED' ? (fr ? 'Bloquée' : 'Blocked') : fr ? 'Archivée' : 'Archived'}
+                        </Text>
+                      ) : null}
                       <View style={styles.rowHead}>
                         <View style={[styles.inline, styles.flex]}>
                           {preview.icone ? <Ionicons name={preview.icone} size={14} color={COLORS.slateGray} /> : null}

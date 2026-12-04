@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -7,10 +9,16 @@ import { AppImage, Text } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { COLORS } from '@/theme/colors';
 import { SPACING } from '@/theme/space';
+import { messagingApi } from '@/services/api/endpoints';
+import { queryKeys } from '@/services/query';
+import { useAuthStore } from '@/store/auth';
+
+import { discussionOuverte, libelleDiscussionFermee } from '../moderation';
 
 import { BarreSaisie } from './components/BarreSaisie';
 import { Bulle, CarteAppel, IndicateurFrappe, SeparateurJour } from './components/ElementsFil';
 import { EnTeteConversation } from './components/EnTeteConversation';
+import { FeuilleSignalement } from './components/FeuilleSignalement';
 import type { ElementFil } from './timeline';
 import { useAppelRapide } from './useAppelRapide';
 import { useConversation } from './useConversation';
@@ -31,6 +39,46 @@ export function EcranConversation({ conversationId, titreDeRepli }: { conversati
   const envoi = useEnvoi(conversationId);
   const appel = useAppelRapide(conversationId);
   const [image, setImage] = useState<string | null>(null);
+  const [aSignaler, setASignaler] = useState<{ id: string; apercu: string } | null>(null);
+
+  /*
+   * AG-02 — état de la discussion (même requête et même cache que la liste) :
+   * fermée (ARCHIVED / BLOCKED) → plus de saisie, bannière explicative.
+   */
+  const qc = useQueryClient();
+  const isAuthenticated = useAuthStore((s) => s.status === 'authenticated');
+  const permissions = useAuthStore((s) => s.permissions);
+  const canWrite = permissions.includes('messages.write') || permissions.includes('*');
+  const conversations = useQuery({
+    queryKey: queryKeys.messaging.conversations,
+    queryFn: () => messagingApi.conversations({ limit: 80 }).then((r) => r.data),
+    enabled: isAuthenticated,
+  });
+  const statut = ((conversations.data as { items?: Array<{ id: string; status: string }> } | undefined)?.items ?? []).find((c) => c.id === conversationId)?.status;
+  const ouverte = discussionOuverte(statut);
+  const bandeauFermee = libelleDiscussionFermee(statut, fr);
+
+  const archivage = useMutation({
+    mutationFn: () => messagingApi.archive(conversationId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.messaging.conversations });
+      if (router.canGoBack()) router.back();
+      else router.replace('/messages' as never);
+    },
+    onError: () => Alert.alert(fr ? 'Archivage impossible' : 'Cannot archive', fr ? 'Vérifie ta connexion puis réessaie.' : 'Check your connection and try again.'),
+  });
+  const demanderArchivage = () =>
+    Alert.alert(
+      fr ? 'Archiver cette discussion ?' : 'Archive this conversation?',
+      fr
+        ? 'Elle sera fermée pour tous les participants : plus aucun message ne pourra y être envoyé, et elle ne pourra pas être rouverte.'
+        : 'It will be closed for all participants: no more messages can be sent and it cannot be reopened.',
+      [
+        { text: fr ? 'Annuler' : 'Cancel', style: 'cancel' },
+        { text: fr ? 'Archiver' : 'Archive', style: 'destructive', onPress: () => archivage.mutate() },
+      ],
+    );
+  const signaler = useCallback((id: string, apercu: string) => setASignaler({ id, apercu }), []);
 
   const rendu = useCallback(
     ({ item }: { item: ElementFil }) => {
@@ -55,11 +103,12 @@ export function EcranConversation({ conversationId, titreDeRepli }: { conversati
               suiteDuPrecedent={item.suiteDuPrecedent}
               onRenvoyer={(id) => void envoi.renvoyer(id)}
               onImage={setImage}
+              onSignaler={canWrite ? signaler : undefined}
             />
           );
       }
     },
-    [appel, envoi],
+    [appel, envoi, canWrite, signaler],
   );
 
   return (
@@ -72,6 +121,7 @@ export function EcranConversation({ conversationId, titreDeRepli }: { conversati
         ecrit={conv.ecrit}
         onAppelVocal={() => void appel.lancer()}
         appelOccupe={appel.occupe}
+        onArchiver={canWrite && ouverte && statut && !archivage.isPending ? demanderArchivage : undefined}
       />
       {/*
         Android edge-to-edge (Expo 58) : la fenêtre n'est plus redimensionnée à
@@ -115,8 +165,17 @@ export function EcranConversation({ conversationId, titreDeRepli }: { conversati
             </Text>
           </View>
         ) : null}
-        <BarreSaisie envoi={envoi} />
+        {bandeauFermee ? (
+          <View style={styles.fermee} accessibilityRole="text">
+            <Ionicons name="lock-closed-outline" size={16} color={COLORS.slateGray} />
+            <Text preset="bodySm" color={COLORS.slateGray} style={styles.flex}>{bandeauFermee}</Text>
+          </View>
+        ) : (
+          <BarreSaisie envoi={envoi} />
+        )}
       </KeyboardAvoidingView>
+
+      <FeuilleSignalement messageId={aSignaler?.id ?? null} apercu={aSignaler?.apercu ?? ''} onFermer={() => setASignaler(null)} />
 
       <Modal visible={Boolean(image)} transparent animationType="fade" onRequestClose={() => setImage(null)}>
         <Pressable style={styles.visionneuse} onPress={() => setImage(null)} accessibilityRole="button" accessibilityLabel={fr ? 'Fermer la photo' : 'Close photo'}>
@@ -137,4 +196,5 @@ const styles = StyleSheet.create({
   videTexte: { textAlign: 'center' },
   visionneuse: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center' },
   pleinEcran: { width: '100%', height: '80%' },
+  fermee: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, padding: SPACING.md, backgroundColor: '#F1F5F9', borderTopWidth: 1, borderTopColor: '#E2E8F0' },
 });

@@ -50,9 +50,11 @@ interface BulleProps {
   suiteDuPrecedent: boolean;
   onRenvoyer: (localTempId: string) => void;
   onImage: (uri: string) => void;
+  /** AG-02 — appui long sur un message REÇU et connu du serveur : signalement. */
+  onSignaler?: (serverId: string, apercu: string) => void;
 }
 
-function BulleBrute({ message, mien, etat, heure, suiteDuPrecedent, onRenvoyer, onImage }: BulleProps) {
+function BulleBrute({ message, mien, etat, heure, suiteDuPrecedent, onRenvoyer, onImage, onSignaler }: BulleProps) {
   const { locale } = useI18n();
   const fr = locale !== 'en';
   const type = typeAffichage(message);
@@ -123,9 +125,19 @@ function BulleBrute({ message, mien, etat, heure, suiteDuPrecedent, onRenvoyer, 
       contenu = <Text preset="body" color={couleurTexte} selectable>{message.content}</Text>;
   }
 
+  const serverId = message.server_id;
+  const signalable = !mien && Boolean(serverId) && Boolean(onSignaler);
+  const signaler = () => serverId && onSignaler?.(serverId, message.content);
+
   return (
     <View style={[styles.rangee, mien ? styles.droite : styles.gauche, suiteDuPrecedent ? styles.serre : null]}>
-      <View
+      <Pressable
+        onLongPress={signalable ? signaler : undefined}
+        delayLongPress={400}
+        disabled={!signalable}
+        accessibilityActions={signalable ? [{ name: 'signaler', label: fr ? 'Signaler ce message' : 'Report this message' }] : undefined}
+        onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'signaler') signaler(); }}
+        accessibilityHint={signalable ? (fr ? 'Appui long pour signaler ce message' : 'Long press to report this message') : undefined}
         style={[
           styles.bulle,
           mien ? styles.bulleMienne : styles.bulleRecue,
@@ -137,7 +149,7 @@ function BulleBrute({ message, mien, etat, heure, suiteDuPrecedent, onRenvoyer, 
           <Text preset="caption" color={mien ? 'rgba(255,255,255,0.8)' : COLORS.slateGray} style={styles.heure}>{heure}</Text>
           {mien ? <Coches etat={etat} mien={mien} /> : null}
         </View>
-      </View>
+      </Pressable>
       {mien && etat === 'FAILED' ? (
         <Pressable onPress={() => onRenvoyer(message.local_temp_id)} accessibilityRole="button" style={styles.renvoyer}>
           <Ionicons name="refresh" size={14} color={COLORS.error} />
@@ -151,7 +163,7 @@ function BulleBrute({ message, mien, etat, heure, suiteDuPrecedent, onRenvoyer, 
 export const Bulle = memo(
   BulleBrute,
   (a, b) =>
-    a.message === b.message && a.etat === b.etat && a.suiteDuPrecedent === b.suiteDuPrecedent && a.heure === b.heure,
+    a.message === b.message && a.etat === b.etat && a.suiteDuPrecedent === b.suiteDuPrecedent && a.heure === b.heure && a.onSignaler === b.onSignaler,
 );
 
 /* ─────────────── carte d'appel ─────────────── */

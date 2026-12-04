@@ -11,6 +11,7 @@ import { formatRelative } from '@/lib/format';
 import { useI18n } from '@/i18n';
 import { COLORS } from '@/theme';
 import { CallButton } from '@/features/calls/CallButton';
+import { composerMotif, discussionOuverte, libelleDiscussionFermee, MOTIFS_SIGNALEMENT, MOTIF_MAX, peutSignaler, type CodeMotif } from '@/features/messaging/moderation';
 
 type TabKey = 'DIRECT' | 'GROUP' | 'CALLS';
 
@@ -56,6 +57,12 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
   const [error, setError] = useState<unknown>(null);
   const [recording, setRecording] = useState(false);
   const [uploading, setUploading] = useState(false);
+  // AG-02 — signalement d'un message et archivage de la discussion (routes serveur existantes).
+  const [aSignaler, setASignaler] = useState<{ id: string; body: string } | null>(null);
+  const [codeMotif, setCodeMotif] = useState<CodeMotif>('SPAM');
+  const [precision, setPrecision] = useState('');
+  const [avis, setAvis] = useState<string | null>(null);
+  const [confirmerArchivage, setConfirmerArchivage] = useState(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -137,6 +144,39 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
     onError: (err) => setError(err),
   });
 
+  const fermerSignalement = () => {
+    setASignaler(null);
+    setCodeMotif('SPAM');
+    setPrecision('');
+  };
+
+  const signaler = useMutation({
+    mutationFn: ({ messageId, reason }: { messageId: string; reason: string }) => messagingApi.reportMessage(messageId, { reason }),
+    onSuccess: () => {
+      setError(null);
+      fermerSignalement();
+      setAvis(t('ui.messagerieSignalementEnvoye'));
+    },
+    onError: (err) => setError(err),
+  });
+
+  const archiver = useMutation({
+    mutationFn: () => messagingApi.archive(activeId),
+    onSuccess: () => {
+      setError(null);
+      setConfirmerArchivage(false);
+      void qc.invalidateQueries({ queryKey: queryKeys.messaging.conversations });
+    },
+    onError: (err) => setError(err),
+  });
+
+  // Changement de discussion : on ne garde ni signalement en cours, ni confirmation, ni avis.
+  useEffect(() => {
+    fermerSignalement();
+    setConfirmerArchivage(false);
+    setAvis(null);
+  }, [activeId]);
+
   const addMember = useMutation({
     mutationFn: (orgId: string) => messagingApi.addMember(activeId, orgId),
     onSuccess: () => {
@@ -209,6 +249,9 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
   const directConvs = allConvs.filter((c) => c.subjectType !== 'GROUP');
   const groupConvs = allConvs.filter((c) => c.subjectType === 'GROUP');
   const activeConv = allConvs.find((c) => c.id === activeId);
+  const ouverte = discussionOuverte(activeConv?.status);
+  const bandeauFermee = libelleDiscussionFermee(activeConv?.status, locale !== 'en');
+  const motifSignalement = composerMotif(codeMotif, precision);
   const contacts = (contactsQuery.data ?? []).filter((c) => `${c.name} ${c.type} ${c.countryCode}`.toLowerCase().includes(search.toLowerCase()));
   const calls = callsQuery.data ?? [];
   const messages = (threadQuery.data as { items?: Array<{ id: string; senderId: string; body: string; attachments: string[]; createdAt: string }> } | undefined)?.items ?? [];
@@ -338,6 +381,9 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                           <Text preset="bodySm" color={COLORS.forestGreen} style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{conv.title ?? 'Discussion'}</Text>
                           <Text preset="caption" color={COLORS.slateGray}>{formatRelative(conv.updatedAt, locale)}</Text>
                         </div>
+                        {!discussionOuverte(conv.status) ? (
+                          <Chip label={conv.status === 'BLOCKED' ? t('ui.messagerieStatutBloquee') : t('ui.messagerieStatutArchivee')} tone="warning" size="sm" />
+                        ) : null}
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, marginTop: 2 }}>
                           <Text preset="caption" color={COLORS.slateGray} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{conv.lastMessage?.body ?? conv.subtitle}</Text>
                           {(conv.unread ?? 0) > 0 ? (
@@ -363,8 +409,23 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                     <Text preset="h3" color={COLORS.forestGreen}>{activeConv?.title ?? "Conversation"}</Text>
                     <Text preset="caption" color={COLORS.slateGray}>{activeConv?.subtitle ?? ""}</Text>
                   </div>
-                  <CallButton conversationId={activeId} />
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    {canWrite && ouverte && activeConv ? (
+                      <Button type="button" variant="outline" label={t("ui.messagerieArchiver")} onClick={() => setConfirmerArchivage(true)} />
+                    ) : null}
+                    <CallButton conversationId={activeId} />
+                  </div>
                 </div>
+
+                {confirmerArchivage ? (
+                  <div role="alertdialog" aria-label={t("ui.messagerieArchiver")} style={{ marginTop: 8, padding: "10px 12px", borderRadius: 8, background: "#fff7ed", border: "1px solid #fed7aa", display: "flex", flexDirection: "column", gap: 8 }}>
+                    <Text preset="bodySm" color={COLORS.textPrimary}>{t("ui.messagerieArchiverConfirmation")}</Text>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <Button type="button" label={t("ui.messagerieConfirmerArchivage")} loading={archiver.isPending} onClick={() => archiver.mutate()} />
+                      <Button type="button" variant="outline" label={t("ui.messagerieAnnuler")} onClick={() => setConfirmerArchivage(false)} />
+                    </div>
+                  </div>
+                ) : null}
 
                 {activeConv?.subjectType === "GROUP" && activeConv.participants ? (
                   <div style={{ padding: "8px 10px", background: "#f8fafc", borderRadius: 8, marginTop: 8, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
@@ -404,7 +465,14 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                         ))}
                         <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginTop: 4 }}>
                           <Text preset="caption" color={COLORS.slateGray}>{formatRelative(m.createdAt, locale)}</Text>
-                          <button type="button" onClick={() => setReplyTo({ id: m.id, body: m.body })} style={{ border: "none", background: "transparent", color: COLORS.forestGreen, fontSize: 11, cursor: "pointer" }}>Répondre</button>
+                          <div style={{ display: "flex", gap: 8 }}>
+                            {ouverte ? (
+                              <button type="button" onClick={() => setReplyTo({ id: m.id, body: m.body })} style={{ border: "none", background: "transparent", color: COLORS.forestGreen, fontSize: 11, cursor: "pointer" }}>Répondre</button>
+                            ) : null}
+                            {canWrite && peutSignaler({ senderId: m.senderId, serverId: m.id }, userId) ? (
+                              <button type="button" onClick={() => { setAvis(null); setASignaler({ id: m.id, body: m.body }); }} style={{ border: "none", background: "transparent", color: "#b91c1c", fontSize: 11, cursor: "pointer" }}>{t("ui.messagerieSignaler")}</button>
+                            ) : null}
+                          </div>
                         </div>
                       </div>
                     );
@@ -418,8 +486,43 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                   </div>
                 ) : null}
 
+                {aSignaler ? (
+                  <form
+                    aria-label={t("ui.messagerieSignalerTitre")}
+                    onSubmit={(e) => { e.preventDefault(); if (motifSignalement) signaler.mutate({ messageId: aSignaler.id, reason: motifSignalement }); }}
+                    style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 12px", borderRadius: 8, background: "#fef2f2", border: "1px solid #fecaca", marginBottom: 8 }}
+                  >
+                    <Text preset="bodySm" color={COLORS.textPrimary} style={{ fontWeight: 600 }}>{t("ui.messagerieSignalerTitre")}</Text>
+                    <Text preset="caption" color={COLORS.slateGray}>« {aSignaler.body.slice(0, 120)} »</Text>
+                    <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+                      {t("ui.messagerieMotif")}
+                      <select value={codeMotif} onChange={(e) => setCodeMotif(e.target.value as CodeMotif)} style={{ padding: "6px 8px", borderRadius: 6 }}>
+                        {MOTIFS_SIGNALEMENT.map((motif) => (
+                          <option key={motif.code} value={motif.code}>{locale === "en" ? motif.en : motif.fr}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <Input label={t("ui.messageriePrecision")} value={precision} onChange={(e) => setPrecision(e.target.value)} maxLength={MOTIF_MAX - 60} />
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <Button type="submit" label={t("ui.messagerieEnvoyerSignalement")} loading={signaler.isPending} disabled={!motifSignalement} />
+                      <Button type="button" variant="outline" label={t("ui.messagerieAnnuler")} onClick={fermerSignalement} />
+                    </div>
+                  </form>
+                ) : null}
+
+                {avis ? (
+                  <div role="status" style={{ marginBottom: 8, padding: "8px 10px", borderRadius: 8, background: COLORS.paleGreen }}>
+                    <Text preset="caption" color={COLORS.forestGreen}>{avis}</Text>
+                  </div>
+                ) : null}
+
                 {error ? <div style={{ marginBottom: 8 }}><ErrorState error={error} /></div> : null}
 
+                {bandeauFermee ? (
+                  <div role="status" style={{ padding: "10px 12px", borderRadius: 8, background: "#f1f5f9", border: "1px solid #e2e8f0" }}>
+                    <Text preset="bodySm" color={COLORS.slateGray}>{bandeauFermee}</Text>
+                  </div>
+                ) : (
                 <form onSubmit={(e) => { e.preventDefault(); if (draft.trim()) sendMsg.mutate(undefined); }} style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
                   <div style={{ flex: 1, minWidth: 200 }}>
                     <Input label={t("ui.message")} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t("ui.ecrivezVotreMessage")} maxLength={3000} />
@@ -438,6 +541,7 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                   <Button type="button" variant={recording ? "primary" : "outline"} label={recording ? "Stop" : "Vocal"} loading={uploading} onClick={() => void toggleRecording()} />
                   <Button type="submit" label={t("ui.envoyer")} loading={sendMsg.isPending} disabled={!draft.trim()} />
                 </form>
+                )}
               </>
             )}
           </Card>
