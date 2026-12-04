@@ -102,6 +102,8 @@ export const TESTS_E2E_V1 = [
   'tests/e2e/surfacePublique.e2e.test.mjs',
   // Audit F-10 (Lot C) : jeton push — deux chemins d'enregistrement, transaction réelle.
   'tests/e2e/pushTokenF10.e2e.test.mjs',
+  // Audit F-10 / constat C1 : push et sonneries de bout en bout (transport FCM/APNs simulé).
+  'tests/e2e/push.e2e.test.mjs',
   // Audit F-04 (Lot C) : déduplication réelle, équivalence avec `notify`, volume.
   'tests/e2e/notifyManyF04.e2e.test.mjs',
 ];

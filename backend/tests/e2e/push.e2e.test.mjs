@@ -35,13 +35,28 @@ const envois = { fcm: [], apns: [], oauth: 0 };
 
 const jeton = (prefixe) => `${prefixe}${crypto.randomBytes(40).toString('hex')}`;
 
+/*
+ * Inscription conforme au contrat V1 (`auth.schema.js`, durci au commit 2c0fa38) :
+ * téléphone, confirmation du mot de passe, conditions acceptées, province et
+ * ville ; types de compte en libre-service seulement (FARMER,
+ * COOPERATIVE_ADMIN, AGRICULTURAL_COMPANY — BUYER relève de la V2). L'e-mail
+ * est marqué vérifié avant la connexion, comme dans pushTokenF10.e2e.
+ */
+let numeroTelephone = 600;
 const inscrire = async (cle, accountType = 'FARMER') => {
   const email = `${cle}-push@agrikonnect.test`;
+  numeroTelephone += 1;
   const reponse = await h.request('POST', '/auth/register', {
-    body: { accountType, firstName: cle, lastName: 'Push', email, password: PASSWORD, countryCode: 'CD', locale: 'fr' },
+    body: {
+      accountType, firstName: cle, lastName: 'Push', email, phone: `+243899000${numeroTelephone}`,
+      password: PASSWORD, confirmPassword: PASSWORD, acceptedTerms: true,
+      countryCode: 'CD', province: 'Kinshasa', city: 'Kinshasa', locale: 'fr',
+    },
   });
   assert.equal(reponse.status, 201, JSON.stringify(reponse.body));
+  await h.prisma.profile.update({ where: { id: reponse.body.data.user.id }, data: { emailVerifiedAt: new Date() } });
   const connexion = await h.request('POST', '/auth/login', { body: { identifier: email, password: PASSWORD } });
+  assert.equal(connexion.status, 200, JSON.stringify(connexion.body).slice(0, 300));
   comptes[cle] = { id: reponse.body.data.user.id, organizationId: reponse.body.data.organization.id, token: connexion.body.data.session.accessToken };
 };
 
@@ -68,11 +83,11 @@ before(async () => {
   });
 
   await inscrire('awa');
-  await inscrire('ben', 'BUYER');
-  await inscrire('cora', 'BUYER');
+  await inscrire('ben', 'AGRICULTURAL_COMPANY');
+  await inscrire('cora', 'AGRICULTURAL_COMPANY');
   await inscrire('dan');
   // Cora rejoint l'organisation de Ben (membre actif, invitable).
-  await h.prisma.membership.create({ data: { userId: comptes.cora.id, organizationId: comptes.ben.organizationId, roles: ['BUYER'], status: 'ACTIVE' } });
+  await h.prisma.membership.create({ data: { userId: comptes.cora.id, organizationId: comptes.ben.organizationId, roles: ['AGRICULTURAL_COMPANY'], status: 'ACTIVE' } });
 
   conversationId = 'conv_push_ouverte_000001';
   await h.prisma.conversation.create({
@@ -112,7 +127,10 @@ test('Appel entrant : FCM données priorité haute + VoIP iOS ; aucune alerte do
   const fcm = envois.fcm[0].message;
   assert.equal(fcm.token, appareils.benFcm);
   assert.equal(fcm.android.priority, 'HIGH');
-  assert.equal(fcm.android.ttl, '45s');
+  // Sonnerie de 45 s (CALL_RING_TIMEOUT_SECONDS), mais le push d'appel entrant
+  // est plafonné à TTL_APPEL_MAX_SECONDES = 30 s (commit 508333b, integrations/push.js) :
+  // un appel non livré dans ce délai ne sonne plus.
+  assert.equal(fcm.android.ttl, '30s');
   assert.equal(fcm.notification, undefined);
   assert.equal(fcm.data.genre, 'APPEL_ENTRANT');
   assert.equal(fcm.data.callId, appareils.callId);
