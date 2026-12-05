@@ -40,6 +40,12 @@ export const PROFILS_DISTRIBUES = ['preview', 'production'] as const;
  * `EXPO_PUBLIC_API_BASE_URL` démarrait sur le repli `http://localhost:4000`
  * (src/lib/config.ts) : application installable mais incapable d'atteindre
  * un serveur. Le build échoue désormais tout de suite, avec la cause.
+ *
+ * L'URL vient de l'environnement EAS (tableau de bord Expo, « Environment
+ * variables ») : eas.json ne la fixe plus, pour ne pas écraser cette valeur.
+ * Elle doit être l'adresse COMPLÈTE du Core API, chemin `/api/v1` compris
+ * (ex. `https://<service>.onrender.com/api/v1`) : une adresse d'hébergeur nue
+ * (`https://onrender.com`) donnait un APK qui répondait 405/404 à la connexion.
  */
 export function verifierUrlApiDistribuee(env: Record<string, string | undefined> = process.env): void {
   const profil = env.EAS_BUILD_PROFILE ?? '';
@@ -48,14 +54,15 @@ export function verifierUrlApiDistribuee(env: Record<string, string | undefined>
   let valide = false;
   try {
     const analyse = new URL(url);
-    valide = analyse.protocol === 'https:' && analyse.hostname.length > 0;
+    valide = analyse.protocol === 'https:' && analyse.hostname.length > 0 && /\/api\/v1\/?$/.test(analyse.pathname);
   } catch {
     valide = false;
   }
   if (!valide) {
     throw new Error(
-      `Build EAS « ${profil} » refusé : EXPO_PUBLIC_API_BASE_URL doit être une URL https:// `
-        + `(valeur reçue : ${url ? `« ${url} »` : 'absente'}). Définis-la dans l'environnement EAS « ${profil} ».`,
+      `Build EAS « ${profil} » refusé : EXPO_PUBLIC_API_BASE_URL doit être l'URL https:// complète du Core API, `
+        + `terminée par /api/v1 (valeur reçue : ${url ? `« ${url} »` : 'absente'}). `
+        + `Corrige-la dans l'environnement EAS « ${profil} » (tableau de bord Expo → Environment variables).`,
     );
   }
 }
