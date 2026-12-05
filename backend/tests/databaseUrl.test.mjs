@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { verifierUrlBase } from '../src/config/databaseUrl.js';
+import { urlExecutionPrisma, verifierUrlBase } from '../src/config/databaseUrl.js';
 
 const HOTE = 'aws-0-eu-west-1.pooler.supabase.com';
 
@@ -33,4 +33,32 @@ test("l'avertissement ne contient jamais l'adresse ni le mot de passe", () => {
     assert.equal(a.includes('SECRETXYZ'), false);
     assert.equal(a.includes(HOTE), false);
   }
+});
+
+test('exécution : mode session (5432) corrigé en mode transaction complet', () => {
+  const { url, corrections } = urlExecutionPrisma(`postgresql://postgres.ref:secret@${HOTE}:5432/postgres?schema=public`);
+  const u = new URL(url);
+  assert.equal(u.port, '6543');
+  assert.equal(u.searchParams.get('pgbouncer'), 'true');
+  assert.equal(u.searchParams.get('connection_limit'), '5');
+  assert.equal(u.searchParams.get('schema'), 'public', 'paramètres existants conservés');
+  assert.equal(u.username, 'postgres.ref');
+  assert.equal(u.password, 'secret');
+  assert.equal(corrections.length, 3);
+  assert.ok(corrections.every((c) => !c.includes('secret') && !c.includes(HOTE)), 'jamais l’adresse ni le mot de passe');
+});
+
+test('exécution : 6543 sans pgbouncer → ajouté ; connection_limit existant conservé', () => {
+  const { url, corrections } = urlExecutionPrisma(`postgresql://u:p@${HOTE}:6543/postgres?connection_limit=3`);
+  const u = new URL(url);
+  assert.equal(u.searchParams.get('pgbouncer'), 'true');
+  assert.equal(u.searchParams.get('connection_limit'), '3');
+  assert.deepEqual(corrections, ['pgbouncer=true ajouté']);
+});
+
+test('exécution : URL déjà conforme, base locale ou URL invalide → inchangée (null)', () => {
+  assert.deepEqual(urlExecutionPrisma(`postgresql://u:p@${HOTE}:6543/postgres?pgbouncer=true&connection_limit=5`), { url: null, corrections: [] });
+  assert.deepEqual(urlExecutionPrisma('postgresql://u:p@127.0.0.1:5432/app'), { url: null, corrections: [] });
+  assert.deepEqual(urlExecutionPrisma(undefined), { url: null, corrections: [] });
+  assert.deepEqual(urlExecutionPrisma('pas une url'), { url: null, corrections: [] });
 });

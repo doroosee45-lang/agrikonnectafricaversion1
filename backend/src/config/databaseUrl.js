@@ -50,3 +50,51 @@ export const verifierUrlBase = (cfg) => {
   }
   return { avertissements };
 };
+
+/** `connection_limit` posé quand l'URL n'en fixe pas (voir docs/SUPABASE_CONNEXIONS.md). */
+export const CONNECTION_LIMIT_PAR_DEFAUT = '5';
+
+/**
+ * URL d'EXÉCUTION de Prisma, corrigée pour le pooler Supabase — l'avertissement
+ * de démarrage ne suffisait pas : une API déployée avec une URL incomplète
+ * répondait 500 sur les routes qui enchaînent plusieurs requêtes (liste des
+ * conversations, fil de messages), alors qu'une route à requête unique passait.
+ *
+ * - pooler en mode session (5432) → mode transaction (6543), seul adapté à
+ *   l'exécution (EMAXCONNSESSION : 15 connexions pour TOUT le projet) ;
+ * - mode transaction sans `pgbouncer=true` → ajouté (requêtes préparées
+ *   désactivées ; sinon « prepared statement already exists ») ;
+ * - sans `connection_limit` → `connection_limit=5`.
+ *
+ * Hors pooler Supabase (base locale, Postgres embarqué des tests), ou URL déjà
+ * conforme : `null`, l'URL de l'environnement est utilisée telle quelle.
+ * `DIRECT_URL` (migrations) n'est jamais modifiée. Renvoie aussi la liste des
+ * corrections appliquées, sans jamais l'adresse ni le mot de passe.
+ *
+ * @param {string | undefined} databaseUrl
+ * @returns {{ url: string | null, corrections: string[] }}
+ */
+export const urlExecutionPrisma = (databaseUrl) => {
+  let url;
+  try {
+    url = new URL(String(databaseUrl ?? ''));
+  } catch {
+    return { url: null, corrections: [] };
+  }
+  if (!url.hostname.endsWith('.pooler.supabase.com')) return { url: null, corrections: [] };
+
+  const corrections = [];
+  if ((url.port || '5432') === '5432') {
+    url.port = '6543';
+    corrections.push('mode session (5432) → mode transaction (6543)');
+  }
+  if (url.searchParams.get('pgbouncer') !== 'true') {
+    url.searchParams.set('pgbouncer', 'true');
+    corrections.push('pgbouncer=true ajouté');
+  }
+  if (!url.searchParams.has('connection_limit')) {
+    url.searchParams.set('connection_limit', CONNECTION_LIMIT_PAR_DEFAUT);
+    corrections.push(`connection_limit=${CONNECTION_LIMIT_PAR_DEFAUT} ajouté`);
+  }
+  return corrections.length > 0 ? { url: url.toString(), corrections } : { url: null, corrections };
+};
