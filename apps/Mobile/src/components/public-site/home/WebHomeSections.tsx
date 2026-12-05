@@ -14,6 +14,7 @@ import { CartePhoto } from '@/components/public-site/CartePhoto';
 import { imageContenu } from '@/components/public-site/contenu/PagesContenu';
 import { FILIERES, tx, type IdProfil } from '@/lib/contenu-public';
 import { CarrouselCultures } from './CarrouselCultures';
+import { CarrouselFilieres } from './CarrouselFilieres';
 
 /**
  * Sections de l'accueil mobile — miroir exact du site web
@@ -184,9 +185,9 @@ export function ProductsSection() {
 /* ────────────────────────────────────────────────────────────
  * 5 · Filières agricoles et élevage.
  * ──────────────────────────────────────────────────────────── */
+/** Carrousel HORIZONTAL « deux par deux », défilement automatique toutes les 4 s (CarrouselFilieres). */
 export function ValueChainsSection() {
   const { t, locale } = useI18n();
-  const columns = useGridColumns();
 
   return (
     <Section compact
@@ -195,25 +196,18 @@ export function ValueChainsSection() {
       title={t('ui.filieresVegetalesEtAnimales')}
       subtitle={t('ui.deLaProductionALaCommercialisation')}
     >
-      <View style={styles.grid}>
-        {/* Les 4 filières du contenu public (parité Web) : « Explorer » ouvre la page de lecture. */}
-        {FILIERES.map((filiere, index) => (
-          <Reveal
-            key={filiere.slug}
-            index={index % columns}
-            variant="up"
-            style={[styles.cell, { width: `${100 / columns}%` }]}
-          >
-            <MediaCard
-              image={imageContenu(filiere.image)}
-              title={tx(filiere.titre, locale)}
-              body={tx(filiere.sousTitre, locale)}
-              ctaLabel={t('ui.explorer')}
-              onPress={() => router.push(`/filieres/${filiere.slug}` as never)}
-            />
-          </Reveal>
-        ))}
-      </View>
+      {/* Les 4 filières du contenu public (parité Web) : carte ou « Explorer » ouvre la page de lecture. */}
+      <Reveal variant="up">
+        <CarrouselFilieres
+          filieres={FILIERES.map((filiere) => ({
+            slug: filiere.slug,
+            titre: tx(filiere.titre, locale),
+            description: tx(filiere.sousTitre, locale),
+            image: imageContenu(filiere.image),
+          }))}
+          libelleBouton={t('ui.explorer')}
+        />
+      </Reveal>
     </Section>
   );
 }
