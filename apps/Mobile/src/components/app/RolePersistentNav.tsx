@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 
 import { MenuEspace } from '@/components/app/MenuEspace';
+import { useBarrePubliqueAffichee } from '@/components/public-site/barrePubliqueActive';
 import { PressableScale, Text } from '@/components/ui';
 import { getEspaceRoute, getUserProfileRoute, resolveActiveContext } from '@/lib/redirects';
 import { espaceCourant, espaceDeRoute } from '@/lib/space-nav';
@@ -25,6 +26,8 @@ export function RolePersistentNav() {
 
   const canMessage = permissions.includes('messages.read') || permissions.includes('*');
   const [menuOuvert, setMenuOuvert] = useState(false);
+  // Page publique à l'écran : sa barre basse (Accueil, Exploitations…) remplace celle-ci.
+  const barrePublique = useBarrePubliqueAffichee();
 
   const convQuery = useQuery({
     queryKey: queryKeys.messaging.conversations,
@@ -34,6 +37,7 @@ export function RolePersistentNav() {
   });
 
   if (status !== 'authenticated' || !user) return null;
+  if (barrePublique) return null;
   if (pathname.startsWith('/auth') || pathname.startsWith('/farmer')) return null;
   // Dans une discussion, la barre de saisie occupe le bas de l'écran (comme une messagerie).
   if (pathname.startsWith('/messages/')) return null;

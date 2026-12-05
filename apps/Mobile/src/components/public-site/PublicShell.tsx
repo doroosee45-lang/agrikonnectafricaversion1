@@ -9,6 +9,7 @@ import { LAYOUT, SPACING } from '@/theme/space';
 
 import { PressableScale, Reveal, ScrollYProvider, Text } from '@/components/ui';
 
+import { BottomNavigation } from './BottomNavigation';
 import { Navbar, type NavItem } from './Navbar';
 import { getNavbarLayout } from './navbar-layout';
 import { VERT } from '../../theme/agrikonnect';
@@ -31,8 +32,11 @@ export interface PublicShellProps {
 }
 
 /**
- * Coquille du site public : barre fixe + défilement. Aucun pied de page de
- * site Web : la page se termine sur son propre contenu (fin native du défilement).
+ * Coquille du site public : barre du haut (Navbar) + défilement + barre de
+ * navigation BASSE fixe (BottomNavigation). Aucun pied de page de site Web : la
+ * page se termine sur son propre contenu (fin native du défilement). La barre
+ * basse est posée SOUS la zone défilante et gère la marge de sécurité basse :
+ * aucun contenu ni bouton ne passe dessous.
  *
  * La position de défilement est partagée avec les `Reveal`.
  */
@@ -56,7 +60,7 @@ export function PublicShell({
   });
 
   return (
-    <SafeAreaView edges={['bottom']} style={[styles.root, { backgroundColor: background }]}>
+    <SafeAreaView edges={[]} style={[styles.root, { backgroundColor: background }]}>
       <ScrollYProvider value={revealOnScroll ? scrollY : null}>
         <View style={{ height: contentTop }} />
         <Animated.ScrollView
@@ -72,6 +76,7 @@ export function PublicShell({
           <View style={styles.finDePage} />
         </Animated.ScrollView>
 
+        <BottomNavigation />
         <Navbar items={items} />
       </ScrollYProvider>
     </SafeAreaView>
