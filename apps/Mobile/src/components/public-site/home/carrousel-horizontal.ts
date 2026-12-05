@@ -1,13 +1,17 @@
 /**
- * Carrousel HORIZONTAL « deux par deux » (accueil mobile) — logique PURE
- * (testée : tests/carrousel-filieres.test.mts).
+ * Carrousel HORIZONTAL de l'accueil mobile — logique PURE (testée :
+ * tests/carrousel-filieres.test.mts, tests/carrousel-opportunites.test.mts).
  *
- * Pages de deux cartes côte à côte, défilement automatique, retour au début
- * après la dernière page. Utilisé par « Filières végétales et animales ».
+ * Pages de N cartes côte à côte, défilement automatique, retour au début après
+ * la dernière page. Utilisé par « Filières » (2 par page, 4 s) et
+ * « Opportunités » (1 par page, 5 s).
  */
 
 /** Intervalle du défilement automatique des filières (ms). */
 export const INTERVALLE_FILIERES_MS = 4000;
+
+/** Intervalle du défilement automatique des opportunités (ms). */
+export const INTERVALLE_OPPORTUNITES_MS = 5000;
 
 /** Cartes par page (« deux par deux »). */
 export const CARTES_PAR_PAGE = 2;
@@ -31,6 +35,6 @@ export function pageDuDecalage(decalage: number, largeurPage: number, nombrePage
   return Math.min(nombrePages - 1, Math.max(0, Math.round(decalage / largeurPage)));
 }
 
-/** Largeur d'une carte : deux cartes et un écart remplissent exactement la page. */
-export const largeurCarte = (largeurPage: number, ecart = ECART_PAGE) =>
-  Math.max(0, (largeurPage - ecart * (CARTES_PAR_PAGE - 1)) / CARTES_PAR_PAGE);
+/** Largeur d'une carte : `parPage` cartes et leurs écarts remplissent exactement la page. */
+export const largeurCarte = (largeurPage: number, parPage = CARTES_PAR_PAGE, ecart = ECART_PAGE) =>
+  Math.max(0, (largeurPage - ecart * (Math.max(1, parPage) - 1)) / Math.max(1, parPage));

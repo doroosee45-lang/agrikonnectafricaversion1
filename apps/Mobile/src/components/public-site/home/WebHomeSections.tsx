@@ -15,6 +15,7 @@ import { imageContenu } from '@/components/public-site/contenu/PagesContenu';
 import { FILIERES, tx, type IdProfil } from '@/lib/contenu-public';
 import { CarrouselCultures } from './CarrouselCultures';
 import { CarrouselFilieres } from './CarrouselFilieres';
+import { CarrouselOpportunites } from './CarrouselOpportunites';
 
 /**
  * Sections de l'accueil mobile — miroir exact du site web
@@ -278,9 +279,9 @@ const MARKET_OPPORTUNITIES: { titre: string; description: string; image: number;
   },
 ];
 
+/** Carrousel HORIZONTAL classique : une opportunité pleine largeur, suivante toutes les 5 s (CarrouselOpportunites). */
 export function MarketSection() {
   const { t } = useI18n();
-  const columns = useGridColumns();
 
   return (
     <Section compact
@@ -289,24 +290,12 @@ export function MarketSection() {
       title={t('ui.opportunitesDeMarche')}
       subtitle={t('ui.publiezVosAnnoncesDeVenteRecevez')}
     >
-      <View style={styles.grid}>
-        {MARKET_OPPORTUNITIES.map((opportunite, index) => (
-          <Reveal
-            key={opportunite.titre}
-            index={index % columns}
-            variant="up"
-            style={[styles.cell, { width: `${100 / columns}%` }]}
-          >
-            <MediaCard
-              image={opportunite.image}
-              title={opportunite.titre}
-              body={opportunite.description}
-              ctaLabel={t('ui.commencer')}
-              onPress={() => router.push(`/opportunites?profil=${opportunite.profil}` as never)}
-            />
-          </Reveal>
-        ))}
-      </View>
+      <Reveal variant="up">
+        <CarrouselOpportunites
+          opportunites={MARKET_OPPORTUNITIES.map((o) => ({ profil: o.profil, titre: o.titre, description: o.description, image: o.image }))}
+          libelleBouton={t('ui.commencer')}
+        />
+      </Reveal>
     </Section>
   );
 }

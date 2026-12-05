@@ -36,7 +36,7 @@ describe('Carrousel HORIZONTAL « Filières végétales et animales » (accueil 
   });
 
   it('composant : FlatList horizontale paginée, pause au toucher/glissement, minuterie nettoyée, points', () => {
-    const code = lire('../src/components/public-site/home/CarrouselFilieres.tsx');
+    const generique = lire('../src/components/public-site/home/CarrouselHorizontal.tsx');
     for (const motif of [
       /horizontal/,
       /pagingEnabled/,
@@ -44,8 +44,15 @@ describe('Carrousel HORIZONTAL « Filières végétales et animales » (accueil 
       /onScrollBeginDrag=\{suspendre\}/,
       /onScrollEndDrag=\{reprendre\}/,
       /clearInterval\(minuterie\)/,
-      /INTERVALLE_FILIERES_MS/,
       /styles\.points/,
+    ]) {
+      assert.match(generique, motif);
+    }
+    const code = lire('../src/components/public-site/home/CarrouselFilieres.tsx');
+    for (const motif of [
+      /<CarrouselHorizontal/,
+      /parPage=\{CARTES_PAR_PAGE\}/,
+      /intervalleMs=\{INTERVALLE_FILIERES_MS\}/,
       /numberOfLines=\{1\}/,
       /height: 118/,
       /router\.push\(`\/filieres\/\$\{filiere\.slug\}`/,
