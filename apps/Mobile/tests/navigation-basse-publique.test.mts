@@ -2,14 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import {
-  COULEUR_ACTIVE,
-  COULEUR_INDICATEUR,
-  HAUTEUR_BARRE_BASSE,
-  ONGLETS_PUBLICS,
-  margeBasseContenu,
-  ongletActif,
-} from '../src/components/public-site/navigationBasse.ts';
+import { ONGLETS_PUBLICS, ongletActif } from '../src/components/public-site/navigationBasse.ts';
+import { COULEUR_ACTIVE, COULEUR_INDICATEUR, HAUTEUR_BARRE_BASSE, margeBasseContenu } from '../src/components/navigation/barreBasse.ts';
 import { barrePubliqueAffichee, signalerBarrePublique } from '../src/components/public-site/barrePubliqueActive.ts';
 import { EXEMPLE_CODE_LOT, estCodeLot, normaliserCodeLot } from '../src/lib/codeLot.ts';
 
@@ -53,9 +47,10 @@ describe('Barre de navigation basse des écrans publics', () => {
     assert.match(shell, /<BottomNavigation \/>/);
     assert.match(shell, /<Navbar items=\{items\} \/>/);
     assert.ok(shell.indexOf('</Animated.ScrollView>') < shell.indexOf('<BottomNavigation />'), 'barre hors du défilement');
-    const barre = lire('../src/components/public-site/BottomNavigation.tsx');
-    assert.match(barre, /useSafeAreaInsets/);
-    assert.match(barre, /insets\.bottom/);
+    assert.match(lire('../src/components/public-site/BottomNavigation.tsx'), /<BarreOngletsBasse/);
+    const commun = lire('../src/components/navigation/BarreOngletsBasse.tsx');
+    assert.match(commun, /useSafeAreaInsets/);
+    assert.match(commun, /margeSecuriteBarre\(insets\.bottom\)/);
   });
 
   it('pas de double barre : la barre de l’espace connecté s’efface sur les pages publiques', () => {

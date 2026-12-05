@@ -6,12 +6,8 @@
  * accès direct en un geste aux cinq destinations publiques principales.
  */
 
-/** Couleurs officielles de l'onglet actif (vert forêt / or). */
-export const COULEUR_ACTIVE = '#1B4332';
-export const COULEUR_INDICATEUR = '#D6A64F';
-
-/** Hauteur de la barre, hors marge de sécurité basse (SafeArea) de l'appareil. */
-export const HAUTEUR_BARRE_BASSE = 64;
+// Apparence (couleurs, hauteur, SafeArea) : commune à toutes les barres basses,
+// voir components/navigation/barreBasse.ts.
 
 export type CleOngletPublic = 'accueil' | 'exploitations' | 'actualites' | 'tracer' | 'contact';
 
@@ -91,6 +87,3 @@ export function ongletActif(chemin: string): CleOngletPublic | null {
   }
   return meilleur?.cle ?? null;
 }
-
-/** Marge basse à réserver au contenu défilant pour qu'aucun élément ne passe sous la barre. */
-export const margeBasseContenu = (insetBas: number) => HAUTEUR_BARRE_BASSE + Math.max(0, insetBas);
