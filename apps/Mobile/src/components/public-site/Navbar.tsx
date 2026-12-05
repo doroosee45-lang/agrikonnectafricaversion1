@@ -122,10 +122,7 @@ export function Navbar({
                   icon="leaf"
                 />
               ) : (
-                <>
-                  <Button label={t('nav.login')} onPress={() => router.push('/auth/login')} variant="ghost" size="sm" />
-                  <Button label={t('nav.signup')} onPress={() => router.push('/auth/register')} variant="primary" size="sm" />
-                </>
+                <Button label={t('nav.login')} onPress={() => router.push('/auth/login')} variant="ghost" size="sm" />
               )
             ) : (
               <>
@@ -279,14 +276,7 @@ function MobileMenu({
             >
               <Text preset="bodyMedium" color={COULEUR_ACTIVE} style={styles.sheetLinkText}>{t('ui.retourAMonEspace')}</Text>
             </PressableScale>
-          ) : (
-            <>
-              {/* « Connexion » est déjà dans la barre : le menu propose l'inscription. */}
-              <PressableScale style={styles.sheetLink} accessibilityRole="link" onPress={() => go('/auth/register')}>
-                <Text preset="bodyMedium" color={COULEUR_ACTIVE} style={styles.sheetLinkText}>{t('nav.signup')}</Text>
-              </PressableScale>
-            </>
-          )}
+          ) : null}
           <LanguageToggle locale={locale} onChange={onLocaleChange} />
       </ScrollView>
     </Animated.View>

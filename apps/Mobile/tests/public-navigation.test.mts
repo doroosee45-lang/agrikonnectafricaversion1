@@ -32,6 +32,7 @@ describe('navigation publique', () => {
     assert.match(navbar, /icon="arrow-back"/);
     assert.match(navbar, /<Logo size=\{32\} showTagline \/>/);
     assert.match(navbar, /router\.push\('\/auth\/login'\)/);
+    assert.doesNotMatch(navbar, /nav\.signup|\/auth\/register/, 'pas de lien « Créer un compte » dans la barre du haut');
     assert.match(navbar, /icon="notifications-outline"/);
     assert.match(navbar, /getUserProfileRoute/);
     assert.match(navbar, /COULEUR_ACTIVE/);
