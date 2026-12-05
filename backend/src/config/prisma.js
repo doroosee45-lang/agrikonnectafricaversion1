@@ -1,6 +1,19 @@
-import { PrismaClient } from '@prisma/client';
+import { readFileSync } from 'node:fs';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { env } from './env.js';
 import { urlExecutionPrisma } from './databaseUrl.js';
+import { modelesAbsentsDuClient } from './prismaClientCheck.js';
+
+// Client Prisma généré avant le schéma courant (cache de build) : signalé au démarrage.
+try {
+  const schema = readFileSync(new URL('../../prisma/schema.prisma', import.meta.url), 'utf8');
+  const absents = modelesAbsentsDuClient(schema, Prisma.ModelName);
+  if (absents.length > 0) {
+    console.error(`❌ Client Prisma périmé : modèles absents (${absents.join(', ')}). Lance « npx prisma generate » (postinstall) puis redéploie.`);
+  }
+} catch {
+  /* schéma illisible (image sans prisma/) : contrôle ignoré */
+}
 
 // Pooler Supabase : URL d'exécution corrigée (mode transaction, pgbouncer, connection_limit).
 const { url: urlExecution, corrections } = urlExecutionPrisma(env.DATABASE_URL);

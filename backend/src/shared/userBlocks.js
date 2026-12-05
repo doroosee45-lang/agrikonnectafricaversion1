@@ -35,7 +35,17 @@ const uniques = (ids) => [...new Set((ids ?? []).filter(Boolean).map(String))];
  */
 export const TABLE_ABSENTE = 'P2021';
 let alerteTableAbsente = false;
-export const lectureBlocages = async (lecture, parDefaut) => {
+let alerteClientPerime = false;
+export const lectureBlocages = async (lecture, parDefaut, db = prisma) => {
+  // Client Prisma généré avant P-02 (`db.userBlock` absent) : même règle que la
+  // table absente — aucun blocage n'a pu être enregistré par ce client.
+  if (!db?.userBlock) {
+    if (!alerteClientPerime) {
+      alerteClientPerime = true;
+      logger.error('[userBlocks] client Prisma sans le modèle UserBlock : client périmé (npx prisma generate). Blocages ignorés en lecture.');
+    }
+    return parDefaut;
+  }
   try {
     return await lecture();
   } catch (erreur) {
@@ -54,7 +64,7 @@ export const utilisateursBloquesPar = async (lecteurId, db = prisma) => {
   const lignes = await lectureBlocages(() => db.userBlock.findMany({
     where: { blockerId: lecteurId },
     select: { blockedId: true },
-  }), []);
+  }), [], db);
   return lignes.map((l) => l.blockedId);
 };
 
@@ -71,7 +81,7 @@ export const bloqueursDe = async (expediteurId, candidats = null, db = prisma) =
   const lignes = await lectureBlocages(() => db.userBlock.findMany({
     where: { blockedId: expediteurId, ...(filtre ? { blockerId: { in: filtre } } : {}) },
     select: { blockerId: true },
-  }), []);
+  }), [], db);
   return lignes.map((l) => l.blockerId);
 };
 
@@ -86,7 +96,7 @@ export const relationBloquee = async (a, b, db = prisma) => {
       ],
     },
     select: { id: true },
-  }), null);
+  }), null, db);
   return Boolean(ligne);
 };
 
@@ -105,7 +115,7 @@ export const relationsBloquees = async (userId, autres, db = prisma) => {
       ],
     },
     select: { blockerId: true, blockedId: true },
-  }), []);
+  }), [], db);
   return new Set(lignes.map((l) => (l.blockerId === userId ? l.blockedId : l.blockerId)));
 };
 
@@ -118,7 +128,7 @@ export const toutesRelationsBloquees = async (userId, db = prisma) => {
   const lignes = await lectureBlocages(() => db.userBlock.findMany({
     where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
     select: { blockerId: true, blockedId: true },
-  }), []);
+  }), [], db);
   return uniques(lignes.map((l) => (l.blockerId === userId ? l.blockedId : l.blockerId)));
 };
 

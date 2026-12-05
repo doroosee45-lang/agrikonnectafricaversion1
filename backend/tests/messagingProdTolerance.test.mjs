@@ -111,3 +111,28 @@ test('render.yaml : migrations appliquées à chaque déploiement du Core API', 
   assert.match(build, /prisma@5\.22\.0 migrate deploy/);
   assert.ok(build.indexOf('generate') < build.indexOf('migrate deploy'));
 });
+
+test('client Prisma périmé (sans le délégué userBlock) : lectures de blocages → aucun, jamais de TypeError', async () => {
+  const clientPerime = { conversation: {}, message: {} }; // pas de `userBlock` : client généré avant P-02
+  assert.deepEqual(await utilisateursBloquesPar(USER_A, clientPerime), []);
+  assert.deepEqual(await toutesRelationsBloquees(USER_A, clientPerime), []);
+});
+
+test('client Prisma périmé : détecté au démarrage par comparaison avec le schéma', async () => {
+  const { modelesAbsentsDuClient, modelesDuSchema } = await import('../src/config/prismaClientCheck.js');
+  const schema = readFileSync(new URL('../prisma/schema.prisma', import.meta.url), 'utf8');
+  assert.ok(modelesDuSchema(schema).includes('UserBlock'));
+  const { Prisma } = await import('@prisma/client');
+  assert.deepEqual(modelesAbsentsDuClient(schema, Prisma.ModelName), [], 'client local à jour');
+  const ancien = Object.fromEntries(Object.entries(Prisma.ModelName).filter(([, v]) => v !== 'UserBlock'));
+  assert.deepEqual(modelesAbsentsDuClient(schema, ancien), ['UserBlock']);
+});
+
+test('package.json : client Prisma régénéré à chaque installation (Render compris)', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.scripts.postinstall, 'prisma generate');
+  // `npm ci --omit=dev` (Render) doit disposer de la CLI pour le postinstall.
+  assert.ok(pkg.dependencies.prisma, 'prisma dans dependencies');
+  assert.equal(pkg.devDependencies?.prisma, undefined);
+  assert.equal(pkg.dependencies.prisma, pkg.dependencies['@prisma/client'], 'CLI et client à la même version');
+});
