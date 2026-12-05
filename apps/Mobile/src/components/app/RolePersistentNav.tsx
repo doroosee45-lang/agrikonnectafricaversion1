@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { MenuEspace } from '@/components/app/MenuEspace';
 import { useBarrePubliqueAffichee } from '@/components/public-site/barrePubliqueActive';
 import { BarreOngletsBasse } from '@/components/navigation/BarreOngletsBasse';
+import { barreEspaceMasquee } from '@/components/navigation/barreBasse';
 import { getEspaceRoute, getUserProfileRoute, resolveActiveContext } from '@/lib/redirects';
 import { espaceCourant, espaceDeRoute } from '@/lib/space-nav';
 import { messagingApi } from '@/services/api/endpoints';
@@ -40,9 +41,8 @@ export function RolePersistentNav() {
 
   if (status !== 'authenticated' || !user) return null;
   if (barrePublique) return null;
-  if (pathname.startsWith('/auth') || pathname.startsWith('/farmer')) return null;
-  // Dans une discussion, la barre de saisie occupe le bas de l'écran (comme une messagerie).
-  if (pathname.startsWith('/messages/')) return null;
+  // Connexion, espace producteur (sa propre barre), fil de discussion ouvert.
+  if (barreEspaceMasquee(pathname)) return null;
 
   // « Espace » = l'espace métier du RÔLE (même table que l'atterrissage, comme le Web).
   // Auparavant déduit des permissions d'écriture : un producteur (organizations.write)

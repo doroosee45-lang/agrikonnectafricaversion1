@@ -33,3 +33,15 @@ export const texteBadge = (n: number | undefined) => (!n || n <= 0 ? null : n > 
 
 /** Icône pleine de l'onglet actif à partir de l'icône contour (`home-outline` → `home`). */
 export const iconePleine = (icone: string) => icone.replace(/-outline$/, '');
+
+/**
+ * La barre de l'espace connecté (RolePersistentNav : Espace, Messages, Alertes,
+ * Profil, Menu) est-elle masquée sur ce chemin ?
+ * - `/auth…` : écrans de connexion ;
+ * - `/farmer` et `/farmer/…` : l'espace producteur a sa propre barre (FarmerTabBar) ;
+ * - `/messages/…` : fil de discussion ouvert, la zone de saisie occupe le bas.
+ * Partout ailleurs (tableaux de bord coopérative, administration, espaces
+ * génériques, liste /messages…), elle s'affiche dès l'arrivée sur l'écran.
+ */
+export const barreEspaceMasquee = (chemin: string) =>
+  chemin.startsWith('/auth') || chemin === '/farmer' || chemin.startsWith('/farmer/') || chemin.startsWith('/messages/');

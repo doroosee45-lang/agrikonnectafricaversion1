@@ -8,6 +8,7 @@ import {
   HAUTEUR_BARRE_BASSE,
   iconePleine,
   margeBasseContenu,
+  barreEspaceMasquee,
   margeSecuriteBarre,
   texteBadge,
 } from '../src/components/navigation/barreBasse.ts';
@@ -70,8 +71,9 @@ describe('Barres basses harmonisées', () => {
 
   it('messagerie : barre sur la liste /messages, masquée dans un fil ouvert', () => {
     const nav = lire(BARRES.espaces);
-    assert.match(nav, /if \(pathname\.startsWith\('\/messages\/'\)\) return null;/);
+    assert.match(nav, /if \(barreEspaceMasquee\(pathname\)\) return null;/);
     assert.match(nav, /route: '\/messages', actif: pathname\.startsWith\('\/messages'\)/);
-    assert.doesNotMatch(nav, /startsWith\('\/messages'\)\) return null/);
+    assert.equal(barreEspaceMasquee('/messages'), false, 'liste des conversations : barre visible');
+    assert.equal(barreEspaceMasquee('/messages/abc'), true, 'fil ouvert : barre masquée');
   });
 });
