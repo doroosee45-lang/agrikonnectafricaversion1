@@ -372,7 +372,7 @@ export function HomeServicesSection() {
     >
       <Reveal variant="up">
         <CarrouselServices
-          services={PLATFORM_FEATURES.map((s) => ({ id: s.id, icone: s.icon, titre: s.title, description: s.body, image: s.image }))}
+          services={PLATFORM_FEATURES.map((s) => ({ id: s.id, titre: s.title, description: s.body, image: s.image }))}
           libelleBouton={t('ui.ouvrir')}
         />
       </Reveal>

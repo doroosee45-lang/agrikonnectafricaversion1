@@ -24,19 +24,19 @@ describe('Carrousel HORIZONTAL « Services » (accueil mobile)', () => {
     assert.equal(pageSuivante(2, 6), 3);
   });
 
-  it('même mécanique et même carte que les Opportunités, avec l’icône du service', () => {
+  it('même mécanique que les Opportunités, carte au style photo (CartePhoto)', () => {
     const code = lire('../src/components/public-site/home/CarrouselServices.tsx');
     for (const motif of [
       /<CarrouselHorizontal/,
       /parPage=\{1\}/,
       /intervalleMs=\{INTERVALLE_SERVICES_MS\}/,
-      /<CartePleineLargeur/,
-      /icone=\{service\.icone\}/,
+      /<CartePhoto/,
     ]) {
       assert.match(code, motif);
     }
-    assert.match(lire('../src/components/public-site/home/CarrouselOpportunites.tsx'), /<CartePleineLargeur/);
-    assert.match(lire('../src/components/public-site/home/CartePleineLargeur.tsx'), /<Ionicons name=\{icone\}/);
+    const photo = lire('../src/components/public-site/CartePhoto.tsx');
+    assert.match(photo, /LinearGradient/, 'dégradé sur la photo');
+    assert.match(photo, /TERRE\[600\]/, 'bouton terre');
   });
 
   it('même action au clic : /services ; section montée avec les six services', () => {

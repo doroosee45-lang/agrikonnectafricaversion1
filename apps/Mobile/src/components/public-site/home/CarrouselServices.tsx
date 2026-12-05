@@ -1,13 +1,12 @@
 import { router } from 'expo-router';
-import type { Ionicons } from '@expo/vector-icons';
+
+import { CartePhoto } from '@/components/public-site/CartePhoto';
 
 import { INTERVALLE_SERVICES_MS } from './carrousel-horizontal';
 import { CarrouselHorizontal } from './CarrouselHorizontal';
-import { CartePleineLargeur } from './CartePleineLargeur';
 
 export interface ServiceCarrousel {
   id: string;
-  icone: keyof typeof Ionicons.glyphMap;
   titre: string;
   description: string;
   image: number;
@@ -15,10 +14,12 @@ export interface ServiceCarrousel {
 
 /**
  * Carrousel HORIZONTAL classique des services (accueil mobile) : une carte
- * pleine largeur par vue (icône, titre, description), suivante toutes les 5 s.
- * Même mécanique et même carte que les Opportunités.
+ * pleine largeur par vue, suivante toutes les 5 s (même mécanique que les
+ * Opportunités).
  *
- * Action inchangée : la carte (ou « Ouvrir ») ouvre `/services`.
+ * Carte au style PHOTO des actualités et de la page Services (`CartePhoto`) :
+ * photo pleine hauteur, dégradé vert sombre, titre et résumé blancs, bouton terre.
+ * Action inchangée : « Ouvrir » ouvre `/services`.
  */
 export function CarrouselServices({ services, libelleBouton }: { services: ServiceCarrousel[]; libelleBouton: string }) {
   return (
@@ -29,11 +30,12 @@ export function CarrouselServices({ services, libelleBouton }: { services: Servi
       parPage={1}
       intervalleMs={INTERVALLE_SERVICES_MS}
       rendreCarte={(service) => (
-        <CartePleineLargeur
+        <CartePhoto
           image={service.image}
-          icone={service.icone}
+          alt={service.titre}
           titre={service.titre}
-          description={service.description}
+          resume={service.description}
+          lignesResume={3}
           libelleBouton={libelleBouton}
           onPress={() => router.push('/services' as never)}
         />
