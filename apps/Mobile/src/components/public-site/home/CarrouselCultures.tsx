@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, FlatList, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 
@@ -8,7 +8,17 @@ import { COLORS } from '@/theme/colors';
 import { ENCRE } from '@/theme/agrikonnect';
 import { RADIUS, SPACING } from '@/theme/space';
 
-import { ECART_CARTES, INTERVALLE_CARROUSEL_MS, enPages, largeurCarte, pageDuDecalage, pageSuivante } from './carrousel-cultures';
+import {
+  DUREE_TRANSITION_MS,
+  ECART_CARTES,
+  INTERVALLE_CARROUSEL_MS,
+  decalageVertical,
+  enRangees,
+  positionApresAnimation,
+  positionSuivante,
+  rangeeAffichee,
+  rangeesAvecBoucle,
+} from './carrousel-cultures';
 
 export interface CultureCarrousel {
   cle: string;
@@ -17,22 +27,26 @@ export interface CultureCarrousel {
 }
 
 /**
- * Carrousel horizontal « deux par deux » des cultures (accueil mobile).
+ * Carrousel VERTICAL « deux par deux » des cultures (accueil mobile).
  *
- * - 2 cartes côte à côte par page, pagination par page entière ;
- * - défilement automatique toutes les 2 s, en boucle ; en pause pendant un
- *   toucher ou un glissement, repris ensuite ; arrêté hors de l'écran (focus)
- *   et quand « Réduire les animations » est activé (accessibilité) ;
- * - points de pagination sous le carrousel.
+ * - fenêtre de la hauteur d'une rangée de 2 cartes côte à côte (overflow masqué) ;
+ * - toutes les 2 s, la rangée suivante monte (Animated.timing sur translateY),
+ *   en boucle fluide après la 4e rangée ;
+ * - pause tant que l'utilisateur appuie ou maintient une carte, reprise ensuite ;
+ *   minuterie nettoyée au démontage et quand l'écran perd le focus ;
+ * - « Réduire les animations » activé : pas d'animation, les 4 rangées sont
+ *   affichées en grille (aucune culture n'est cachée) ;
+ * - points de pagination sous le bloc.
  */
 export function CarrouselCultures({ cultures, libelleBouton }: { cultures: CultureCarrousel[]; libelleBouton: string }) {
-  const pages = enPages(cultures);
-  const liste = useRef<FlatList<CultureCarrousel[]>>(null);
-  const [largeur, setLargeur] = useState(0);
-  const [page, setPage] = useState(0);
-  const pageRef = useRef(0);
-  const enPause = useRef(false);
+  const rangees = enRangees(cultures);
+  const nombre = rangees.length;
+  const [hauteur, setHauteur] = useState(0);
+  const [rangee, setRangee] = useState(0);
   const [animationsReduites, setAnimationsReduites] = useState(false);
+  const translation = useRef(new Animated.Value(0)).current;
+  const position = useRef(0);
+  const enPause = useRef(false);
 
   useEffect(() => {
     let actif = true;
@@ -44,21 +58,30 @@ export function CarrouselCultures({ cultures, libelleBouton }: { cultures: Cultu
     };
   }, []);
 
-  const allerA = useCallback((cible: number) => {
-    pageRef.current = cible;
-    setPage(cible);
-    liste.current?.scrollToOffset({ offset: cible * largeur, animated: true });
-  }, [largeur]);
+  const monter = useCallback(() => {
+    const cible = positionSuivante(position.current, nombre);
+    setRangee(rangeeAffichee(cible, nombre));
+    Animated.timing(translation, {
+      toValue: decalageVertical(cible, hauteur),
+      duration: DUREE_TRANSITION_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (!finished) return;
+      position.current = positionApresAnimation(cible, nombre);
+      if (position.current !== cible) translation.setValue(decalageVertical(position.current, hauteur));
+    });
+    position.current = cible;
+  }, [hauteur, nombre, translation]);
 
-  // Défilement automatique : seulement quand l'écran a le focus ; minuterie toujours nettoyée.
   useFocusEffect(
     useCallback(() => {
-      if (largeur <= 0 || pages.length < 2 || animationsReduites) return undefined;
+      if (hauteur <= 0 || nombre < 2 || animationsReduites) return undefined;
       const minuterie = setInterval(() => {
-        if (!enPause.current) allerA(pageSuivante(pageRef.current, pages.length));
+        if (!enPause.current) monter();
       }, INTERVALLE_CARROUSEL_MS);
       return () => clearInterval(minuterie);
-    }, [largeur, pages.length, animationsReduites, allerA]),
+    }, [hauteur, nombre, animationsReduites, monter]),
   );
 
   const suspendre = () => {
@@ -67,52 +90,63 @@ export function CarrouselCultures({ cultures, libelleBouton }: { cultures: Cultu
   const reprendre = () => {
     enPause.current = false;
   };
-  const surFinDeDefilement = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const cible = pageDuDecalage(e.nativeEvent.contentOffset.x, largeur, pages.length);
-    pageRef.current = cible;
-    setPage(cible);
-    reprendre();
-  };
 
-  const carte = largeurCarte(largeur);
+  if (animationsReduites) {
+    return (
+      <View style={styles.grilleStatique} testID="carrousel-cultures">
+        {rangees.map((paire) => (
+          <Rangee key={paire.map((c) => c.cle).join('+')} paire={paire} libelleBouton={libelleBouton} />
+        ))}
+      </View>
+    );
+  }
 
   return (
-    <View onLayout={(e) => setLargeur(e.nativeEvent.layout.width)} testID="carrousel-cultures">
-      {largeur > 0 ? (
-        <FlatList
-          ref={liste}
-          data={pages}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          keyExtractor={(paire) => paire.map((c) => c.cle).join('+')}
-          getItemLayout={(_, index) => ({ length: largeur, offset: largeur * index, index })}
-          onTouchStart={suspendre}
-          onScrollBeginDrag={suspendre}
-          onScrollEndDrag={reprendre}
-          onTouchEnd={reprendre}
-          onMomentumScrollEnd={surFinDeDefilement}
-          renderItem={({ item: paire }) => (
-            <View style={[styles.page, { width: largeur, gap: ECART_CARTES }]}>
-              {paire.map((culture) => (
-                <CarteCulture key={culture.cle} culture={culture} largeur={carte} libelleBouton={libelleBouton} />
-              ))}
+    <View testID="carrousel-cultures">
+      <View
+        style={[styles.fenetre, hauteur > 0 ? { height: hauteur } : styles.avantMesure]}
+        onTouchStart={suspendre}
+        onTouchEnd={reprendre}
+        onTouchCancel={reprendre}
+      >
+        <Animated.View style={{ transform: [{ translateY: translation }] }}>
+          {rangeesAvecBoucle(rangees).map((paire, index) => (
+            <View
+              key={`${index}-${paire.map((c) => c.cle).join('+')}`}
+              onLayout={index === 0 ? (e) => setHauteur(e.nativeEvent.layout.height) : undefined}
+              // La copie de boucle est décorative : masquée aux lecteurs d'écran.
+              accessibilityElementsHidden={index >= nombre}
+              importantForAccessibility={index >= nombre ? 'no-hide-descendants' : 'auto'}
+            >
+              <Rangee paire={paire} libelleBouton={libelleBouton} />
             </View>
-          )}
-        />
-      ) : null}
-      <View style={styles.points} accessibilityRole="adjustable" accessibilityLabel={`${page + 1} / ${pages.length}`}>
-        {pages.map((paire, index) => (
-          <View key={paire.map((c) => c.cle).join('+')} style={[styles.point, index === page ? styles.pointActif : null]} />
+          ))}
+        </Animated.View>
+      </View>
+      <View style={styles.points} accessibilityLabel={`${rangee + 1} / ${nombre}`}>
+        {rangees.map((paire, index) => (
+          <View key={paire.map((c) => c.cle).join('+')} style={[styles.point, index === rangee ? styles.pointActif : null]} />
         ))}
       </View>
     </View>
   );
 }
 
-function CarteCulture({ culture, largeur, libelleBouton }: { culture: CultureCarrousel; largeur: number; libelleBouton: string }) {
+/** Une rangée : deux cartes côte à côte, largeur égale. */
+function Rangee({ paire, libelleBouton }: { paire: CultureCarrousel[]; libelleBouton: string }) {
   return (
-    <View style={[styles.carte, { width: largeur }]}>
+    <View style={styles.rangee}>
+      {paire.map((culture) => (
+        <CarteCulture key={culture.cle} culture={culture} libelleBouton={libelleBouton} />
+      ))}
+      {paire.length === 1 ? <View style={styles.carteVide} /> : null}
+    </View>
+  );
+}
+
+function CarteCulture({ culture, libelleBouton }: { culture: CultureCarrousel; libelleBouton: string }) {
+  return (
+    <View style={styles.carte}>
       <Image source={culture.image} contentFit="cover" style={styles.image} accessibilityLabel={culture.libelle} transition={200} />
       <View style={styles.corps}>
         <Text preset="bodyMedium" color={ENCRE[900]} style={styles.titre} numberOfLines={1}>
@@ -134,14 +168,20 @@ function CarteCulture({ culture, largeur, libelleBouton }: { culture: CultureCar
 }
 
 const styles = StyleSheet.create({
-  page: { flexDirection: 'row' },
+  fenetre: { overflow: 'hidden' },
+  // Avant la mesure de la première rangée : rien d'affiché (pas d'éclair des 4 rangées).
+  avantMesure: { opacity: 0 },
+  grilleStatique: { gap: ECART_CARTES },
+  rangee: { flexDirection: 'row', gap: ECART_CARTES },
   carte: {
+    flex: 1,
     backgroundColor: COLORS.pureWhite,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
     borderColor: COLORS.lightBorder,
     overflow: 'hidden',
   },
+  carteVide: { flex: 1 },
   image: { width: '100%', height: 118, borderTopLeftRadius: RADIUS.lg, borderTopRightRadius: RADIUS.lg },
   corps: { padding: SPACING.sm, gap: SPACING.sm },
   titre: { fontWeight: '700' },

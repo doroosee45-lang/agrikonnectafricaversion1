@@ -160,7 +160,7 @@ const PRODUCTS: { cle: string; libelle: { fr: string; en: string }; image: numbe
   { cle: 'legumes', libelle: { fr: 'Légumes-feuilles', en: 'Leafy vegetables' }, image: CULTURE_IMAGES.legumes },
 ];
 
-/** Carrousel horizontal « deux par deux », défilement automatique toutes les 2 s (CarrouselCultures). */
+/** Carrousel VERTICAL « deux par deux » : une rangée de 2 cartes, la suivante monte toutes les 2 s (CarrouselCultures). */
 export function ProductsSection() {
   const { t, locale } = useI18n();
 

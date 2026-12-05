@@ -3,49 +3,71 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import {
-  CARTES_PAR_PAGE,
+  CARTES_PAR_RANGEE,
+  DUREE_TRANSITION_MS,
   ECART_CARTES,
   INTERVALLE_CARROUSEL_MS,
-  enPages,
-  largeurCarte,
-  pageDuDecalage,
-  pageSuivante,
+  decalageVertical,
+  enRangees,
+  positionApresAnimation,
+  positionSuivante,
+  rangeeAffichee,
+  rangeesAvecBoucle,
 } from '../src/components/public-site/home/carrousel-cultures.ts';
 
 const lire = (chemin: string) => readFileSync(new URL(chemin, import.meta.url), 'utf8');
 const CULTURES = ['manioc', 'mais', 'riz', 'arachide', 'plantain', 'cacao', 'cafe', 'legumes'];
 
-describe('Carrousel « Produits agricoles et productions » (accueil mobile)', () => {
-  it('8 cultures → 4 pages de 2 cartes côte à côte', () => {
-    assert.equal(CARTES_PAR_PAGE, 2);
-    const pages = enPages(CULTURES);
-    assert.equal(pages.length, 4);
-    assert.ok(pages.every((p) => p.length === 2));
-    assert.deepEqual(pages.flat(), CULTURES, 'ordre conservé');
-    assert.deepEqual(enPages(['a', 'b', 'c']), [['a', 'b'], ['c']]);
+describe('Carrousel VERTICAL « Produits agricoles et productions » (accueil mobile)', () => {
+  it('8 cultures → 4 rangées de 2 cartes côte à côte, écart 10 px', () => {
+    assert.equal(CARTES_PAR_RANGEE, 2);
+    assert.equal(ECART_CARTES, 10);
+    const rangees = enRangees(CULTURES);
+    assert.equal(rangees.length, 4);
+    assert.ok(rangees.every((r) => r.length === 2));
+    assert.deepEqual(rangees.flat(), CULTURES, 'ordre conservé');
   });
 
-  it('défilement automatique toutes les 2 s, en boucle', () => {
+  it('toutes les 2 s, la rangée suivante monte ; boucle fluide via la copie de la 1re rangée', () => {
     assert.equal(INTERVALLE_CARROUSEL_MS, 2000);
-    assert.deepEqual([0, 1, 2, 3].map((p) => pageSuivante(p, 4)), [1, 2, 3, 0]);
-    assert.equal(pageSuivante(0, 0), 0);
+    assert.ok(DUREE_TRANSITION_MS < INTERVALLE_CARROUSEL_MS);
+    const colonne = rangeesAvecBoucle(enRangees(CULTURES));
+    assert.equal(colonne.length, 5);
+    assert.deepEqual(colonne[4], colonne[0]);
+    // 0 → 1 → 2 → 3 → 4 (copie, affichée comme la 1re) → retour instantané à 0.
+    const suite = [0];
+    for (let i = 0; i < 4; i += 1) suite.push(positionSuivante(suite[suite.length - 1], 4));
+    assert.deepEqual(suite, [0, 1, 2, 3, 4]);
+    assert.equal(rangeeAffichee(4, 4), 0);
+    assert.equal(positionApresAnimation(4, 4), 0);
+    assert.equal(positionApresAnimation(2, 4), 2);
+    assert.equal(positionSuivante(0, 1), 0, 'une seule rangée : pas de défilement');
   });
 
-  it('page d’après le défilement manuel ; largeur des cartes', () => {
-    assert.equal(pageDuDecalage(0, 360, 4), 0);
-    assert.equal(pageDuDecalage(370, 360, 4), 1);
-    assert.equal(pageDuDecalage(5000, 360, 4), 3);
-    assert.equal(pageDuDecalage(-20, 360, 4), 0);
-    assert.equal(largeurCarte(360), (360 - ECART_CARTES) / 2);
+  it('montée verticale : translateY négatif, une hauteur de rangée par étape', () => {
+    assert.equal(decalageVertical(0, 180), 0);
+    assert.equal(decalageVertical(3, 180), -540);
   });
 
-  it('composant : pause au toucher, reprise, minuterie nettoyée, points de pagination', () => {
+  it('composant : vertical (translateY), fenêtre d’une rangée, pause au toucher, minuterie nettoyée, points', () => {
     const code = lire('../src/components/public-site/home/CarrouselCultures.tsx');
-    for (const motif of [/horizontal/, /pagingEnabled/, /onScrollBeginDrag=\{suspendre\}/, /onTouchStart=\{suspendre\}/, /onScrollEndDrag=\{reprendre\}/, /clearInterval\(minuterie\)/, /INTERVALLE_CARROUSEL_MS/, /styles\.points/]) {
+    for (const motif of [
+      /translateY: translation/,
+      /Animated\.timing/,
+      /overflow: 'hidden'/,
+      /height: hauteur/,
+      /flexDirection: 'row', gap: ECART_CARTES/,
+      /onTouchStart=\{suspendre\}/,
+      /onTouchEnd=\{reprendre\}/,
+      /clearInterval\(minuterie\)/,
+      /INTERVALLE_CARROUSEL_MS/,
+      /styles\.points/,
+      /numberOfLines=\{1\}/,
+      /router\.push\('\/farmers'/,
+    ]) {
       assert.match(code, motif);
     }
-    assert.match(code, /numberOfLines=\{1\}/);
-    assert.match(code, /router\.push\('\/farmers'/, 'même navigation qu’avant');
+    assert.doesNotMatch(code, /horizontal|FlatList|pagingEnabled/, 'plus de carrousel horizontal');
   });
 
   it('section : un seul nom par culture (plus de « Cassava / Manioc »), carrousel monté', () => {
