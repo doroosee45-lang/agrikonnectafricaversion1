@@ -13,6 +13,7 @@ import { SectionActualitesAccueil } from '@/components/public-site/actualites/Ac
 import { CartePhoto } from '@/components/public-site/CartePhoto';
 import { imageContenu } from '@/components/public-site/contenu/PagesContenu';
 import { FILIERES, tx, type IdProfil } from '@/lib/contenu-public';
+import { CarrouselCultures } from './CarrouselCultures';
 
 /**
  * Sections de l'accueil mobile — miroir exact du site web
@@ -147,20 +148,21 @@ export function HomeIntroSection() {
 /* ────────────────────────────────────────────────────────────
  * 4 · Produits agricoles et productions disponibles.
  * ──────────────────────────────────────────────────────────── */
-const PRODUCTS: { label: string; image: number }[] = [
-  { get label() { return tr('ui.cassavaManioc'); }, image: CULTURE_IMAGES.manioc },
-  { get label() { return tr('ui.mais'); }, image: CULTURE_IMAGES.mais },
-  { get label() { return tr('ui.riz'); }, image: CULTURE_IMAGES.riz },
-  { get label() { return tr('ui.arachide'); }, image: CULTURE_IMAGES.arachide },
-  { get label() { return tr('ui.plantain'); }, image: CULTURE_IMAGES.plantain },
-  { get label() { return tr('ui.cacao'); }, image: CULTURE_IMAGES.cacao },
-  { get label() { return tr('ui.cafe'); }, image: CULTURE_IMAGES.cafe },
-  { get label() { return tr('ui.legumesFeuilles'); }, image: CULTURE_IMAGES.legumes },
+// Un seul nom par culture et par langue (plus de doublet « Cassava / Manioc »).
+const PRODUCTS: { cle: string; libelle: { fr: string; en: string }; image: number }[] = [
+  { cle: 'manioc', libelle: { fr: 'Manioc', en: 'Cassava' }, image: CULTURE_IMAGES.manioc },
+  { cle: 'mais', libelle: { fr: 'Maïs', en: 'Maize' }, image: CULTURE_IMAGES.mais },
+  { cle: 'riz', libelle: { fr: 'Riz', en: 'Rice' }, image: CULTURE_IMAGES.riz },
+  { cle: 'arachide', libelle: { fr: 'Arachide', en: 'Groundnut' }, image: CULTURE_IMAGES.arachide },
+  { cle: 'plantain', libelle: { fr: 'Plantain', en: 'Plantain' }, image: CULTURE_IMAGES.plantain },
+  { cle: 'cacao', libelle: { fr: 'Cacao', en: 'Cocoa' }, image: CULTURE_IMAGES.cacao },
+  { cle: 'cafe', libelle: { fr: 'Café', en: 'Coffee' }, image: CULTURE_IMAGES.cafe },
+  { cle: 'legumes', libelle: { fr: 'Légumes-feuilles', en: 'Leafy vegetables' }, image: CULTURE_IMAGES.legumes },
 ];
 
+/** Carrousel horizontal « deux par deux », défilement automatique toutes les 2 s (CarrouselCultures). */
 export function ProductsSection() {
-  const { t } = useI18n();
-  const columns = useGridColumns();
+  const { t, locale } = useI18n();
 
   return (
     <Section compact
@@ -169,24 +171,12 @@ export function ProductsSection() {
       title={t('ui.produitsAgricolesEtProductions')}
       subtitle={t('ui.retrouvezLesCulturesEtLesProductions')}
     >
-      <View style={styles.grid}>
-        {PRODUCTS.map((produit, index) => (
-          <Reveal
-            key={produit.label}
-            index={index % columns}
-            variant="up"
-            style={[styles.cell, { width: `${100 / columns}%` }]}
-          >
-            <MediaCard
-              image={produit.image}
-              title={produit.label}
-              ctaLabel={t('ui.voirLesProducteurs')}
-              ctaVariant="outline"
-              onPress={() => router.push('/farmers' as never)}
-            />
-          </Reveal>
-        ))}
-      </View>
+      <Reveal variant="up">
+        <CarrouselCultures
+          cultures={PRODUCTS.map((p) => ({ cle: p.cle, libelle: locale === 'en' ? p.libelle.en : p.libelle.fr, image: p.image }))}
+          libelleBouton={t('ui.voirLesProducteurs')}
+        />
+      </Reveal>
     </Section>
   );
 }
