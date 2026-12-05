@@ -1,10 +1,11 @@
 /**
  * Carrousel HORIZONTAL de l'accueil mobile — logique PURE (testée :
- * tests/carrousel-filieres.test.mts, tests/carrousel-opportunites.test.mts).
+ * tests/carrousel-filieres.test.mts, tests/carrousel-opportunites.test.mts,
+ * tests/carrousel-services.test.mts).
  *
  * Pages de N cartes côte à côte, défilement automatique, retour au début après
  * la dernière page. Utilisé par « Filières » (2 par page, 4 s) et
- * « Opportunités » (1 par page, 5 s).
+ * « Opportunités » et « Services » (1 par page, 5 s).
  */
 
 /** Intervalle du défilement automatique des filières (ms). */
@@ -12,6 +13,9 @@ export const INTERVALLE_FILIERES_MS = 4000;
 
 /** Intervalle du défilement automatique des opportunités (ms). */
 export const INTERVALLE_OPPORTUNITES_MS = 5000;
+
+/** Intervalle du défilement automatique des services (ms). */
+export const INTERVALLE_SERVICES_MS = 5000;
 
 /** Cartes par page (« deux par deux »). */
 export const CARTES_PAR_PAGE = 2;

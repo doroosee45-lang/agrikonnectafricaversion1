@@ -31,11 +31,13 @@ describe('Carrousel HORIZONTAL « Opportunités de marché » (accueil mobile)',
       /<CarrouselHorizontal/,
       /parPage=\{1\}/,
       /intervalleMs=\{INTERVALLE_OPPORTUNITES_MS\}/,
-      /COULEUR_ACTIVE/,
-      /COULEUR_INDICATEUR/,
-      /numberOfLines=\{3\}/,
+      /<CartePleineLargeur/,
     ]) {
       assert.match(code, motif);
+    }
+    const carte = lire('../src/components/public-site/home/CartePleineLargeur.tsx');
+    for (const motif of [/COULEUR_ACTIVE/, /COULEUR_INDICATEUR/, /numberOfLines=\{3\}/, /RADIUS\.lg/]) {
+      assert.match(carte, motif);
     }
   });
 

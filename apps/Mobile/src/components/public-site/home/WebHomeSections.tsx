@@ -1,21 +1,20 @@
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-import { Button, Card, PressableScale, Reveal, Section, Text } from '@/components/ui';
-import type { ButtonVariant } from '@/components/ui';
+import { Button, PressableScale, Reveal, Section, Text } from '@/components/ui';
 import { COLORS } from '@/theme/colors';
 import { CREME, ENCRE, VERT } from '@/theme/agrikonnect';
 import { RADIUS, SPACING } from '@/theme/space';
 import { useI18n, tr } from '@/i18n';
 import { SectionActualitesAccueil } from '@/components/public-site/actualites/Actualites';
-import { CartePhoto } from '@/components/public-site/CartePhoto';
 import { imageContenu } from '@/components/public-site/contenu/PagesContenu';
 import { FILIERES, tx, type IdProfil } from '@/lib/contenu-public';
 import { CarrouselCultures } from './CarrouselCultures';
 import { CarrouselFilieres } from './CarrouselFilieres';
 import { CarrouselOpportunites } from './CarrouselOpportunites';
+import { CarrouselServices } from './CarrouselServices';
 
 /**
  * Sections de l'accueil mobile — miroir exact du site web
@@ -69,49 +68,6 @@ const HERO_IMAGES = {
   solAnalyse: require('../../../../assets/hero/sol-analyse.jpg'),
   technologieCapteurs: require('../../../../assets/hero/technologie-capteurs.jpg'),
 };
-
-/* ────────────────────────────────────────────────────────────
- * Petits outils de mise en page (grille responsive, carte illustrée).
- * ──────────────────────────────────────────────────────────── */
-function useGridColumns(): number {
-  const { width } = useWindowDimensions();
-  return width >= 1000 ? 3 : width >= 640 ? 2 : 1;
-}
-
-interface MediaCardProps {
-  image: number;
-  title: string;
-  body?: string;
-  ctaLabel: string;
-  ctaVariant?: ButtonVariant;
-  onPress: () => void;
-}
-
-/** Carte illustrée : image pleine largeur, titre, texte court, un bouton. */
-function MediaCard({ image, title, body, ctaLabel, ctaVariant = 'ghost', onPress }: MediaCardProps) {
-  return (
-    <Card tone="white" style={styles.card}>
-      <Image
-        source={image}
-        contentFit="cover"
-        style={styles.cardImage}
-        accessibilityLabel={title}
-        transition={200}
-      />
-      <View style={styles.cardBody}>
-        <Text preset="h3" color={ENCRE[900]}>
-          {title}
-        </Text>
-        {body ? (
-          <Text preset="bodySm" color={COLORS.slateGray} style={styles.cardText}>
-            {body}
-          </Text>
-        ) : null}
-        <Button label={ctaLabel} variant={ctaVariant} size="sm" onPress={onPress} style={styles.cardButton} />
-      </View>
-    </Card>
-  );
-}
 
 /* ────────────────────────────────────────────────────────────
  * 2 · Présentation / proposition de valeur.
@@ -403,9 +359,9 @@ const PLATFORM_FEATURES: {
   },
 ];
 
+/** Carrousel HORIZONTAL classique : un service pleine largeur, suivant toutes les 5 s (CarrouselServices). */
 export function HomeServicesSection() {
   const { t } = useI18n();
-  const columns = useGridColumns();
 
   return (
     <Section compact
@@ -414,28 +370,12 @@ export function HomeServicesSection() {
       title={t('ui.unePlateformeCompletePourLAgriculture')}
       subtitle={t('ui.deLaParcelleAuMarcheEn')}
     >
-      <View style={styles.grid}>
-        {PLATFORM_FEATURES.map((service, index) => (
-          <Reveal
-            key={service.id}
-            index={index % columns}
-            variant="up"
-            style={[styles.cell, { width: `${100 / columns}%` }]}
-          >
-            {/* Même style que les cartes de la page Services (photo + dégradé + bouton terre). */}
-            <CartePhoto
-              numero={index + 1}
-              image={service.image}
-              alt={service.title}
-              titre={service.title}
-              resume={service.body}
-              lignesResume={4}
-              libelleBouton={t('ui.ouvrir')}
-              onPress={() => router.push('/services' as never)}
-            />
-          </Reveal>
-        ))}
-      </View>
+      <Reveal variant="up">
+        <CarrouselServices
+          services={PLATFORM_FEATURES.map((s) => ({ id: s.id, icone: s.icon, titre: s.title, description: s.body, image: s.image }))}
+          libelleBouton={t('ui.ouvrir')}
+        />
+      </Reveal>
     </Section>
   );
 }
@@ -525,36 +465,6 @@ export function PartnerCtaSection() {
 }
 
 const styles = StyleSheet.create({
-  /* Grille responsive : une, deux ou trois colonnes. */
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginHorizontal: -SPACING.sm,
-  },
-  cell: {
-    paddingHorizontal: SPACING.sm,
-    paddingBottom: SPACING.lg,
-  },
-  /* Carte illustrée commune. */
-  card: {
-    flex: 1,
-    overflow: 'hidden',
-  },
-  cardImage: {
-    width: '100%',
-    height: 132,
-  },
-  cardBody: {
-    gap: SPACING.sm,
-    padding: SPACING.lg,
-  },
-  cardText: {
-    flex: 1,
-  },
-  cardButton: {
-    alignSelf: 'flex-start',
-    marginTop: SPACING.xs,
-  },
   serviceIcon: {
     width: 36,
     height: 36,
