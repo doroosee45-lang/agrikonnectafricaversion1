@@ -17,19 +17,44 @@
  * Le calcul se fait à chaque requête (INV-15) : aucune dépendance à un job.
  */
 import { prisma } from '../config/prisma.js';
+import { logger } from './http/logger.js';
 
 /** DC-A9 — nombre maximal de blocages actifs par utilisateur. */
 export const MAX_BLOCAGES_ACTIFS = 500;
 
 const uniques = (ids) => [...new Set((ids ?? []).filter(Boolean).map(String))];
 
+/**
+ * Lecture tolérante des blocages : si la table `user_blocks` n'existe pas
+ * encore (base déployée sans la migration P-02 `20261204120300_p02_user_blocks`,
+ * erreur Prisma P2021), AUCUN blocage ne peut exister — la lecture renvoie donc
+ * « aucun », au lieu de faire échouer en 500 toute la messagerie (liste des
+ * conversations, fil). L'erreur est journalisée pour appliquer la migration.
+ * Toute autre erreur remonte normalement. Les ÉCRITURES (bloquer) ne sont pas
+ * concernées : elles échouent tant que la migration n'est pas appliquée.
+ */
+export const TABLE_ABSENTE = 'P2021';
+let alerteTableAbsente = false;
+export const lectureBlocages = async (lecture, parDefaut) => {
+  try {
+    return await lecture();
+  } catch (erreur) {
+    if (erreur?.code !== TABLE_ABSENTE) throw erreur;
+    if (!alerteTableAbsente) {
+      alerteTableAbsente = true;
+      logger.error('[userBlocks] table user_blocks absente : migrations P-02 non appliquées (npx prisma migrate deploy). Blocages ignorés en lecture.');
+    }
+    return parDefaut;
+  }
+};
+
 /** Identifiants des utilisateurs que `lecteurId` bloque actuellement (PV i). */
 export const utilisateursBloquesPar = async (lecteurId, db = prisma) => {
   if (!lecteurId) return [];
-  const lignes = await db.userBlock.findMany({
+  const lignes = await lectureBlocages(() => db.userBlock.findMany({
     where: { blockerId: lecteurId },
     select: { blockedId: true },
-  });
+  }), []);
   return lignes.map((l) => l.blockedId);
 };
 
@@ -43,17 +68,17 @@ export const bloqueursDe = async (expediteurId, candidats = null, db = prisma) =
   if (!expediteurId) return [];
   const filtre = candidats ? uniques(candidats) : null;
   if (filtre && filtre.length === 0) return [];
-  const lignes = await db.userBlock.findMany({
+  const lignes = await lectureBlocages(() => db.userBlock.findMany({
     where: { blockedId: expediteurId, ...(filtre ? { blockerId: { in: filtre } } : {}) },
     select: { blockerId: true },
-  });
+  }), []);
   return lignes.map((l) => l.blockerId);
 };
 
 /** PR — vrai si l'un des deux bloque actuellement l'autre. */
 export const relationBloquee = async (a, b, db = prisma) => {
   if (!a || !b || a === b) return false;
-  const ligne = await db.userBlock.findFirst({
+  const ligne = await lectureBlocages(() => db.userBlock.findFirst({
     where: {
       OR: [
         { blockerId: a, blockedId: b },
@@ -61,7 +86,7 @@ export const relationBloquee = async (a, b, db = prisma) => {
       ],
     },
     select: { id: true },
-  });
+  }), null);
   return Boolean(ligne);
 };
 
@@ -72,7 +97,7 @@ export const relationBloquee = async (a, b, db = prisma) => {
 export const relationsBloquees = async (userId, autres, db = prisma) => {
   const cibles = uniques(autres).filter((id) => id !== userId);
   if (!userId || cibles.length === 0) return new Set();
-  const lignes = await db.userBlock.findMany({
+  const lignes = await lectureBlocages(() => db.userBlock.findMany({
     where: {
       OR: [
         { blockerId: userId, blockedId: { in: cibles } },
@@ -80,7 +105,7 @@ export const relationsBloquees = async (userId, autres, db = prisma) => {
       ],
     },
     select: { blockerId: true, blockedId: true },
-  });
+  }), []);
   return new Set(lignes.map((l) => (l.blockerId === userId ? l.blockedId : l.blockerId)));
 };
 
@@ -90,10 +115,10 @@ export const relationsBloquees = async (userId, autres, db = prisma) => {
  */
 export const toutesRelationsBloquees = async (userId, db = prisma) => {
   if (!userId) return [];
-  const lignes = await db.userBlock.findMany({
+  const lignes = await lectureBlocages(() => db.userBlock.findMany({
     where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
     select: { blockerId: true, blockedId: true },
-  });
+  }), []);
   return uniques(lignes.map((l) => (l.blockerId === userId ? l.blockedId : l.blockerId)));
 };
 

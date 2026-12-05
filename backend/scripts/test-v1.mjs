@@ -90,6 +90,8 @@ export const TESTS_UNITAIRES_V1 = [
   'tests/rateLimitFailSafe.test.mjs',
   // P-02 : motifs, cycle MESSAGE, PV/PR, préférences DN-2, TSEC-06 et TSEC-09.
   'tests/p02Unitaires.test.mjs',
+  // Messagerie : base de production en retard de migration P-02, anciennes données NULL.
+  'tests/messagingProdTolerance.test.mjs',
 ];
 
 export const TESTS_E2E_V1 = [

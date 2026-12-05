@@ -524,6 +524,27 @@ export const removeGroupMember = async (conversationId, orgId, req) => {
   return updated;
 };
 
+/**
+ * Colonnes de `conversations` lues par la liste et le fil : celles du socle,
+ * présentes dans toute base de production. Les colonnes P-02
+ * (`initiator_user_id`, `target_user_id`, migration 20261204120400) ne sont
+ * pas lues ici : une base où cette migration manque répondait 500 (P2022,
+ * colonne inexistante) sur ces deux lectures. Elles restent utilisées à la
+ * création d'une conversation directe.
+ */
+export const COLONNES_CONVERSATION = {
+  id: true,
+  subjectType: true,
+  subjectId: true,
+  participantOrgIds: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+};
+
+/** Message tolérant aux anciennes données (tableaux NULL en base). */
+const messageTolerant = (m) => (m ? { ...m, readBy: m.readBy ?? [], attachments: m.attachments ?? [] } : m);
+
 export const listConversations = async (query, req) => {
   const { page, limit } = query;
   const where = { participantOrgIds: { has: req.tenant.organizationId } };
@@ -536,7 +557,7 @@ export const listConversations = async (query, req) => {
       skip: (page - 1) * limit,
       take: limit,
       orderBy: { updatedAt: 'desc' },
-      include: { messages: { where: visibles, orderBy: { createdAt: 'desc' }, take: 1 } },
+      select: { ...COLONNES_CONVERSATION, messages: { where: visibles, orderBy: { createdAt: 'desc' }, take: 1 } },
     }),
     prisma.conversation.count({ where }),
   ]);
@@ -554,14 +575,20 @@ export const listConversations = async (query, req) => {
   });
   const unreadByConversation = new Map(unreadGroups.map((g) => [g.conversationId, g._count._all]));
 
-  const allOrgIds = [...new Set(items.flatMap((c) => c.participantOrgIds))];
+  const allOrgIds = [...new Set(items.flatMap((c) => c.participantOrgIds ?? []).filter(Boolean))];
   const orgRows = allOrgIds.length > 0
     ? await prisma.$queryRaw`SELECT id, name, type::text AS type, country_code AS "countryCode", NULL AS "avatarUrl" FROM organizations WHERE id = ANY(${allOrgIds}::text[])`
     : [];
   const orgMap = new Map(orgRows.map((o) => [o.id, o]));
   const relations = new Set(await toutesRelationsBloquees(req.user.id));
   return {
-    items: items.map((conversation) => {
+    items: items.map((brute) => {
+      // Anciennes données : participants ou messages NULL en base → listes vides.
+      const conversation = {
+        ...brute,
+        participantOrgIds: brute.participantOrgIds ?? [],
+        messages: (brute.messages ?? []).map(messageTolerant),
+      };
       const unread = unreadByConversation.get(conversation.id) ?? 0;
       const otherIds = conversation.participantOrgIds.filter((id) => id !== req.tenant.organizationId);
       const participants = conversation.participantOrgIds.map((id) => orgMap.get(id) ?? { id, name: "Membre", type: "INDIVIDUAL", countryCode: "", avatarUrl: null });
@@ -597,8 +624,8 @@ export const listConversations = async (query, req) => {
  * Pagination par curseur : `?before=<ISO>&limit=30` pour remonter le fil.
  */
 export const listMessages = async (conversationId, query, req) => {
-  const conversation = await prisma.conversation.findUnique({ where: { id: conversationId } });
-  if (!conversation || !conversation.participantOrgIds.includes(req.tenant.organizationId)) {
+  const conversation = await prisma.conversation.findUnique({ where: { id: conversationId }, select: COLONNES_CONVERSATION });
+  if (!conversation || !(conversation.participantOrgIds ?? []).includes(req.tenant.organizationId)) {
     throw ApiError.notFound('Conversation introuvable');
   }
 
@@ -618,7 +645,7 @@ export const listMessages = async (conversationId, query, req) => {
   });
 
   const hasMore = rows.length > limit;
-  const items = rows.slice(0, limit).reverse();
+  const items = rows.slice(0, limit).reverse().map(messageTolerant);
 
   // Accusé de lecture : une seule écriture pour tous les messages non lus
   // (P-02 : seulement les messages VISIBLES pour ce lecteur).
@@ -649,7 +676,7 @@ export const listMessages = async (conversationId, query, req) => {
         ? message
         : { ...message, readBy: [...(message.readBy ?? []), req.user.id] },
     ),
-    conversation.participantOrgIds,
+    conversation.participantOrgIds ?? [],
   );
 
   return {
@@ -658,7 +685,7 @@ export const listMessages = async (conversationId, query, req) => {
       subjectType: conversation.subjectType,
       subjectId: conversation.subjectId,
       status: conversation.status,
-      participants: conversation.participantOrgIds,
+      participants: conversation.participantOrgIds ?? [],
     },
     items: withReadReceipt,
     hasMore,

@@ -23,8 +23,12 @@ services:
     branch: main
     autoDeploy: false
     rootDir: backend
-    # Dépendances d'exécution seules ; client Prisma généré avec la version verrouillée (5.22.0).
-    buildCommand: npm ci --omit=dev && npx --yes prisma@5.22.0 generate
+    # Dépendances d'exécution seules ; client Prisma généré avec la version verrouillée (5.22.0),
+    # puis migrations appliquées à CHAQUE déploiement (`migrate deploy` : n'applique que les
+    # migrations manquantes, jamais de reset ; passe par DIRECT_URL). Sans cette étape, une base
+    # sans les migrations P-02 faisait répondre 500 à la messagerie. Une migration en échec fait
+    # échouer le build : Render garde alors la version en service.
+    buildCommand: npm ci --omit=dev && npx --yes prisma@5.22.0 generate && npx --yes prisma@5.22.0 migrate deploy
     # = `npm start` de backend/package.json. Le serveur écoute sur $PORT (fourni par Render) et 0.0.0.0.
     startCommand: node src/server.js
     healthCheckPath: /api/v1/health
