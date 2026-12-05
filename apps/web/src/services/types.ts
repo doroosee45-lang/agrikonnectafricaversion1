@@ -1178,6 +1178,8 @@ export interface MessageItem {
   senderOrgId: string;
   body: string;
   attachments: string[];
+  /** URL signées des pièces jointes, alignées sur `attachments` (null si non signable). */
+  attachmentUrls?: Array<string | null>;
   readBy: string[];
   createdAt: string;
 }
@@ -1203,10 +1205,13 @@ export interface ConversationListResult {
   totalUnread: number;
 }
 
+/**
+ * Réponse de GET /messaging/conversations/:id/messages : `{ conversation, messages }`
+ * (pagination `hasMore` / `nextCursor` dans `meta`). Même lecture que Mobile.
+ */
 export interface ConversationThreadResult {
-  items: MessageItem[];
-  hasMore: boolean;
-  nextCursor: string | null;
+  conversation?: { id: string; subjectType?: string; subjectId?: string | null; status?: string };
+  messages: MessageItem[];
 }
 
 // ─── Coopératives & organisations ─────────────────────────────

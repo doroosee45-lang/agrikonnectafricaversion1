@@ -132,7 +132,7 @@ beforeEach(() => {
   useAuthStore.setState({ status: 'authenticated', user: { id: 'u_moi' } as never, permissions: ['messages.read', 'messages.write'] });
   vi.mocked(messagingApi.contacts).mockResolvedValue({ data: { items: [] } } as never);
   vi.mocked(messagingApi.callsHistory).mockResolvedValue({ data: { items: [] } } as never);
-  messages.mockResolvedValue({ data: { items: fil } } as never);
+  messages.mockResolvedValue({ data: { conversation: { id: "conv_1" }, messages: fil } } as never); // forme réelle du serveur
 });
 afterEach(() => cleanup());
 

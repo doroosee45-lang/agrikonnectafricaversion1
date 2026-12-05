@@ -7,10 +7,11 @@ import { api } from '@/services/http';
 import { blocksApi, messagingApi } from '@/services/endpoints';
 import { queryKeys } from '@/services/query';
 import { useAuthStore } from '@/store/auth';
-import { formatRelative } from '@/lib/format';
+import { apercuMessage, construireFilWeb, filtrerAppels, filtrerConversations, heureListe, horodatageListe, initiales, libelleSousTitre, PICTO_APERCU, teinte, trierConversations } from '@/features/messaging/listeConversations';
 import { useI18n } from '@/i18n';
 import { COLORS } from '@/theme';
 import { CallButton } from '@/features/calls/CallButton';
+import { useBreakpoint } from '@/design-system';
 import { construireSignalement, discussionOuverte, libelleDiscussionFermee, MOTIFS_SIGNALEMENT, nomBloque, peutBloquer, peutSignaler, PRECISION_MAX, type CodeMotif } from '@/features/messaging/moderation';
 
 type TabKey = 'DIRECT' | 'GROUP' | 'CALLS';
@@ -25,8 +26,17 @@ interface EnrichedConv {
   updatedAt: string;
   adminOrgId?: string | null;
   participants?: Array<{ id: string; name: string; type: string; countryCode: string }>;
-  lastMessage?: { body?: string } | null;
+  lastMessage?: { body?: string; createdAt?: string } | null;
 }
+
+/**
+ * Liste ⇄ discussion : `/app/messages` et `/app/messages/:id` sont deux routes,
+ * donc la page est remontée à chaque ouverture / retour. Sur Mobile, l'écran
+ * liste reste monté sous la discussion : au retour, l'onglet et la recherche
+ * sont conservés. On reproduit ce comportement pour ce seul aller-retour
+ * (mémoire de session en RAM, consommée au montage suivant).
+ */
+const memoireListe: { onglet: TabKey; recherche: string; aReprendre: boolean } = { onglet: 'DIRECT', recherche: '', aReprendre: false };
 
 export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: TabKey }) {
   const { t, locale } = useI18n();
@@ -39,14 +49,33 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
   const permissions = useAuthStore((s) => s.permissions);
   const canWrite = permissions.includes('messages.write') || permissions.includes('*');
 
-  const [tab, setTab] = useState<TabKey>(initialTab);
-  useEffect(() => setTab(initialTab), [initialTab]);
+  // Responsive : ordinateur (≥ 1024 px) inchangé ; tablette (768–1023 px) resserrée ;
+  // téléphone (< 768 px) : une seule colonne, liste OU discussion, avec retour.
+  const estTablette = useBreakpoint('md');
+  const estOrdinateur = useBreakpoint('lg');
+  const estTelephone = !estTablette;
+
+  // Initialiseur pur (StrictMode peut l'appeler deux fois) ; la reprise est consommée après le montage.
+  const [reprise] = useState(() => (memoireListe.aReprendre ? { onglet: memoireListe.onglet, recherche: memoireListe.recherche } : null));
+  useEffect(() => {
+    memoireListe.aReprendre = false;
+  }, []);
+  const [tab, setTab] = useState<TabKey>(reprise?.onglet ?? initialTab);
+  const ongletInitialPrecedent = useRef(initialTab);
+  useEffect(() => {
+    // Changement de route (/app/messages ⇄ /app/calls) sans remontage : l'onglet suit la route.
+    if (ongletInitialPrecedent.current === initialTab) return;
+    ongletInitialPrecedent.current = initialTab;
+    setTab(initialTab);
+  }, [initialTab]);
   const [selectedId, setSelectedId] = useState<string>(routeConvId ?? '');
   const activeId = routeConvId || selectedId;
 
   const [showComposer, setShowComposer] = useState(false);
   const [composerMode, setComposerMode] = useState<'DIRECT' | 'GROUP'>('DIRECT');
   const [search, setSearch] = useState('');
+  // Filtre d'affichage local de la liste (aucun appel serveur), comme sur Mobile.
+  const [listSearch, setListSearch] = useState(reprise?.recherche ?? '');
   const [groupName, setGroupName] = useState('');
   const [groupDesc, setGroupDesc] = useState('');
   const [pickedOrgs, setPickedOrgs] = useState<string[]>([]);
@@ -75,7 +104,7 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
     queryKey: queryKeys.messaging.conversations,
     queryFn: () => messagingApi.conversations({ limit: 80 }).then((r) => r.data),
     enabled: isAuthenticated,
-    refetchInterval: 5000,
+    refetchInterval: 6000,
   });
 
   const contactsQuery = useQuery({
@@ -98,11 +127,36 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
     refetchInterval: 4000,
   });
 
+  const memoriserListe = () => {
+    memoireListe.onglet = tab;
+    memoireListe.recherche = listSearch;
+    memoireListe.aReprendre = true;
+  };
+
   const selectConv = (cid: string) => {
+    memoriserListe();
     setSelectedId(cid);
     setReplyTo(null);
     navigate('/app/messages/' + cid);
   };
+
+  // Téléphone : retour de la discussion vers la liste.
+  const revenirALaListe = () => {
+    memoriserListe();
+    setSelectedId('');
+    setReplyTo(null);
+    navigate('/app/messages');
+  };
+
+  // Petites actions des bulles : cible tactile agrandie sur téléphone et tablette.
+  const styleActionBulle = (couleur: string) => ({
+    border: 'none',
+    background: 'transparent',
+    color: couleur,
+    fontSize: estOrdinateur ? 11 : 12,
+    cursor: 'pointer',
+    ...(estOrdinateur ? {} : { padding: '6px 8px', minHeight: 32 }),
+  });
 
   const startDirect = useMutation({
     mutationFn: (targetOrgId: string) =>
@@ -280,9 +334,7 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
     }
   };
 
-  const allConvs = ((convsQuery.data as { items?: EnrichedConv[] } | undefined)?.items ?? []).sort(
-    (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-  );
+  const allConvs = trierConversations((convsQuery.data as { items?: EnrichedConv[] } | undefined)?.items ?? []);
   const directConvs = allConvs.filter((c) => c.subjectType !== 'GROUP');
   const groupConvs = allConvs.filter((c) => c.subjectType === 'GROUP');
   const activeConv = allConvs.find((c) => c.id === activeId);
@@ -291,14 +343,29 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
   const corpsSignalement = construireSignalement(codeMotif, precision);
   const contacts = (contactsQuery.data ?? []).filter((c) => `${c.name} ${c.type} ${c.countryCode}`.toLowerCase().includes(search.toLowerCase()));
   const calls = callsQuery.data ?? [];
-  const messages = (threadQuery.data as { items?: Array<{ id: string; senderId: string; body: string; attachments: string[]; createdAt: string }> } | undefined)?.items ?? [];
+  const fr = locale !== 'en';
+  const unreadTotal = directConvs.reduce((n, c) => n + (c.unread ?? 0), 0);
+  const unreadGroups = groupConvs.reduce((n, c) => n + (c.unread ?? 0), 0);
+  const visibleConvs = filtrerConversations(tab === 'DIRECT' ? directConvs : groupConvs, listSearch);
+  const visibleCalls = filtrerAppels(calls, listSearch);
+  // Le serveur renvoie le fil sous `messages` (comme le lit Mobile), pas `items`.
+  const messages = threadQuery.data?.messages ?? [];
 
   return (
-    <Section>
+    <Section style={estTelephone ? { padding: '16px 10px' } : !estOrdinateur ? { padding: '32px 16px' } : undefined}>
       <AuthGate isAuthenticated={isAuthenticated} title={titre} description={t('ui.filDeDiscussion')} icon="💬">
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 360px) 1fr', gap: 16, minHeight: 580, alignItems: 'stretch' }}>
-          {/* Panneau Gauche : Discussions · Groupes · Appels + Bouton + */}
-          <Card tone="white" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 14 }}>
+        <div
+          data-testid="messagerie-grille"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: estOrdinateur ? 'minmax(300px, 360px) minmax(0, 1fr)' : estTablette ? 'minmax(240px, 300px) minmax(0, 1fr)' : 'minmax(0, 1fr)',
+            gap: estOrdinateur ? 16 : 12,
+            minHeight: estTelephone ? undefined : 580,
+            alignItems: 'stretch',
+          }}
+        >
+          {/* Panneau Gauche : Discussions · Groupes · Appels + Bouton + (téléphone : masqué pendant une discussion) */}
+          <Card tone="white" style={{ display: estTelephone && activeId ? 'none' : 'flex', flexDirection: 'column', gap: 12, padding: estTelephone ? 12 : 14, minWidth: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
               <Text preset="h3" color={COLORS.forestGreen}>{titre}</Text>
               {canWrite && tab !== 'CALLS' ? (
@@ -306,21 +373,43 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
               ) : null}
             </div>
 
-            <div style={{ display: 'flex', gap: 4, background: '#f1f5f9', padding: 4, borderRadius: 999 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#f1f5f9', borderRadius: 12, padding: '0 12px', minHeight: estOrdinateur ? 38 : 44 }}>
+              <span aria-hidden="true" style={{ color: COLORS.slateGray, fontSize: 14 }}>🔍</span>
+              <input
+                type="search"
+                value={listSearch}
+                onChange={(e) => setListSearch(e.target.value)}
+                placeholder={tab === 'CALLS' ? (fr ? 'Rechercher un appel' : 'Search calls') : fr ? 'Rechercher une discussion' : 'Search conversations'}
+                aria-label={tab === 'CALLS' ? (fr ? 'Rechercher un appel' : 'Search calls') : fr ? 'Rechercher une discussion' : 'Search conversations'}
+                autoComplete="off"
+                style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontSize: estTelephone ? 16 : 14, color: COLORS.textPrimary, padding: '8px 0' }}
+              />
+              {listSearch.length > 0 ? (
+                <button type="button" onClick={() => setListSearch('')} aria-label="Effacer" style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: COLORS.slateGray, fontSize: 14, minWidth: 32, minHeight: 32 }}>✕</button>
+              ) : null}
+            </div>
+
+            <div role="tablist" style={{ display: 'flex', gap: 4, background: '#f1f5f9', padding: 4, borderRadius: 999 }}>
               {([
-                { key: 'DIRECT', label: `Discussions (${directConvs.length})` },
-                { key: 'GROUP', label: `Groupes (${groupConvs.length})` },
-                { key: 'CALLS', label: 'Appels' },
+                { key: 'DIRECT', label: fr ? 'Discussions' : 'Chats', compteur: unreadTotal },
+                { key: 'GROUP', label: fr ? 'Groupes' : 'Groups', compteur: unreadGroups },
+                { key: 'CALLS', label: fr ? 'Appels' : 'Calls', compteur: 0 },
               ] as const).map((item) => (
                 <button
                   key={item.key}
                   type="button"
+                  role="tab"
+                  aria-selected={tab === item.key}
                   onClick={() => setTab(item.key)}
                   style={{
-                    flex: 1,
+                    // Libellé et compteur de non-lus sur une ligne (comme les onglets Mobile).
+                    flex: '1 1 auto',
+                    whiteSpace: 'nowrap',
+                    // Téléphone et tablette : troncature plutôt que débordement.
+                    ...(estOrdinateur ? {} : { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }),
                     border: 'none',
                     borderRadius: 999,
-                    padding: '6px 8px',
+                    padding: estTelephone ? '9px 6px' : '6px 8px',
                     fontSize: 12,
                     fontWeight: 600,
                     cursor: 'pointer',
@@ -329,6 +418,11 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                   }}
                 >
                   {item.label}
+                  {item.compteur ? (
+                    <span style={{ marginLeft: 4, display: 'inline-block', minWidth: 18, padding: '0 5px', borderRadius: 9, fontSize: 11, fontWeight: 700, lineHeight: '18px', textAlign: 'center', background: tab === item.key ? '#fff' : 'rgba(18,76,52,0.10)', color: COLORS.forestGreen }}>
+                      {item.compteur > 99 ? '99+' : String(item.compteur)}
+                    </span>
+                  ) : null}
                 </button>
               ))}
             </div>
@@ -373,17 +467,30 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                 callsQuery.isLoading ? <LoadingState count={3} height={54} /> : callsQuery.isError ? (
                   <ErrorState error={callsQuery.error} onRetry={() => void callsQuery.refetch()} />
                 ) : calls.length === 0 ? (
-                  <EmptyState title="Aucun appel" description="Vos appels entrants, sortants et manqués apparaîtront ici." icon="📞" />
+                  <EmptyState title="Aucun appel enregistré" description="Vos appels entrants, sortants et manqués apparaîtront ici." icon="📞" />
                 ) : (
-                  calls.map((c) => {
+                  visibleCalls.map((c) => {
                     const sec = c.startedAt && c.endedAt ? Math.max(1, Math.round((new Date(c.endedAt).getTime() - new Date(c.startedAt).getTime()) / 1000)) : null;
+                    const missed = c.status === 'MISSED' || c.status === 'DECLINED';
+                    const who = c.initiator ? `${c.initiator.firstName ?? ''} ${c.initiator.lastName ?? ''}`.trim() : '';
+                    const name = who || (fr ? 'Appel audio' : 'Audio call');
+                    const statut =
+                      c.status === 'MISSED' ? (fr ? 'Manqué' : 'Missed')
+                        : c.status === 'DECLINED' ? (fr ? 'Refusé' : 'Declined')
+                          : c.status === 'ACTIVE' ? (fr ? 'En cours' : 'Ongoing')
+                            : c.status === 'RINGING' ? (fr ? 'Sonnerie' : 'Ringing')
+                              : fr ? 'Terminé' : 'Ended';
+                    const tc = teinte(c.conversationId);
                     return (
-                      <div key={c.id} onClick={() => selectConv(c.conversationId)} style={{ padding: 10, borderRadius: 8, border: '1px solid #e2e8f0', cursor: 'pointer' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <Text preset="bodySm" color={COLORS.forestGreen}>{c.initiator ? `${c.initiator.firstName ?? ''} ${c.initiator.lastName ?? ''}`.trim() : 'Appel audio'}</Text>
-                          <Chip label={c.status} tone={c.status === 'MISSED' || c.status === 'DECLINED' ? 'warning' : 'success'} size="sm" />
+                      <div key={c.id} role="button" tabIndex={0} onClick={() => selectConv(c.conversationId)} onKeyDown={(e) => { if (e.key === 'Enter') selectConv(c.conversationId); }} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 10, borderRadius: 10, border: '1px solid #e2e8f0', background: '#f8fafc', cursor: 'pointer', minWidth: 0 }}>
+                        <div aria-hidden="true" style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 20, background: tc.fond, color: tc.texte, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 14 }}>{initiales(name)}</div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <Text preset="bodySm" color={missed ? COLORS.error : COLORS.textPrimary} style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</Text>
+                          <Text preset="caption" color={COLORS.slateGray} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {missed ? '↓ ' : '📞 '}{statut}{sec !== null ? ` · ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : ''}
+                          </Text>
                         </div>
-                        <Text preset="caption" color={COLORS.slateGray}>{formatRelative(c.startedAt, locale)}{sec !== null ? ` · ${sec}s` : ''}</Text>
+                        <Text preset="caption" color={COLORS.slateGray} style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>{heureListe(c.startedAt, locale)}</Text>
                       </div>
                     );
                   })
@@ -392,13 +499,35 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                 <LoadingState count={4} height={62} />
               ) : convsQuery.isError ? (
                 <ErrorState error={convsQuery.error} onRetry={() => void convsQuery.refetch()} />
+              ) : (tab === 'DIRECT' ? directConvs : groupConvs).length === 0 ? (
+                <EmptyState
+                  title={tab === 'GROUP' ? 'Aucun groupe professionnel' : t('ui.aucuneConversation')}
+                  description="Cliquez sur « + Nouveau » pour démarrer un échange."
+                  icon={tab === 'GROUP' ? '👥' : '💬'}
+                />
+              ) : visibleConvs.length === 0 ? (
+                <EmptyState
+                  title={fr ? 'Aucun résultat' : 'No results'}
+                  description={fr ? `Aucune discussion ne correspond à « ${listSearch} ».` : `No conversation matches “${listSearch}”.`}
+                  icon="🔍"
+                />
               ) : (
-                (tab === 'DIRECT' ? directConvs : groupConvs).map((conv) => {
+                visibleConvs.map((conv) => {
                   const selected = conv.id === activeId;
+                  const titreConv = conv.title ?? conv.subjectType ?? 'Discussion';
+                  const unread = conv.unread ?? 0;
+                  const apercu = apercuMessage(conv.lastMessage?.body);
+                  const meta = libelleSousTitre(conv.subtitle, locale);
+                  const tc = teinte(conv.id);
                   return (
                     <div
                       key={conv.id}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`${titreConv}${unread > 0 ? `, ${unread} non lus` : ''}`}
+                      data-testid="ligne-discussion"
                       onClick={() => selectConv(conv.id)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') selectConv(conv.id); }}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -410,21 +539,26 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                         border: selected ? `1px solid ${COLORS.forestGreen}` : '1px solid #e2e8f0',
                       }}
                     >
-                      <div style={{ width: 38, height: 38, borderRadius: 19, background: COLORS.forestGreen, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>
-                        {(conv.title ?? 'DI').slice(0, 2).toUpperCase()}
+                      <div aria-hidden="true" style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 22, background: tc.fond, color: tc.texte, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 15 }}>
+                        {conv.subjectType === 'GROUP' ? '👥' : initiales(titreConv)}
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                          <Text preset="bodySm" color={COLORS.forestGreen} style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{conv.title ?? 'Discussion'}</Text>
-                          <Text preset="caption" color={COLORS.slateGray}>{formatRelative(conv.updatedAt, locale)}</Text>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 6 }}>
+                          <Text preset="bodySm" color={COLORS.textPrimary} style={{ fontWeight: unread > 0 ? 700 : 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{titreConv}</Text>
+                          <Text preset="caption" color={unread > 0 ? COLORS.livingGreen : COLORS.slateGray} style={{ flexShrink: 0, whiteSpace: 'nowrap', fontWeight: unread > 0 ? 700 : undefined }} data-testid="heure-liste">{heureListe(horodatageListe(conv), locale)}</Text>
                         </div>
+                        {meta ? (
+                          <Text preset="caption" color={COLORS.slateGray} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{meta}</Text>
+                        ) : null}
                         {!discussionOuverte(conv.status) ? (
                           <Chip label={conv.status === 'BLOCKED' ? t('ui.messagerieStatutBloquee') : t('ui.messagerieStatutArchivee')} tone="warning" size="sm" />
                         ) : null}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, marginTop: 2 }}>
-                          <Text preset="caption" color={COLORS.slateGray} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{conv.lastMessage?.body ?? conv.subtitle}</Text>
-                          {(conv.unread ?? 0) > 0 ? (
-                            <span style={{ background: '#dc2626', color: '#fff', borderRadius: 999, padding: '1px 6px', fontSize: 11, fontWeight: 700 }}>{conv.unread}</span>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                          <Text preset="caption" color={unread > 0 ? COLORS.textPrimary : COLORS.slateGray} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
+                            {apercu.icone ? `${PICTO_APERCU[apercu.icone]} ` : ''}{apercu.texte || (fr ? 'Nouvelle conversation' : 'New conversation')}
+                          </Text>
+                          {unread > 0 ? (
+                            <span aria-label={`${unread} non lu${unread > 1 ? 's' : ''}`} style={{ flexShrink: 0, minWidth: 20, textAlign: 'center', background: COLORS.livingGreen, color: '#fff', borderRadius: 999, padding: '1px 6px', fontSize: 11, fontWeight: 700 }}>{unread > 99 ? '99+' : unread}</span>
                           ) : null}
                         </div>
                       </div>
@@ -436,22 +570,27 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
           </Card>
 
           {/* Panneau Droit : Fil de discussion actif, Groupes & Appels */}
-          <Card tone="white" style={{ display: "flex", flexDirection: "column", minHeight: 580, padding: 16 }}>
+          <Card tone="white" style={{ display: estTelephone && !activeId ? "none" : "flex", flexDirection: "column", minHeight: estTelephone ? "70vh" : 580, padding: estTelephone ? 12 : 16, minWidth: 0 }}>
             {!activeId ? (
               <EmptyState title="Sélectionnez une discussion" description="Choisissez une conversation à gauche ou cliquez sur « + Nouveau » pour démarrer un échange ou créer un groupe." icon="💬" />
             ) : (
               <>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingBottom: 12, borderBottom: "1px solid #e2e8f0", gap: 12 }}>
-                  <div>
-                    <Text preset="h3" color={COLORS.forestGreen}>{activeConv?.title ?? "Conversation"}</Text>
-                    <Text preset="caption" color={COLORS.slateGray}>{activeConv?.subtitle ?? ""}</Text>
-                  </div>
-                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                    {canWrite && ouverte && activeConv ? (
-                      <Button type="button" variant="outline" label={t("ui.messagerieArchiver")} onClick={() => setConfirmerArchivage(true)} />
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", paddingBottom: 12, borderBottom: "1px solid #e2e8f0", gap: estTelephone ? 8 : 12 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flex: estTelephone ? "1 1 100%" : "0 1 auto" }}>
+                    {estTelephone ? (
+                      <button type="button" onClick={revenirALaListe} aria-label={locale === "en" ? "Back to conversations" : "Retour aux discussions"} style={{ flexShrink: 0, minWidth: 40, minHeight: 40, border: "1px solid #e2e8f0", borderRadius: 999, background: "#fff", color: COLORS.forestGreen, fontSize: 18, cursor: "pointer" }}>←</button>
                     ) : null}
-                    <Button type="button" variant="outline" label={t("ui.messagerieBloques")} onClick={() => setVoirBloques((v) => !v)} />
-                    <Button type="button" variant="outline" label={t("ui.mesSignalements")} onClick={() => navigate("/app/my-reports")} />
+                    <div style={{ minWidth: 0 }}>
+                      <Text preset="h3" color={COLORS.forestGreen} style={{ overflowWrap: "anywhere" }}>{activeConv?.title ?? "Conversation"}</Text>
+                      <Text preset="caption" color={COLORS.slateGray} style={{ overflowWrap: "anywhere" }}>{activeConv?.subtitle ?? ""}</Text>
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                    {canWrite && ouverte && activeConv ? (
+                      <Button type="button" variant="outline" size={estOrdinateur ? "md" : "sm"} label={t("ui.messagerieArchiver")} onClick={() => setConfirmerArchivage(true)} />
+                    ) : null}
+                    <Button type="button" variant="outline" size={estOrdinateur ? "md" : "sm"} label={t("ui.messagerieBloques")} onClick={() => setVoirBloques((v) => !v)} />
+                    <Button type="button" variant="outline" size={estOrdinateur ? "md" : "sm"} label={t("ui.mesSignalements")} onClick={() => navigate("/app/my-reports")} />
                     <CallButton conversationId={activeId} />
                   </div>
                 </div>
@@ -459,7 +598,7 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                 {confirmerArchivage ? (
                   <div role="alertdialog" aria-label={t("ui.messagerieArchiver")} style={{ marginTop: 8, padding: "10px 12px", borderRadius: 8, background: "#fff7ed", border: "1px solid #fed7aa", display: "flex", flexDirection: "column", gap: 8 }}>
                     <Text preset="bodySm" color={COLORS.textPrimary}>{t("ui.messagerieArchiverConfirmation")}</Text>
-                    <div style={{ display: "flex", gap: 8 }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                       <Button type="button" label={t("ui.messagerieConfirmerArchivage")} loading={archiver.isPending} onClick={() => archiver.mutate()} />
                       <Button type="button" variant="outline" label={t("ui.messagerieAnnuler")} onClick={() => setConfirmerArchivage(false)} />
                     </div>
@@ -469,7 +608,7 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                 {aBloquer ? (
                   <div role="alertdialog" aria-label={t("ui.messagerieBloquer")} style={{ marginTop: 8, padding: "10px 12px", borderRadius: 8, background: "#fef2f2", border: "1px solid #fecaca", display: "flex", flexDirection: "column", gap: 8 }}>
                     <Text preset="bodySm" color={COLORS.textPrimary}>{t("ui.messagerieBloquerConfirmation")}</Text>
-                    <div style={{ display: "flex", gap: 8 }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                       <Button type="button" label={t("ui.messagerieConfirmerBlocage")} loading={bloquer.isPending} onClick={() => bloquer.mutate(aBloquer)} />
                       <Button type="button" variant="outline" label={t("ui.messagerieAnnuler")} onClick={() => setABloquer(null)} />
                     </div>
@@ -486,7 +625,7 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                     ) : null}
                     {(blocagesQuery.data?.items ?? []).map((b) => (
                       <div key={b.userId} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                        <Text preset="caption" color={COLORS.textPrimary}>{nomBloque(b, t("ui.messagerieUtilisateurBloque"))}</Text>
+                        <Text preset="caption" color={COLORS.textPrimary} style={{ minWidth: 0, overflowWrap: "anywhere" }}>{nomBloque(b, t("ui.messagerieUtilisateurBloque"))}</Text>
                         <Button type="button" variant="outline" label={t("ui.messagerieDebloquer")} loading={debloquer.isPending && debloquer.variables === b.userId} onClick={() => debloquer.mutate(b.userId)} />
                       </div>
                     ))}
@@ -514,32 +653,40 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                   </div>
                 ) : null}
 
-                <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 10, padding: "14px 4px", maxHeight: 420 }}>
-                  {threadQuery.isLoading ? <LoadingState count={3} height={50} /> : messages.map((m) => {
+                <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden", display: "flex", flexDirection: "column", gap: 10, padding: estTelephone ? "12px 2px" : "14px 4px", maxHeight: estTelephone ? "60vh" : 420 }}>
+                  {threadQuery.isLoading ? <LoadingState count={3} height={50} /> : construireFilWeb(messages, { maintenant: Date.now(), locale: fr ? 'fr' : 'en' }).map((el) => {
+                    if (el.kind === 'jour') {
+                      return (
+                        <div key={el.key} role="heading" aria-level={3} data-testid="separateur-jour" style={{ alignSelf: "center", margin: "6px 0" }}>
+                          <span style={{ display: "inline-block", background: "#fff", border: "1px solid #e2e8f0", borderRadius: 999, padding: "4px 12px", fontSize: 12, color: COLORS.slateGray }}>{el.libelle}</span>
+                        </div>
+                      );
+                    }
+                    const m = el.message;
                     const isMine = m.senderId === userId;
                     return (
-                      <div key={m.id} style={{ alignSelf: isMine ? "flex-end" : "flex-start", maxWidth: "78%", padding: "10px 14px", borderRadius: 12, background: isMine ? COLORS.paleGreen : "#f1f5f9" }}>
-                        <Text preset="bodySm" color={COLORS.textPrimary} style={{ whiteSpace: "pre-wrap" }}>{m.body}</Text>
+                      <div key={m.id} style={{ alignSelf: isMine ? "flex-end" : "flex-start", maxWidth: estTelephone ? "88%" : "78%", minWidth: 0, padding: estTelephone ? "8px 12px" : "10px 14px", borderRadius: 12, background: isMine ? COLORS.paleGreen : "#f1f5f9" }}>
+                        <Text preset="bodySm" color={COLORS.textPrimary} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{m.body}</Text>
                         {m.attachments.map((att, idx) => (
                           <div key={idx} style={{ marginTop: 6 }}>
                             {m.body === "Note vocale" || /\.(webm|m4a|mp3|ogg|wav)$/i.test(att) ? (
-                              <audio controls src={att} style={{ maxWidth: "100%", height: 34 }} />
+                              <audio controls src={m.attachmentUrls?.[idx] ?? att} style={{ maxWidth: "100%", height: 34 }} />
                             ) : (
-                              <a href={att} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: COLORS.forestGreen }}>Ouvrir la pièce jointe {idx + 1}</a>
+                              <a href={m.attachmentUrls?.[idx] ?? att} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: COLORS.forestGreen, overflowWrap: "anywhere", display: "inline-block", ...(estTelephone ? { padding: "6px 0" } : {}) }}>Ouvrir la pièce jointe {idx + 1}</a>
                             )}
                           </div>
                         ))}
-                        <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginTop: 4 }}>
-                          <Text preset="caption" color={COLORS.slateGray}>{formatRelative(m.createdAt, locale)}</Text>
-                          <div style={{ display: "flex", gap: 8 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: estTelephone ? 4 : 10, marginTop: 4 }}>
+                          <Text preset="caption" color={COLORS.slateGray} style={{ whiteSpace: "nowrap" }}>{el.heure}</Text>
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: estTelephone ? 2 : 8 }}>
                             {ouverte ? (
-                              <button type="button" onClick={() => setReplyTo({ id: m.id, body: m.body })} style={{ border: "none", background: "transparent", color: COLORS.forestGreen, fontSize: 11, cursor: "pointer" }}>Répondre</button>
+                              <button type="button" onClick={() => setReplyTo({ id: m.id, body: m.body })} style={styleActionBulle(COLORS.forestGreen)}>Répondre</button>
                             ) : null}
                             {canWrite && peutSignaler({ senderId: m.senderId, serverId: m.id }, userId) ? (
-                              <button type="button" onClick={() => { setAvis(null); setASignaler({ id: m.id, body: m.body }); }} style={{ border: "none", background: "transparent", color: "#b91c1c", fontSize: 11, cursor: "pointer" }}>{t("ui.messagerieSignaler")}</button>
+                              <button type="button" onClick={() => { setAvis(null); setASignaler({ id: m.id, body: m.body }); }} style={styleActionBulle("#b91c1c")}>{t("ui.messagerieSignaler")}</button>
                             ) : null}
                             {canWrite && peutBloquer(m.senderId, userId) ? (
-                              <button type="button" onClick={() => { setAvis(null); setABloquer(m.senderId); }} style={{ border: "none", background: "transparent", color: "#b91c1c", fontSize: 11, cursor: "pointer" }}>{t("ui.messagerieBloquer")}</button>
+                              <button type="button" onClick={() => { setAvis(null); setABloquer(m.senderId); }} style={styleActionBulle("#b91c1c")}>{t("ui.messagerieBloquer")}</button>
                             ) : null}
                           </div>
                         </div>
@@ -549,9 +696,9 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                 </div>
 
                 {replyTo ? (
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: COLORS.paleGreen, padding: "6px 10px", borderRadius: 8, marginBottom: 8 }}>
-                    <Text preset="caption" color={COLORS.forestGreen}>Réponse à : « {replyTo.body.slice(0, 70)} »</Text>
-                    <button type="button" onClick={() => setReplyTo(null)} style={{ border: "none", background: "transparent", cursor: "pointer" }}>✕</button>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, background: COLORS.paleGreen, padding: "6px 10px", borderRadius: 8, marginBottom: 8 }}>
+                    <Text preset="caption" color={COLORS.forestGreen} style={{ minWidth: 0, overflowWrap: "anywhere" }}>Réponse à : « {replyTo.body.slice(0, 70)} »</Text>
+                    <button type="button" onClick={() => setReplyTo(null)} style={{ border: "none", background: "transparent", cursor: "pointer", flexShrink: 0, ...(estTelephone ? { minWidth: 36, minHeight: 36 } : {}) }}>✕</button>
                   </div>
                 ) : null}
 
@@ -562,7 +709,7 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                     style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 12px", borderRadius: 8, background: "#fef2f2", border: "1px solid #fecaca", marginBottom: 8 }}
                   >
                     <Text preset="bodySm" color={COLORS.textPrimary} style={{ fontWeight: 600 }}>{t("ui.messagerieSignalerTitre")}</Text>
-                    <Text preset="caption" color={COLORS.slateGray}>« {aSignaler.body.slice(0, 120)} »</Text>
+                    <Text preset="caption" color={COLORS.slateGray} style={{ overflowWrap: "anywhere" }}>« {aSignaler.body.slice(0, 120)} »</Text>
                     <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
                       {t("ui.messagerieMotif")}
                       <select value={codeMotif} onChange={(e) => setCodeMotif(e.target.value as CodeMotif)} style={{ padding: "6px 8px", borderRadius: 6 }}>
@@ -572,7 +719,7 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                       </select>
                     </label>
                     <Input label={t("ui.messageriePrecision")} value={precision} onChange={(e) => setPrecision(e.target.value)} maxLength={PRECISION_MAX} />
-                    <div style={{ display: "flex", gap: 8 }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                       <Button type="submit" label={t("ui.messagerieEnvoyerSignalement")} loading={signaler.isPending} disabled={!corpsSignalement} />
                       <Button type="button" variant="outline" label={t("ui.messagerieAnnuler")} onClick={fermerSignalement} />
                     </div>
@@ -593,7 +740,7 @@ export default function AppMessages({ initialTab = 'DIRECT' }: { initialTab?: Ta
                   </div>
                 ) : (
                 <form onSubmit={(e) => { e.preventDefault(); if (draft.trim()) sendMsg.mutate(undefined); }} style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
-                  <div style={{ flex: 1, minWidth: 200 }}>
+                  <div style={{ flex: estTelephone ? "1 1 100%" : 1, minWidth: estTelephone ? 0 : 200 }}>
                     <Input label={t("ui.message")} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t("ui.ecrivezVotreMessage")} maxLength={3000} />
                   </div>
                   <input

@@ -309,7 +309,7 @@ export function Sidebar({
 
                 if (!aEnfants) {
                   return (
-                    <li key={item.to}>
+                    <li key={`${item.to}|${item.label}`}>
                       <Link
                         to={item.to}
                         onClick={onNaviguer}
@@ -332,7 +332,7 @@ export function Sidebar({
 
                 const idSousMenu = `sm-${item.to.replace(/[^a-z0-9]+/gi, '-')}`;
                 return (
-                  <li key={item.to}>
+                  <li key={`${item.to}|${item.label}`}>
                     <button
                       type="button"
                       onClick={() => basculerBranche(item.to)}
@@ -368,7 +368,7 @@ export function Sidebar({
                         {item.children?.map((child) => {
                           const childActif = estExactOuMeilleur(child.to);
                           return (
-                            <li key={child.to} className="py-[1px] first:pt-1 last:pb-1">
+                            <li key={`${child.to}|${child.label}`} className="py-[1px] first:pt-1 last:pb-1">
                               <Link
                                 to={child.to}
                                 onClick={onNaviguer}
