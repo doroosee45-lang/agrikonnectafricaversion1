@@ -87,3 +87,12 @@ export function ongletActif(chemin: string): CleOngletPublic | null {
   }
   return meilleur?.cle ?? null;
 }
+
+/**
+ * Pages RACINES du site public : les destinations de la barre basse. La barre
+ * du haut n'y affiche pas de bouton retour ; toute autre page publique (À propos,
+ * Services, fiche producteur, détail d'actualité…) est secondaire et en a un.
+ */
+export const RACINES_PUBLIQUES: readonly string[] = ['/', '/accueil', '/public-site', ...ONGLETS_PUBLICS.map((o) => o.route)];
+
+export const afficherRetourPublic = (chemin: string) => !RACINES_PUBLIQUES.includes(chemin);

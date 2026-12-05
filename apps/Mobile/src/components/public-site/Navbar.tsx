@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BackHandler, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { BackHandler, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,12 +16,14 @@ import { COLORS, DARK } from '@/theme/colors';
 import { DURATION, EASE } from '@/theme/motion';
 import { LAYOUT, RADIUS, SPACING } from '@/theme/space';
 import { useAuthStore } from '@/store/auth';
-import { getUserInitialRoute } from '@/lib/redirects';
+import { getUserInitialRoute, getUserProfileRoute, resolveActiveContext } from '@/lib/redirects';
 
-import { Button, PressableScale, Text } from '@/components/ui';
+import { COULEUR_ACTIVE } from '@/components/navigation/barreBasse';
+import { Button, IconButton, PressableScale, Text } from '@/components/ui';
 
-import { Logo } from './Logo';
+import { Logo, LogoMark } from './Logo';
 import { getNavbarLayout } from './navbar-layout';
+import { afficherRetourPublic } from './navigationBasse';
 
 export interface NavItem {
   key: string;
@@ -34,12 +36,17 @@ export const PUBLIC_NAV: NavItem[] = [
   { key: 'a-propos', href: '/a-propos', labelKey: 'nav.about' },
   { key: 'services', href: '/services', labelKey: 'nav.services' },
   { key: 'farmers', href: '/farmers', labelKey: 'nav.farmers' },
-  { key: 'actualites', href: '/actualites', labelKey: 'nav.news' },
-  { key: 'contact', href: '/contact', labelKey: 'nav.contact' },
 ];
 
 /**
- * Barre et panneau de navigation propres au site public.
+ * Barre du HAUT du site public : barre d'application native, pleine largeur,
+ * fond blanc, filet fin, sous la barre d'état (SafeArea) — miroir de la barre
+ * basse (`BottomNavigation`).
+ *
+ * Sur mobile et tablette, uniquement l'essentiel : retour ← sur les pages
+ * secondaires, logo AgriKonnect Africa, puis actions compactes (Connexion et
+ * menu en public ; notifications, profil et menu une fois connecté).
+ * Actualités et Contact ne figurent plus ici : ils ont leur onglet en bas.
  */
 export function Navbar({
   items = PUBLIC_NAV,
@@ -53,6 +60,10 @@ export function Navbar({
   const [menuOpen, setMenuOpen] = useState(false);
   const isCompact = width < 1280;
   const isAuthenticated = useAuthStore((state) => state.status === 'authenticated');
+  const user = useAuthStore((state) => state.user);
+  const retour = afficherRetourPublic(pathname);
+  // Écran étroit : le symbole seul, pour garder les actions lisibles (320 px).
+  const logoComplet = width >= (retour ? 400 : 360);
 
   useEffect(() => setMenuOpen(false), [pathname, isCompact]);
 
@@ -65,15 +76,20 @@ export function Navbar({
     return () => subscription.remove();
   }, [menuOpen]);
 
-  const { barWidth, barLeft, barTop, contentTop, panelMaxHeight } = getNavbarLayout(width, height, insets, LAYOUT, SPACING.sm);
+  const { barWidth, barLeft, barTop, barHeight, contentTop, paddingLeft, paddingRight, panelMaxHeight } = getNavbarLayout(width, height, insets, LAYOUT, SPACING.sm);
+
+  const revenir = () => (router.canGoBack() ? router.back() : router.navigate('/accueil' as never));
 
   return (
     <View pointerEvents="box-none" style={styles.overlay}>
-      <View style={[styles.bar, { top: barTop, left: barLeft, width: barWidth }]}>
+      <View style={[styles.bar, { top: barTop, left: barLeft, width: barWidth, height: barHeight, paddingTop: insets.top, paddingLeft, paddingRight }]}>
         <View style={styles.inner}>
-          <View>
-            <PressableScale onPress={() => router.push('/accueil')} accessibilityRole="link">
-              <Logo size={40} showTagline />
+          <View style={styles.identite}>
+            {retour ? (
+              <IconButton icon="arrow-back" onPress={revenir} accessibilityLabel={t('common.back')} color={COULEUR_ACTIVE} diameter={40} bordered={false} />
+            ) : null}
+            <PressableScale onPress={() => router.navigate('/accueil' as never)} accessibilityRole="link" accessibilityLabel="AgriKonnect Africa">
+              {logoComplet ? <Logo size={32} showTagline /> : <LogoMark size={32} />}
             </PressableScale>
           </View>
 
@@ -112,22 +128,42 @@ export function Navbar({
                 </>
               )
             ) : (
-              <PressableScale
-                onPress={() => setMenuOpen((open) => !open)}
-                style={styles.menuToggle}
-                accessibilityRole="button"
-                accessibilityLabel={menuOpen ? t('common.close') : t('nav.menu')}
-                accessibilityState={{ expanded: menuOpen }}
-              >
-                <Ionicons name={menuOpen ? 'close' : 'menu'} size={26} color={COLORS.pureWhite} />
-              </PressableScale>
+              <>
+                {isAuthenticated ? (
+                  <>
+                    <IconButton icon="notifications-outline" onPress={() => router.push('/notifications')} accessibilityLabel={t('ui.notifications')} color={COULEUR_ACTIVE} diameter={40} bordered={false} />
+                    <IconButton
+                      icon="person-circle-outline"
+                      onPress={() => router.push(getUserProfileRoute(resolveActiveContext(user).roles) as never)}
+                      accessibilityLabel={t('ui.profil')}
+                      color={COULEUR_ACTIVE}
+                      size={22}
+                      diameter={40}
+                      bordered={false}
+                    />
+                  </>
+                ) : (
+                  <PressableScale onPress={() => router.push('/auth/login')} accessibilityRole="button" style={styles.connexion}>
+                    <Text preset="caption" color={COLORS.pureWhite} style={styles.connexionTexte} numberOfLines={1}>{t('nav.login')}</Text>
+                  </PressableScale>
+                )}
+                <PressableScale
+                  onPress={() => setMenuOpen((open) => !open)}
+                  style={styles.menuToggle}
+                  accessibilityRole="button"
+                  accessibilityLabel={menuOpen ? t('common.close') : t('nav.menu')}
+                  accessibilityState={{ expanded: menuOpen }}
+                >
+                  <Ionicons name={menuOpen ? 'close' : 'menu'} size={24} color={COULEUR_ACTIVE} />
+                </PressableScale>
+              </>
             )}
           </View>
         </View>
       </View>
 
       {menuOpen && isCompact ? (
-        <View pointerEvents="box-none" style={[styles.panelPosition, { top: contentTop, left: barLeft, width: barWidth }]}>
+        <View pointerEvents="box-none" style={[styles.panelPosition, { top: contentTop, left: paddingLeft, right: paddingRight }]}>
           <MobileMenu
             items={items}
             onClose={() => setMenuOpen(false)}
@@ -162,7 +198,7 @@ function NavLink({ label, active, onPress }: { label: string; active: boolean; o
         hover.value = withTiming(0, { duration: DURATION.instant, easing: EASE.out });
       }}
     >
-      <Text preset="caption" color={active ? COLORS.forestGreen : COLORS.slateGray}>
+      <Text preset="caption" color={active ? COULEUR_ACTIVE : COLORS.slateGray}>
         {label}
       </Text>
       <Animated.View style={[styles.underline, underline]} />
@@ -227,7 +263,7 @@ function MobileMenu({
       <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetLinks}>
           {items.map((item) => (
             <PressableScale key={item.key} onPress={() => go(item.href)} style={styles.sheetLink} accessibilityRole="link" accessibilityState={{ selected: pathname === item.href }}>
-              <Text preset="bodyMedium" color={COLORS.forestGreen} style={styles.sheetLinkText}>
+              <Text preset="bodyMedium" color={COULEUR_ACTIVE} style={styles.sheetLinkText}>
                 {t(item.labelKey)}
               </Text>
             </PressableScale>
@@ -241,15 +277,13 @@ function MobileMenu({
                 go(getUserInitialRoute({ user: etat.user, permissions: etat.permissions }).route);
               }}
             >
-              <Text preset="bodyMedium" color={COLORS.forestGreen} style={styles.sheetLinkText}>{t('ui.retourAMonEspace')}</Text>
+              <Text preset="bodyMedium" color={COULEUR_ACTIVE} style={styles.sheetLinkText}>{t('ui.retourAMonEspace')}</Text>
             </PressableScale>
           ) : (
             <>
-              <PressableScale style={styles.sheetLink} accessibilityRole="link" onPress={() => go('/auth/login')}>
-                <Text preset="bodyMedium" color={COLORS.forestGreen} style={styles.sheetLinkText}>{t('nav.login')}</Text>
-              </PressableScale>
+              {/* « Connexion » est déjà dans la barre : le menu propose l'inscription. */}
               <PressableScale style={styles.sheetLink} accessibilityRole="link" onPress={() => go('/auth/register')}>
-                <Text preset="bodyMedium" color={COLORS.forestGreen} style={styles.sheetLinkText}>{t('nav.signup')}</Text>
+                <Text preset="bodyMedium" color={COULEUR_ACTIVE} style={styles.sheetLinkText}>{t('nav.signup')}</Text>
               </PressableScale>
             </>
           )}
@@ -261,30 +295,26 @@ function MobileMenu({
 
 const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFill, zIndex: 1000, elevation: 20 },
+  // Miroir de la barre basse : fond blanc, filet fin, ombre légère (vers le bas).
   bar: {
     position: 'absolute',
-    height: LAYOUT.navbarHeight,
     zIndex: 1,
-    borderWidth: 1,
     borderBottomWidth: 1,
-    borderColor: COLORS.lightBorder,
-    borderRadius: RADIUS.pill,
+    borderBottomColor: COLORS.lightBorder,
     backgroundColor: COLORS.pureWhite,
-    shadowColor: 'rgba(23, 77, 53, 0.12)',
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 12,
-    shadowOpacity: 0.08,
-    elevation: 1,
+    ...Platform.select({ android: { elevation: 8 }, default: { boxShadow: '0 2px 12px rgba(12,30,21,0.08)' } }),
   },
   inner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: SPACING.md,
-    height: '100%',
-    paddingHorizontal: SPACING.md,
+    gap: SPACING.sm,
+    height: LAYOUT.navbarHeight,
     width: '100%',
+    maxWidth: LAYOUT.maxContentWidth,
+    alignSelf: 'center',
   },
+  identite: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1 },
   links: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   link: { paddingVertical: SPACING.sm, alignItems: 'center', gap: 4 },
   underline: {
@@ -293,8 +323,10 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.livingGreen,
   },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  menuToggle: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.pill, backgroundColor: COLORS.forestGreen },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
+  connexion: { height: 36, paddingHorizontal: SPACING.md, borderRadius: RADIUS.pill, backgroundColor: COULEUR_ACTIVE, alignItems: 'center', justifyContent: 'center' },
+  connexionTexte: { fontWeight: '700' },
+  menuToggle: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.pill },
   lang: {
     flexDirection: 'row',
     borderWidth: 1,
@@ -304,12 +336,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.6)',
   },
   langItem: { paddingHorizontal: SPACING.sm, paddingVertical: 4, borderRadius: RADIUS.pill },
-  langItemActive: { backgroundColor: COLORS.forestGreen },
+  langItemActive: { backgroundColor: COULEUR_ACTIVE },
   panelPosition: { position: 'absolute' },
   sheet: {
     backgroundColor: COLORS.pureWhite,
-    borderRadius: 28,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: COLORS.lightBorder,
     overflow: 'hidden',
+    ...Platform.select({ android: { elevation: 8 }, default: { boxShadow: '0 8px 24px rgba(12,30,21,0.12)' } }),
   },
   sheetLinks: { paddingHorizontal: 32, paddingVertical: SPACING.xl, alignItems: 'flex-start' },
   sheetLink: {

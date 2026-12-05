@@ -1,18 +1,19 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { BandeauSynchro } from '@/components/app/BandeauSynchro';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
 
 import { IconButton, Text } from '@/components/ui';
-import { CREME, RAYON, TACTILE, VERT } from '@/theme/agrikonnect';
+import { RAYON, TACTILE } from '@/theme/agrikonnect';
 import { COLORS } from '@/theme/colors';
 import { LAYOUT, SPACING } from '@/theme/space';
 import { useI18n } from '@/i18n';
 import { getEspaceRoute, getUserProfileRoute, getUserSettingsRoute, resolveActiveContext } from '@/lib/redirects';
 import { espaceCourant, espaceDeRoute } from '@/lib/space-nav';
 import { MenuEspace } from '@/components/app/MenuEspace';
+import { COULEUR_ACTIVE } from '@/components/navigation/barreBasse';
 import { useAuthStore } from '@/store/auth';
 
 /**
@@ -55,24 +56,24 @@ export function AppHeader({
       <View style={styles.header}>
         <View style={styles.row}>
           {authentifie ? (
-            <IconButton icon="menu-outline" onPress={() => setMenuOuvert(true)} accessibilityLabel={t('ui.menuPrincipal')} />
+            <IconButton icon="menu-outline" onPress={() => setMenuOuvert(true)} accessibilityLabel={t('ui.menuPrincipal')} color={COULEUR_ACTIVE} diameter={40} bordered={false} />
           ) : null}
-          {back ? <IconButton icon="chevron-back" onPress={() => router.back()} accessibilityLabel={t('common.back')} /> : null}
+          {back ? <IconButton icon="chevron-back" onPress={() => router.back()} accessibilityLabel={t('common.back')} color={COULEUR_ACTIVE} diameter={40} bordered={false} /> : null}
           <View style={styles.flex} />
           <View style={styles.actions}>
-            <IconButton icon="globe-outline" onPress={() => router.push('/accueil')} accessibilityLabel={t('ui.visiterLeSitePublic')} />
+            <IconButton icon="globe-outline" onPress={() => router.push('/accueil')} accessibilityLabel={t('ui.visiterLeSitePublic')} color={COULEUR_ACTIVE} diameter={40} bordered={false} />
             {showNotifications ? (
-              <IconButton icon="notifications-outline" onPress={() => router.push('/notifications')} accessibilityLabel={t('ui.notifications')} />
+              <IconButton icon="notifications-outline" onPress={() => router.push('/notifications')} accessibilityLabel={t('ui.notifications')} color={COULEUR_ACTIVE} diameter={40} bordered={false} />
             ) : null}
-            <IconButton icon="person-outline" onPress={() => router.push(profileRoute as never)} accessibilityLabel={t('ui.profil')} />
-            <IconButton icon="settings-outline" onPress={() => router.push(settingsRoute as never)} accessibilityLabel={t('ui.parametres_ef8f0')} />
+            <IconButton icon="person-outline" onPress={() => router.push(profileRoute as never)} accessibilityLabel={t('ui.profil')} color={COULEUR_ACTIVE} diameter={40} bordered={false} />
+            <IconButton icon="settings-outline" onPress={() => router.push(settingsRoute as never)} accessibilityLabel={t('ui.parametres_ef8f0')} color={COULEUR_ACTIVE} diameter={40} bordered={false} />
           </View>
         </View>
         {/* Titre sur sa propre ligne : jamais tronqué par les boutons (☰, retour, raccourcis).
             L'action principale de l'écran (CTA) se place à droite du titre. */}
         <View style={styles.ligneTitre}>
           <View style={styles.titles}>
-            <Text preset="h2" color={COLORS.textPrimary} numberOfLines={2}>
+            <Text preset="h2" color={COULEUR_ACTIVE} numberOfLines={2}>
               {title}
             </Text>
             {subtitle ? (
@@ -103,10 +104,13 @@ export function AppHeader({
 }
 
 const styles = StyleSheet.create({
+  // Même habillage que la barre du haut publique et la barre basse :
+  // fond blanc, filet fin, ombre légère ; SafeArea haute (encoche / barre d'état).
   safe: {
     backgroundColor: COLORS.pureWhite,
     borderBottomWidth: 1,
-    borderBottomColor: CREME[200],
+    borderBottomColor: COLORS.lightBorder,
+    ...Platform.select({ android: { elevation: 8 }, default: { boxShadow: '0 2px 12px rgba(12,30,21,0.08)' } }),
   },
   header: {
     paddingHorizontal: LAYOUT.screenPadding,
@@ -123,7 +127,7 @@ const styles = StyleSheet.create({
     minHeight: TACTILE.mobile - 6,
     paddingHorizontal: SPACING.sm,
     borderRadius: RAYON.pilule,
-    backgroundColor: VERT[800],
+    backgroundColor: COULEUR_ACTIVE,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,

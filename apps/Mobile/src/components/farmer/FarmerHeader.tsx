@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -13,6 +13,7 @@ import { LAYOUT, RADIUS, SPACING } from '@/theme/space';
 import { useAuthStore } from '@/store/auth';
 import { BandeauSynchro } from '@/components/app/BandeauSynchro';
 import { MenuEspace } from '@/components/app/MenuEspace';
+import { COULEUR_ACTIVE } from '@/components/navigation/barreBasse';
 
 /**
  * En-tête de l'espace producteur : identité, complétude du dossier et accès
@@ -46,6 +47,9 @@ export function FarmerHeader({ title, subtitle }: { title: string; subtitle?: st
             icon="menu-outline"
             onPress={() => setMenuVisible(true)}
             accessibilityLabel={t('ui.menuPrincipal')}
+            color={COULEUR_ACTIVE}
+            diameter={40}
+            bordered={false}
           />
           <PressableScale onPress={() => router.push('/farmer/profile')} style={styles.identity}>
             <View style={styles.avatar}>
@@ -64,14 +68,14 @@ export function FarmerHeader({ title, subtitle }: { title: string; subtitle?: st
           </PressableScale>
 
           <View style={styles.actions}>
-            <IconButton icon="globe-outline" onPress={() => router.push('/accueil')} accessibilityLabel={t('ui.visiterLeSitePublic')} />
-            <IconButton icon="notifications-outline" onPress={() => router.push('/notifications')} accessibilityLabel={t('nav.notifications')} />
-            <IconButton icon="settings-outline" onPress={() => router.push('/farmer/settings')} accessibilityLabel={t('ui.parametres_ef8f0')} />
+            <IconButton icon="globe-outline" onPress={() => router.push('/accueil')} accessibilityLabel={t('ui.visiterLeSitePublic')} color={COULEUR_ACTIVE} diameter={40} bordered={false} />
+            <IconButton icon="notifications-outline" onPress={() => router.push('/notifications')} accessibilityLabel={t('nav.notifications')} color={COULEUR_ACTIVE} diameter={40} bordered={false} />
+            <IconButton icon="settings-outline" onPress={() => router.push('/farmer/settings')} accessibilityLabel={t('ui.parametres_ef8f0')} color={COULEUR_ACTIVE} diameter={40} bordered={false} />
           </View>
         </View>
 
         <View style={styles.titleBlock}>
-          <Text preset="h1" color={COLORS.textPrimary}>
+          <Text preset="h1" color={COULEUR_ACTIVE}>
             {title}
           </Text>
           {subtitle ? (
@@ -106,7 +110,8 @@ export function FarmerHeader({ title, subtitle }: { title: string; subtitle?: st
 
 const styles = StyleSheet.create({
   bandeauSynchro: { paddingHorizontal: LAYOUT.screenPadding },
-  safe: { backgroundColor: COLORS.naturalWhite },
+  // Même habillage que les autres barres : fond blanc, filet fin, ombre légère.
+  safe: { backgroundColor: COLORS.pureWhite, borderBottomWidth: 1, borderBottomColor: COLORS.lightBorder, ...Platform.select({ android: { elevation: 8 }, default: { boxShadow: '0 2px 12px rgba(12,30,21,0.08)' } }), },
   header: {
     paddingHorizontal: LAYOUT.screenPadding,
     paddingBottom: SPACING.lg,
