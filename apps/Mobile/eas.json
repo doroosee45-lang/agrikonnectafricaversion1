@@ -28,7 +28,7 @@
         "EXPO_PUBLIC_PUSH": "true",
         "EXPO_PUBLIC_NATIVE_CALLS": "true",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true",
-        "EXPO_PUBLIC_REALTIME_ENABLED": "false"
+        "EXPO_PUBLIC_REALTIME_ENABLED": "true"
       }
     },
     "production": {
@@ -37,7 +37,7 @@
         "EXPO_PUBLIC_PUSH": "true",
         "EXPO_PUBLIC_NATIVE_CALLS": "true",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true",
-        "EXPO_PUBLIC_REALTIME_ENABLED": "false"
+        "EXPO_PUBLIC_REALTIME_ENABLED": "true"
       }
     }
   }

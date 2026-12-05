@@ -43,21 +43,23 @@ services:
       # "true" une fois les essais validés — ce sont des fonctions de l'application officielle.
       - key: JOBS_ENABLED
         value: "false"
+      # Pilote réel : temps réel (Socket.IO) actif — miroir VITE_REALTIME_ENABLED du site.
       - key: REALTIME_ENABLED
-        value: "false"
-      # Appels audio (LiveKit) : désactivés tant que le pilote n'est pas validé.
+        value: "true"
+      # Appels audio (LiveKit) : actifs pour le pilote réel. LIVEKIT_* à saisir dans Render.
       # Voir backend/docs/APPELS_AUDIO.md (priorité CALLS_ENABLED / modules.appels).
       - key: CALLS_ENABLED
-        value: "false"
+        value: "true"
       - key: LIVEKIT_URL
         sync: false
       - key: LIVEKIT_API_KEY
         sync: false
       - key: LIVEKIT_API_SECRET
         sync: false
-      # Notifications push (sonnerie hors application) : désactivées par défaut.
+      # Notifications push (sonnerie hors application) : actives pour le pilote réel.
+      # Identifiants Firebase (FCM_*) à saisir dans Render.
       - key: PUSH_ENABLED
-        value: "false"
+        value: "true"
       - key: FCM_PROJECT_ID
         sync: false
       - key: FCM_CLIENT_EMAIL
@@ -131,11 +133,10 @@ services:
         value: https://agrikonnect-api.onrender.com/api/v1
       - key: VITE_REALTIME_URL
         value: https://agrikonnect-api.onrender.com
-      # Miroir de REALTIME_ENABLED de l'API (ci-dessus, "false") : sans Socket.IO
-      # côté serveur, le site ne tente aucune connexion (évite les 404 en boucle).
-      # Repasser les DEUX à "true" ensemble.
+      # Miroir de REALTIME_ENABLED de l'API (ci-dessus, "true") : les DEUX restent
+      # alignés (un site actif face à une API sans Socket.IO bouclerait en 404).
       - key: VITE_REALTIME_ENABLED
-        value: "false"
+        value: "true"
       # Supervision des erreurs (Sentry « React ») — lue AU BUILD ; vide = désactivé.
       - key: VITE_SENTRY_DSN
         sync: false

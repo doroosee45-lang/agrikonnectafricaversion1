@@ -11,6 +11,7 @@ import { useI18n } from '@/i18n';
 import { messagingApi } from '@/services/api/endpoints';
 import { discussionOuverte } from '@/features/messaging/moderation';
 import { FeuilleBloques } from '@/features/messaging/FeuilleBloques';
+import { appelsIndisponibles, texteAppelsIndisponibles } from '@/features/calls/indisponibilite';
 import { queryKeys } from '@/services/query';
 import { useAuthStore } from '@/store/auth';
 import { COLORS } from '@/theme/colors';
@@ -162,6 +163,14 @@ export function MessagesScreen({ initialTab = 'DIRECT' }: { initialTab?: TabKey 
           {tab === 'CALLS' ? (
             callsQuery.isLoading ? (
               <LoadingState count={3} height={68} />
+            ) : callsQuery.isError && appelsIndisponibles(callsQuery.error) ? (
+              // Appels coupés côté serveur (CALLS_UNAVAILABLE / CALLS_DISABLED) : encart neutre, pas d'erreur technique.
+              <EmptyState
+                title={texteAppelsIndisponibles(locale).titre}
+                description={texteAppelsIndisponibles(locale).description}
+                icon="call-outline"
+                action={{ label: texteAppelsIndisponibles(locale).action, onPress: () => void callsQuery.refetch() }}
+              />
             ) : callsQuery.isError ? (
               <ErrorState error={callsQuery.error} onRetry={() => void callsQuery.refetch()} />
             ) : calls.length === 0 ? (

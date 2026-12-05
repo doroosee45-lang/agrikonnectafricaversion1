@@ -104,12 +104,14 @@ describe('WM-F9 — EXPO_PUBLIC_REALTIME_ENABLED (miroir Web / backend)', () => 
     assert.ok(connect.indexOf('if (!REALTIME_ENABLED) return;') < connect.indexOf('io(REALTIME_URL'));
   });
 
-  it('preview/production suivent render.yaml (REALTIME_ENABLED et VITE_REALTIME_ENABLED à "false")', () => {
+  it('preview/production suivent render.yaml (REALTIME_ENABLED, VITE_REALTIME_ENABLED et Mobile alignés — pilote réel : "true")', () => {
     const render = lire('../../../render.yaml');
-    assert.match(render, /key: REALTIME_ENABLED\s+value: "false"/);
-    assert.match(render, /key: VITE_REALTIME_ENABLED\s+value: "false"/);
+    const valeur = (cle: string) => new RegExp(`key: ${cle}\\s+value: "(true|false)"`).exec(render)?.[1];
+    const api = valeur('REALTIME_ENABLED');
+    assert.equal(api, 'true', 'pilote réel : temps réel actif sur l’API');
+    assert.equal(valeur('VITE_REALTIME_ENABLED'), api, 'le site suit l’API');
     const eas = JSON.parse(lire('../eas.json'));
-    for (const profil of ['preview', 'production']) assert.equal(eas.build[profil].env.EXPO_PUBLIC_REALTIME_ENABLED, 'false', profil);
+    for (const profil of ['preview', 'production']) assert.equal(eas.build[profil].env.EXPO_PUBLIC_REALTIME_ENABLED, api, profil);
     assert.match(lire('../.env.example'), /^EXPO_PUBLIC_REALTIME_ENABLED=/m);
   });
 });
