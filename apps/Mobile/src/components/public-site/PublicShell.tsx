@@ -11,7 +11,6 @@ import { PressableScale, Reveal, ScrollYProvider, Text } from '@/components/ui';
 
 import { Navbar, type NavItem } from './Navbar';
 import { getNavbarLayout } from './navbar-layout';
-import { PublicFooter } from './PublicFooter';
 import { VERT } from '../../theme/agrikonnect';
 import { HeroCarousel } from './home/HeroCarousel';
 import { useI18n, tr } from '@/i18n';
@@ -26,15 +25,14 @@ export interface PublicShellProps {
   revealOnScroll?: boolean;
   /** Affiche le carrousel du site sur cette page publique. */
   heroCarousel?: boolean;
-  /** Masque le pied de page (écrans de formulaire long). */
-  footer?: boolean;
   items?: NavItem[];
   background?: string;
   contentStyle?: StyleProp<ViewStyle>;
 }
 
 /**
- * Coquille du site public : barre fixe + défilement + pied de page.
+ * Coquille du site public : barre fixe + défilement. Aucun pied de page de
+ * site Web : la page se termine sur son propre contenu (fin native du défilement).
  *
  * La position de défilement est partagée avec les `Reveal`.
  */
@@ -42,7 +40,6 @@ export function PublicShell({
   children,
   revealOnScroll = true,
   heroCarousel = true,
-  footer = true,
   items,
   background = COLORS.naturalWhite,
   contentStyle,
@@ -72,7 +69,7 @@ export function PublicShell({
           <PublicTopbar />
           {heroCarousel ? <HeroCarousel /> : null}
           {children}
-          {footer ? <PublicFooter /> : null}
+          <View style={styles.finDePage} />
         </Animated.ScrollView>
 
         <Navbar items={items} />
@@ -179,6 +176,8 @@ export function PageHeader({
 const styles = StyleSheet.create({
   root: { flex: 1, position: 'relative' },
   scroll: { flex: 1 },
+  // Respiration en bas du défilement (remplace le pied de page Web retiré).
+  finDePage: { height: SPACING.xxl },
   topbar: { minHeight: 48, flexGrow: 0, flexShrink: 0, width: '100%', flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: LAYOUT.screenPadding, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: COLORS.lightBorder, backgroundColor: COLORS.naturalWhite },
   topbarIntro: { minWidth: 190, gap: 2 },
   topbarLinks: { minHeight: 36, alignItems: 'center', gap: SPACING.xs },

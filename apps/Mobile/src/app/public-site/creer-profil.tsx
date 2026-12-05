@@ -18,7 +18,7 @@ import { useI18n } from '@/i18n';
 export default function PublicSiteCreerProfil() {
   const { t } = useI18n();
   return (
-    <PublicShell active="creer-profil" footer={false}>
+    <PublicShell active="creer-profil">
       <PageHeader index="13" eyebrow={t('ui.inscription')} title={t('ui.creerUnProfil')} subtitle={t('ui.choisissezLeRoleQuiCorrespondA')} />
       <Section compact background={COLORS.naturalWhite} bare contentStyle={styles.section}>
         <View style={styles.list}>
